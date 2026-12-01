@@ -269,6 +269,23 @@ def _resize_with_calibrated_probs(recs) -> None:
             continue
 
 
+def _rolling_bankroll() -> float:
+    """The bankroll every sizing path must agree on, fail-open.
+
+    Singles get it via _resize_with_calibrated_probs, parlays via
+    build_parlays, and the exposure cap re-reads it. One helper so the three
+    cannot drift: a parlay sized off a different bankroll than the cap
+    measures against is exactly the class of bug fixed on Dec 1 2026.
+    """
+    try:
+        from src.state.bankroll import reconcile_bankroll_from_history
+        return float(reconcile_bankroll_from_history())
+    except Exception:
+        from src.config import DAILY_BUDGET
+        logger.warning("Bankroll unavailable — falling back to DAILY_BUDGET for sizing")
+        return float(DAILY_BUDGET)
+
+
 def _cap_daily_exposure_safe(singles, parlays, label: str = "") -> dict:
     """Bound the TOTAL staked today to MAX_DAILY_EXPOSURE_PCT of the bankroll.
 
@@ -283,8 +300,9 @@ def _cap_daily_exposure_safe(singles, parlays, label: str = "") -> dict:
 
     Singles come FIRST and in card order, so when capacity runs out it is the
     lowest-ranked single and then the parlays that lose contracts. Parlays are
-    included because exposure is exposure — and they were never even sized off
-    the rolling bankroll (parlay_kelly defaults to DAILY_BUDGET).
+    included because exposure is exposure. (Until Dec 1 2026 they were not even
+    sized off the rolling bankroll — parlay_kelly defaulted to DAILY_BUDGET and
+    build_parlays never passed a budget; both defaults are now gone.)
 
     Fail-open and idempotent, like every other governor here: any failure
     leaves sizing exactly as Kelly set it, and a card already under the cap is
@@ -292,8 +310,7 @@ def _cap_daily_exposure_safe(singles, parlays, label: str = "") -> dict:
     """
     try:
         from src.models.kelly import cap_total_exposure
-        from src.state.bankroll import reconcile_bankroll_from_history
-        bankroll = reconcile_bankroll_from_history()
+        bankroll = _rolling_bankroll()
         rep = cap_total_exposure(list(singles or []) + list(parlays or []),
                                  bankroll, MAX_DAILY_EXPOSURE_PCT)
         tag = f" [{label}]" if label else ""
@@ -916,7 +933,8 @@ def run(leagues: list[str], send_email: bool = True, reevaluate: bool = False,
     #  Build parlays — budget-qualifying picks only (edge >= MIN_EDGE).
     #  all_singles_raw and props pools are already assembled by the loop.
     # ------------------------------------------------------------------ #
-    parlays_raw = build_parlays(all_singles_raw)
+    # Parlays size off the SAME rolling bankroll as singles (see build_parlays).
+    parlays_raw = build_parlays(all_singles_raw, bankroll=_rolling_bankroll())
 
     # ------------------------------------------------------------------ #
     #  Serialise to dicts (template-ready + state-storable)

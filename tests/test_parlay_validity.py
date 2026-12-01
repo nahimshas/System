@@ -49,7 +49,7 @@ class TestParlayValidity:
         dup1 = _rec("MIL @ STL", "Spread", "STL +1.5", edge=0.08)
         dup2 = _rec("MIL @ STL", "Spread", "STL +1.5", edge=0.06)
         other = _rec("COL @ LAD", "Spread", "COL +1.5", edge=0.07)
-        parlays = build_parlays([dup1, dup2, other])
+        parlays = build_parlays([dup1, dup2, other], bankroll=100.0)
         for p in parlays:
             legs = [(l.game, l.bet_type, l.pick) for l in p.legs]
             assert len(set(legs)) == len(legs), f"self-parlay produced: {p.label}"

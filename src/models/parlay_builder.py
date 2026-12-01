@@ -72,10 +72,23 @@ def _parlay_valid(leg_a: BetRecommendation, leg_b: BetRecommendation) -> bool:
     return leg_a.game != leg_b.game
 
 
-def build_parlays(singles: List[BetRecommendation]) -> List[ParlayRecommendation]:
+def build_parlays(singles: List[BetRecommendation],
+                  bankroll: float) -> List[ParlayRecommendation]:
     """
     Takes the top single-game recommendations and builds valid 2-leg parlays.
     Returns up to MAX_PARLAYS sorted by edge descending.
+
+    ⚠️ `bankroll` IS REQUIRED. Parlays must size off the SAME rolling bankroll
+    as singles (`_resize_with_calibrated_probs` in main.py, which runs before
+    this). Until Dec 1 2026 this function called parlay_kelly() with no budget,
+    so parlays silently used the hardcoded $100 DAILY_BUDGET default forever.
+    See parlay_kelly() for the measurement. No default is provided here for the
+    same reason it was removed there.
+
+    Note the knock-on effect: the `sizing.num_contracts == 0` guard below DROPS
+    a parlay that sizes to nothing, so on a small bankroll parlays legitimately
+    disappear from the card instead of being staked at a phantom notional. That
+    is the same gate singles have always had.
     """
     # Dedupe identical bets first (the raw budget pool can carry the same pick
     # twice after a line move — keep the higher-edge copy). Without this, a
@@ -108,7 +121,7 @@ def build_parlays(singles: List[BetRecommendation]) -> List[ParlayRecommendation
         if not has_positive_ev(combined_true_prob, parlay_price):
             continue
 
-        sizing = parlay_kelly(combined_true_prob, parlay_price)
+        sizing = parlay_kelly(combined_true_prob, parlay_price, budget=bankroll)
         if sizing.num_contracts == 0:
             continue
 

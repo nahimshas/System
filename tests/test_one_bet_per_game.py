@@ -138,6 +138,6 @@ def test_builder_produces_no_same_game_parlay():
         mk("Rays @ Athletics", "Moneyline", "Tampa Bay Rays", 0.09, "Athletics", "Tampa Bay Rays"),
         mk("Rays @ Athletics", "Total", "Under 8.5", 0.08, "Athletics", "Tampa Bay Rays"),
     ]
-    for par in build_parlays(pool):
+    for par in build_parlays(pool, bankroll=100.0):
         assert len(set(par.game_labels)) == len(par.game_labels), \
             f"same-game parlay built: {par.label}"

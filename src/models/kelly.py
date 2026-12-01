@@ -66,8 +66,23 @@ def robinhood_kelly(true_prob: float, contract_price: float, budget: float = DAI
     )
 
 
-def parlay_kelly(true_prob: float, contract_price: float, budget: float = DAILY_BUDGET) -> BetSizing:
-    """Same as robinhood_kelly but uses half the normal Kelly fraction (parlays have higher variance)."""
+def parlay_kelly(true_prob: float, contract_price: float, budget: float) -> BetSizing:
+    """Same as robinhood_kelly but uses half the normal Kelly fraction (parlays have higher variance).
+
+    ⚠️ `budget` IS REQUIRED ON PURPOSE (Dec 1 2026). It used to default to
+    DAILY_BUDGET, and build_parlays() never passed it — so for the system's
+    entire history every parlay was sized off a hardcoded $100 notional while
+    singles compounded on the rolling bankroll. The error was invisible
+    precisely BECAUSE the default equalled the original bankroll: it only
+    showed once the bankroll moved. Kelly inversion over 20 parlays recovered
+    an assumed bankroll of $100.37 (median) on days the real one ran $10-$87,
+    and on Nov 22-25 2026 parlays were 70-92% of all money staked while the
+    bankroll sat on its $10 floor.
+
+    A default here cannot be safe: a wrong notional is silent, and silence is
+    how this survived. Making the argument required turns the next omission
+    into a TypeError at import-time call sites instead of a mis-sized bet.
+    """
     sizing = robinhood_kelly(true_prob, contract_price, budget)
     # Halve the allocation for parlays
     reduced_alloc = sizing.dollar_allocation * 0.5
