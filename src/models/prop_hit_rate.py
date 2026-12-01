@@ -12,9 +12,9 @@ Kalshi quotes a binary contract per threshold: "Jarrett Allen: 25+" IS
 natural comparison is how often that player has actually cleared 25 this
 season.
 
-  h / n            raw hit rate at that exact rung
-  h / (n + 1)      the estimate we bet on — "add one miss"
-  Wilson LB(z=1)   the estimate we RANK on
+  h / n            raw hit rate at that exact rung (logged, not used)
+  h / (n + 1)      the estimate we bet on AND rank on — "add one miss"
+  Wilson LB(z=1)   logged as a diagnostic only — NOT a filter, NOT a rank key
 
 Adding one miss is the user's own formulation and lands within 0.002 of the
 rule of succession for a perfect streak (19/19 -> 0.950 vs 0.952), so it is a
@@ -22,10 +22,25 @@ standard shrink, not an invention. It exists because 19/19 is not 100%: a
 perfect record is the single most dangerous input here, since it maximises
 claimed edge exactly where the sample is least able to support it.
 
-Ranking on the LOWER BOUND rather than the point estimate is what makes
-sample size count, without a separate confidence multiplier: 4/4 and 19/19
-have nearly equal point estimates but very different bounds. This is the
-"more games -> higher confidence" requirement, derived rather than bolted on.
+⚠️ WHY THE WILSON BOUND NO LONGER RANKS OR GATES (changed Dec 1 2026).
+h/(n+1) ALREADY encodes sample size by itself, monotonically:
+
+    8/8 -> 0.8889      19/19 -> 0.9500      40/40 -> 0.9756
+
+so "more games -> higher confidence" needs no second mechanism. Adding one
+actively broke the ordering, because for a PERFECT record the Wilson bound
+collapses to exactly h/(n+1) — algebraically both are n/(n+1) when h == n —
+while any record with a miss takes a further 2-6pp haircut. The result
+inverted the intended order:
+
+    19/20 -> 19/21 = 0.9048  vs  8/8 -> 8/9 = 0.8889   (h/(n+1): correct)
+    19/20 ->         0.8764  vs  8/8 ->       0.8889   (Wilson: INVERTED)
+
+An 8-game perfect streak therefore outranked a 19-of-20 record, which is
+worse evidence by any reading. On the first live board this put FOUR perfect
+streaks on the five-slot NBA card, every one of them pinned at 0.950. The
+bound is still computed and persisted, because it is a useful diagnostic for
+later analysis — it just does not decide anything.
 
 ────────────────────────────────────────────────────────────────────────────
 ⚠️ WHAT WAS MEASURED BEFORE SHIPPING THIS — READ BEFORE "IMPROVING" IT
@@ -83,9 +98,11 @@ MIN_GAMES = 8
 #: population.
 BLEND_BELOW_GAMES = 10
 
-#: Minimum edge on the betting estimate, and the hard requirement that the
-#: LOWER bound also clears the price. The second is what stops a thin sample
-#: from qualifying on a flattering point estimate alone.
+#: Minimum edge on the betting estimate h/(n+1) minus the price. This is the
+#: ONLY probability gate: thin samples are held back by MIN_GAMES and by the
+#: add-one-miss shrink itself, which is harshest exactly where n is smallest
+#: (8/8 -> 0.889 while 40/40 -> 0.976). An additional lower-bound gate used to
+#: sit here and was removed — it inverted the ordering it was meant to enforce.
 MIN_EDGE_PP = 0.03
 
 
@@ -112,12 +129,15 @@ def evaluate(h: int, n: int, price: float) -> Dict[str, float]:
         "model_prob":        p_bet,
         "conservative_prob": q,
         "edge":              p_bet - price,
-        "score":             q - price,
+        # Ranking key == the betting edge. Keeping a separate `score` that
+        # disagreed with `edge` is what let the ranking contradict the
+        # estimator for 100 lines without it being visible anywhere.
+        "score":             p_bet - price,
     }
 
 
 def _passes(ev: Dict[str, float]) -> bool:
-    return ev["edge"] >= MIN_EDGE_PP and ev["score"] > 0.0
+    return ev["edge"] >= MIN_EDGE_PP
 
 
 def _slate_date(games: List[Dict[str, Any]]) -> Optional[str]:
@@ -222,7 +242,7 @@ def select_props(sport: str, games: List[Dict[str, Any]],
         # analysis, which is exactly how a false conclusion gets written down.
         gaps.append(ev["hit_rate"] - float(row["mid"]))
         gaps_shrunk.append(ev["model_prob"] - float(row["mid"]))
-        if not (ev["edge"] >= gate and ev["score"] > 0.0):
+        if ev["edge"] < gate:
             continue
         passed += 1
 
@@ -240,7 +260,7 @@ def select_props(sport: str, games: List[Dict[str, Any]],
             edge=round(ev["edge"], 4),
             odds_display=f"{int(round(price * 100))}c",
             book="kalshi",
-            confidence="HIGH" if (n >= 15 and ev["score"] >= 0.04) else "MEDIUM",
+            confidence="HIGH" if (n >= 15 and ev["edge"] >= 0.04) else "MEDIUM",
             note="",
             commence_time=row.get("commence_time") or "",
             side=row["side"],

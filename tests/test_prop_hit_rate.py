@@ -35,20 +35,47 @@ class TestEstimator:
         19/19 at 86c is 0.95 - 0.86 = +9pp, not +11pp."""
         assert evaluate(19, 19, 0.86)["edge"] == pytest.approx(0.09, abs=1e-9)
 
-    def test_lower_bound_penalises_small_samples(self):
-        """4/4 and 19/19 have similar point estimates, very different bounds —
-        this is what makes sample size count in the ranking."""
-        thin = evaluate(4, 4, 0.50)
-        thick = evaluate(19, 19, 0.50)
-        assert thin["conservative_prob"] < thick["conservative_prob"]
+    def test_add_one_miss_encodes_sample_size_on_its_own(self):
+        """This is why no second confidence mechanism is needed: the shrink is
+        monotonic in n for perfect records, and harshest where n is smallest."""
+        prev = -1.0
+        for n in (4, 8, 12, 19, 40):
+            est = evaluate(n, n, 0.0)["model_prob"]
+            assert est > prev, f"{n}/{n} did not increase"
+            prev = est
+        assert evaluate(8, 8, 0.0)["model_prob"] == pytest.approx(8 / 9)
+        assert evaluate(40, 40, 0.0)["model_prob"] == pytest.approx(40 / 41)
 
-    def test_thin_perfect_sample_earns_no_edge_at_its_own_price(self):
-        """4/4 at 80c must not qualify: the bound equals the price exactly."""
-        ev = evaluate(4, 4, 0.80)
-        assert ev["score"] <= 0.0
-        assert not (ev["edge"] >= MIN_EDGE_PP and ev["score"] > 0)
+    def test_a_record_with_a_miss_can_outrank_a_short_perfect_streak(self):
+        """⚠️ THE ORDERING BUG THIS PINS. 19/20 is better evidence than 8/8, so
+        19/21 = 0.9048 must rank above 8/9 = 0.8889. Ranking on the Wilson
+        bound inverted this, because for a PERFECT record the bound collapses
+        to exactly h/(n+1) while any record with a miss takes a further
+        2-6pp haircut. Four perfect streaks filled the five-slot NBA card."""
+        better = evaluate(19, 20, 0.0)
+        shorter = evaluate(8, 8, 0.0)
+        assert better["model_prob"] == pytest.approx(19 / 21)
+        assert shorter["model_prob"] == pytest.approx(8 / 9)
+        assert better["score"] > shorter["score"], \
+            "a 19/20 record must outrank an 8-game perfect streak"
 
-    def test_lower_bound_is_monotonic_in_n(self):
+    def test_rank_key_is_the_betting_edge(self):
+        """A `score` that disagrees with `edge` let the ranking contradict the
+        estimator silently. They must be the same number."""
+        for h, n in ((8, 8), (19, 19), (19, 20), (16, 18), (40, 40)):
+            ev = evaluate(h, n, 0.75)
+            assert ev["score"] == pytest.approx(ev["edge"])
+
+    def test_wilson_is_computed_but_does_not_decide(self):
+        """Kept as a persisted diagnostic, removed from ranking and gating."""
+        import src.models.prop_hit_rate as m
+        sel = inspect.getsource(m).split("def select_props")[1]
+        for banned in ('ev["score"] > 0', 'conservative_prob"] >',
+                       'conservative_prob"] <'):
+            assert banned not in sel, f"Wilson bound used as a gate: {banned!r}"
+        assert evaluate(19, 19, 0.5)["conservative_prob"] > 0
+
+    def test_lower_bound_still_monotonic_as_a_diagnostic(self):
         prev = -1.0
         for n in (8, 12, 20, 40, 80):
             q = _wilson_lower(n, n)
