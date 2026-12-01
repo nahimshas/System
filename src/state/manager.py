@@ -208,6 +208,7 @@ def prop_to_dict(prop) -> Dict:
         "games_played":      getattr(prop, "games_played", None),
         "hit_rate":          getattr(prop, "hit_rate", None),
         "conservative_prob": getattr(prop, "conservative_prob", None),
+        "growth":            getattr(prop, "growth", None),
         "price":             getattr(prop, "price", None),
         "mid_price":         getattr(prop, "mid_price", None),
         "last_game_counted": getattr(prop, "last_game_counted", None),

@@ -13,7 +13,8 @@ natural comparison is how often that player has actually cleared 25 this
 season.
 
   h / n            raw hit rate at that exact rung (logged, not used)
-  h / (n + 1)      the estimate we bet on AND rank on — "add one miss"
+  h / (n + 1)      the probability we bet on — "add one miss" — and the GATE
+  Kelly growth G   what RANKS the card
   Wilson LB(z=1)   logged as a diagnostic only — NOT a filter, NOT a rank key
 
 Adding one miss is the user's own formulation and lands within 0.002 of the
@@ -41,6 +42,29 @@ worse evidence by any reading. On the first live board this put FOUR perfect
 streaks on the five-slot NBA card, every one of them pinned at 0.950. The
 bound is still computed and persisted, because it is a useful diagnostic for
 later analysis — it just does not decide anything.
+
+⚠️ WHY KELLY GROWTH RANKS AND NOT EDGE (changed Dec 1 2026).
+Edge is EV per CONTRACT, so it treats "+17pp at 78%" and "+17pp at 60%" as
+equal when the second needs a far shakier claim to be true. Measured on the
+same live board, the mean estimated probability of the top 5 was:
+
+    ranked by edge           86.4%
+    ranked by EV per dollar  79.1%   <- WORSE: (q-p)/p favours cheap contracts
+    ranked by Kelly growth   94.0%
+
+Note the trap in the middle row. EV per dollar looks like the truer value
+measure and pulls the card toward cheap, volatile, thinner-sample rungs — the
+opposite of what is wanted. G weighs edge against the bet's variance, so a 95%
+pick at 78c outranks a 78% pick at 60c on a slightly smaller edge.
+
+This is also what the method was specified to do: rank by growth to "favor
+high-probability, solid-sample bets over volatile ones", and prefer deep
+alternate rungs a player clears 90-100% of the time over coin-flip lines.
+Ranking by edge silently undid both.
+
+⚠️ G is computed from OUR estimate, so if that estimate is noise then G ranks
+noise. It ranks it in the safer direction — fewer assumptions have to hold for
+a 95% pick than a 78% one — but it does not make the edge real.
 
 ────────────────────────────────────────────────────────────────────────────
 ⚠️ WHAT WAS MEASURED BEFORE SHIPPING THIS — READ BEFORE "IMPROVING" IT
@@ -119,20 +143,48 @@ def _wilson_lower(h: int, n: int) -> float:
     return ((h + 0.5) - math.sqrt(h * (n - h) / n + 0.25)) / (n + 1)
 
 
+def kelly_growth(q: float, price: float) -> float:
+    """Expected log-bankroll growth of a full-Kelly stake on this contract.
+
+    f = (q - p)/(1 - p) is the Kelly fraction for a binary contract paying $1,
+    b = (1 - p)/p its net odds, and G = q·ln(1 + f·b) + (1-q)·ln(1 - f).
+
+    Returns -inf for a non-positive edge so such a rung can never rank. This
+    is a RANKING functional only — nothing is staked on props, so G is used
+    as a quality score that penalises variance, not as a sizing instruction.
+    """
+    if not (0.0 < price < 1.0) or q <= price or q >= 1.0:
+        # q >= 1 would make ln(1 - f) explode; the add-one-miss shrink keeps
+        # q strictly below 1 for every real sample, so this is belt and braces.
+        if q >= 1.0 and 0.0 < price < 1.0:
+            q = 0.999999
+        else:
+            return float("-inf")
+    f = (q - price) / (1.0 - price)
+    b = (1.0 - price) / price
+    f = min(f, 0.999999)
+    try:
+        return q * math.log(1.0 + f * b) + (1.0 - q) * math.log(1.0 - f)
+    except ValueError:
+        return float("-inf")
+
+
 def evaluate(h: int, n: int, price: float) -> Dict[str, float]:
     """The three estimates plus the edges, for one (h, n, price)."""
     hit_rate = (h / n) if n else 0.0
     p_bet = (h / (n + 1)) if n >= 0 else 0.0     # add one miss
     q = _wilson_lower(h, n)
+    g = kelly_growth(p_bet, price)
     return {
         "hit_rate":          hit_rate,
         "model_prob":        p_bet,
         "conservative_prob": q,
         "edge":              p_bet - price,
-        # Ranking key == the betting edge. Keeping a separate `score` that
-        # disagreed with `edge` is what let the ranking contradict the
-        # estimator for 100 lines without it being visible anywhere.
-        "score":             p_bet - price,
+        "growth":            g,
+        # The RANK key. `edge` remains the GATE, so the two have different
+        # jobs and are both named for what they do — the previous bug was a
+        # `score` whose relationship to `edge` was undocumented.
+        "score":             g,
     }
 
 
@@ -268,6 +320,8 @@ def select_props(sport: str, games: List[Dict[str, Any]],
             games_played=n,
             hit_rate=round(ev["hit_rate"], 4),
             conservative_prob=round(ev["conservative_prob"], 4),
+            growth=(round(ev["growth"], 6)
+                    if ev["growth"] != float("-inf") else None),
             price=price,
             mid_price=row["mid"],
             last_game_counted=log.last_game_date,
@@ -288,6 +342,8 @@ def select_props(sport: str, games: List[Dict[str, Any]],
             f"({price*100:.0f}% implied)",
             f"Confidence-adjusted {ev['conservative_prob']*100:.0f}% "
             f"vs {price*100:.0f}% price",
+            f"Ranked on growth score {ev['growth']:.4f} "
+            f"(favours high-probability picks over bigger but shakier edges)",
         ]
         if blended == 2:
             pick.signals.append("Sample includes last season (thin this year)")

@@ -52,19 +52,40 @@ class TestEstimator:
         bound inverted this, because for a PERFECT record the bound collapses
         to exactly h/(n+1) while any record with a miss takes a further
         2-6pp haircut. Four perfect streaks filled the five-slot NBA card."""
-        better = evaluate(19, 20, 0.0)
-        shorter = evaluate(8, 8, 0.0)
+        better = evaluate(19, 20, 0.70)
+        shorter = evaluate(8, 8, 0.70)
         assert better["model_prob"] == pytest.approx(19 / 21)
         assert shorter["model_prob"] == pytest.approx(8 / 9)
         assert better["score"] > shorter["score"], \
             "a 19/20 record must outrank an 8-game perfect streak"
 
-    def test_rank_key_is_the_betting_edge(self):
-        """A `score` that disagrees with `edge` let the ranking contradict the
-        estimator silently. They must be the same number."""
-        for h, n in ((8, 8), (19, 19), (19, 20), (16, 18), (40, 40)):
-            ev = evaluate(h, n, 0.75)
-            assert ev["score"] == pytest.approx(ev["edge"])
+    def test_rank_key_is_kelly_growth_not_edge(self):
+        """Edge GATES, growth RANKS. They are different numbers with different
+        jobs; the earlier bug was a `score` whose relation to `edge` was
+        undocumented, so the ranking could contradict the estimator unseen."""
+        ev = evaluate(19, 19, 0.76)
+        assert ev["score"] == pytest.approx(ev["growth"])
+        assert ev["score"] != pytest.approx(ev["edge"])
+
+    def test_growth_prefers_high_probability_over_bigger_shakier_edge(self):
+        """The property the spec asked for and ranking-by-edge destroyed:
+        20/20 at 78c (+17.2pp, 95%) must outrank 14/17 at 60c (+17.8pp, 78%)
+        even though the second has the larger edge."""
+        safe = evaluate(20, 20, 0.78)
+        shaky = evaluate(14, 17, 0.60)
+        assert shaky["edge"] > safe["edge"], "fixture no longer tests the case"
+        assert safe["score"] > shaky["score"], \
+            "growth ranking failed to prefer the higher-probability pick"
+
+    def test_growth_refuses_a_non_positive_edge(self):
+        from src.models.prop_hit_rate import kelly_growth
+        assert kelly_growth(0.50, 0.60) == float("-inf")
+        assert kelly_growth(0.60, 0.60) == float("-inf")
+
+    def test_growth_handles_degenerate_prices_without_raising(self):
+        from src.models.prop_hit_rate import kelly_growth
+        for q, p in ((0.9, 0.0), (0.9, 1.0), (0.9, -0.1), (1.0, 0.5)):
+            assert isinstance(kelly_growth(q, p), float)
 
     def test_wilson_is_computed_but_does_not_decide(self):
         """Kept as a persisted diagnostic, removed from ranking and gating."""

@@ -67,6 +67,7 @@ class PropPick:
     games_played:      Optional[int]   = None   # n
     hit_rate:          Optional[float] = None   # h / n
     conservative_prob: Optional[float] = None   # Wilson lower bound, z=1
+    growth:            Optional[float] = None   # Kelly growth G — the RANK key
     price:             Optional[float] = None   # Kalshi ask actually payable
     mid_price:         Optional[float] = None   # book mid, for CLV-style work
     last_game_counted: Optional[str]   = None   # freshness audit trail
