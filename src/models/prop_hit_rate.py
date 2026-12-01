@@ -30,22 +30,29 @@ have nearly equal point estimates but very different bounds. This is the
 ────────────────────────────────────────────────────────────────────────────
 ⚠️ WHAT WAS MEASURED BEFORE SHIPPING THIS — READ BEFORE "IMPROVING" IT
 ────────────────────────────────────────────────────────────────────────────
-On the live NBA board of Dec 1 2026 (425 tradable candidates, real ESPN game
-logs, these exact filters):
+Live NBA board, Dec 1 2026, real ESPN game logs, these exact filters. ⚠️ WHICH
+ESTIMATOR you compare against the price decides the SIGN, so both are stated
+and both are logged every run:
 
-    mean  (hit rate - Kalshi MID) = -2.43 pp
-    median                        = -1.55 pp
-    share with hit rate > mid     = 41%
-    stdev of the gap              = 9.2 pp
-    mean spread                   = 1.40c   (so this is NOT fee drag)
+    mean (RAW h/n        - Kalshi mid) = +1.00 pp   (n = 1,401)
+    mean (SHRUNK h/(n+1) - Kalshi mid) = -2.43 pp   (earlier 4-series sample)
+    stdev of the gap                   =  9.2 pp
+    mean spread                        =  1.40c     (so neither is fee drag)
 
-The season hit rate is on average WORSE than the price. The gate below then
-keeps the right tail of a distribution centred at -2.4pp: with sd 9.2pp,
-P(gap > +3pp) is about 28% by chance alone, which on 425 candidates is ~120
-hits — more than the gate actually returns. **Every edge this module reports
-is consistent with sampling noise.** Measured by tier, lesser-known players
-were WORSE (-2.55pp) than stars (-1.38pp), because a bench player's hit rate
-is destabilised by rotation changes the market can see and the history cannot.
+Read together: **the market price sits BETWEEN the raw hit rate and the
+shrunk estimate.** The raw rate is marginally optimistic, the shrink
+overshoots, and the gap either way is a small fraction of its own 9.2pp
+dispersion. There is no systematic mispricing to harvest in either direction.
+
+That dispersion is the real finding. With sd 9.2pp around a near-zero centre,
+P(gap > +3pp) by chance alone is roughly a quarter of all candidates — and the
+gate below returned 176 of 1,457 NBA candidates, well inside what noise alone
+produces. **Every edge this module reports is consistent with sampling noise.**
+
+Measured by player tier (shrunk estimator), lesser-known players were WORSE
+(-2.55pp) than stars (-1.38pp): a bench player's hit rate is destabilised by
+rotation changes the market can see and a season average cannot. So the
+intuition that sleepy lines hide on unknown players is backwards here.
 
 That is why props remain DISPLAY-AND-LOG-ONLY and why every field above is
 persisted: the point of running this is to find out, from graded outcomes,
@@ -113,16 +120,37 @@ def _passes(ev: Dict[str, float]) -> bool:
     return ev["edge"] >= MIN_EDGE_PP and ev["score"] > 0.0
 
 
-def select_props(sport: str, games: List[Dict[str, Any]], game_date: str,
-                 max_picks: int, min_edge: float = 0.0) -> List[PropPick]:
+def _slate_date(games: List[Dict[str, Any]]) -> Optional[str]:
+    """ET calendar date of this slate, from the Kalshi game codes themselves.
+
+    `fetch_props` is handed no date by main.py's registry loop, and deriving
+    one from commence_time would be wrong: those are UTC, so a 7pm ET tip
+    rolls to tomorrow. The game code (`26DEC01INDCLE`) is already ET, which is
+    how Kalshi and ESPN both schedule, so it is the authoritative source.
+    Mode rather than min, so one stray code cannot move the whole slate.
+    """
+    from collections import Counter
+    from src.data.kalshi import event_date
+    seen = Counter()
+    for g in games:
+        d = event_date({"ticker": f"X-{g.get('game_id') or ''}"})
+        if d:
+            seen[d] += 1
+    return seen.most_common(1)[0][0] if seen else None
+
+
+def select_props(sport: str, games: List[Dict[str, Any]],
+                 max_picks: int, min_edge: float = 0.0,
+                 game_date: Optional[str] = None) -> List[PropPick]:
     """Top `max_picks` props for `sport`, chosen by hit rate vs Kalshi price.
 
     `min_edge` is accepted for signature parity with the projection analyzer;
     when it is above MIN_EDGE_PP it tightens the gate, otherwise MIN_EDGE_PP
     governs. Never raises: a failure returns [] so the report still builds.
     """
+    game_date = game_date or _slate_date(games)
     try:
-        ladder = fetch_prop_ladder(sport, games, game_date)
+        ladder = fetch_prop_ladder(sport, games)
     except Exception as e:
         logger.warning(f"{sport} prop ladder failed: {e}")
         return []
@@ -130,7 +158,7 @@ def select_props(sport: str, games: List[Dict[str, Any]], game_date: str,
         return []
 
     try:
-        name_ids = player_logs.slate_players(sport, game_date)
+        name_ids = player_logs.slate_players(sport, game_date or "")
     except Exception as e:
         logger.warning(f"{sport} prop rosters failed: {e}")
         return []
@@ -140,15 +168,17 @@ def select_props(sport: str, games: List[Dict[str, Any]], game_date: str,
 
     gate = max(MIN_EDGE_PP, float(min_edge or 0.0))
 
-    # Team -> last completed game, for the freshness guard. One request per
-    # team on the slate, cached inside player_logs.
+    # Freshness: each player is judged against THEIR OWN team's most recent
+    # completed game. ⚠️ Using the slate-wide newest game instead left 85 of
+    # 1,440 NBA candidates and 1 of 172 NFL — teams do not share rest days.
     team_last: Dict[str, Optional[str]] = {}
+    player_team: Dict[str, str] = {}
     try:
-        for tid in player_logs.slate(sport, game_date).get("team_ids") or []:
-            team_last[tid] = player_logs.team_last_completed(sport, tid)
+        player_team = player_logs.slate_player_teams(sport, game_date or "")
+        for tid in player_logs.slate(sport, game_date or "").get("team_ids") or []:
+            team_last[str(tid)] = player_logs.team_last_completed(sport, tid)
     except Exception:
-        team_last = {}
-    newest_team_game = max([d for d in team_last.values() if d], default=None)
+        team_last, player_team = {}, {}
 
     # {(player, prop_type): best candidate} — the spec's only dedupe rule:
     # one rung per player-stat, so a single player cannot fill the card and a
@@ -156,6 +186,7 @@ def select_props(sport: str, games: List[Dict[str, Any]], game_date: str,
     best: Dict[Tuple[str, str], Tuple[float, PropPick]] = {}
     seen = matched = fresh_ok = passed = 0
     gaps: List[float] = []
+    gaps_shrunk: List[float] = []
 
     for row in ladder:
         seen += 1
@@ -172,11 +203,10 @@ def select_props(sport: str, games: List[Dict[str, Any]], game_date: str,
             continue
         matched += 1
 
-        # ⚠️ Freshness. A log missing the team's latest completed game is how
-        # 18/18 gets published when the truth is 18/19. We compare against the
-        # newest completed game anywhere on the slate, which is the strongest
-        # signal available without knowing which team this player is on.
-        if not player_logs.is_fresh(log, newest_team_game):
+        # ⚠️ Freshness. A log missing the player's team's latest completed
+        # game is how 18/18 gets published when the truth is 18/19.
+        _tid = player_team.get(str(row["player"]).strip().lower())
+        if not player_logs.is_fresh(log, team_last.get(_tid)):
             continue
         fresh_ok += 1
 
@@ -187,7 +217,11 @@ def select_props(sport: str, games: List[Dict[str, Any]], game_date: str,
 
         price = float(row["price"])
         ev = evaluate(h, n, price)
+        # Both estimators against the mid. Logging only one of these flipped
+        # the sign of the headline number between two runs of the same
+        # analysis, which is exactly how a false conclusion gets written down.
         gaps.append(ev["hit_rate"] - float(row["mid"]))
+        gaps_shrunk.append(ev["model_prob"] - float(row["mid"]))
         if not (ev["edge"] >= gate and ev["score"] > 0.0):
             continue
         passed += 1
@@ -222,9 +256,14 @@ def select_props(sport: str, games: List[Dict[str, Any]], game_date: str,
             volume=row.get("volume"),
             open_interest=row.get("open_interest"),
         )
+        # ⚠️ Side-aware wording. For a No side, h counts games the player
+        # stayed UNDER the rung, so "hit 14 of 15 at 1+" states the opposite
+        # of what the bet is — and that text is what the card shows.
+        _verb = (f"Stayed under {row['threshold']:g} in"
+                 if row["side"] == "No" else
+                 f"Hit {row['threshold']:g}+ in")
         pick.signals = [
-            f"Hit {h} of {n} games at {row['threshold']:g}+ "
-            f"({ev['hit_rate']*100:.0f}%)",
+            f"{_verb} {h} of {n} games ({ev['hit_rate']*100:.0f}%)",
             f"Kalshi {row['side']} at {int(round(price*100))}c "
             f"({price*100:.0f}% implied)",
             f"Confidence-adjusted {ev['conservative_prob']*100:.0f}% "
@@ -238,7 +277,38 @@ def select_props(sport: str, games: List[Dict[str, Any]], game_date: str,
         if prior is None or ev["score"] > prior[0]:
             best[key] = (ev["score"], pick)
 
-    picks = [p for _s, p in sorted(best.values(), key=lambda t: -t[0])][:max_picks]
+    # ⚠️ ONE PICK PER PLAYER. The spec's only dedupe rule is per (player,
+    # stat), which on the live Dec 1 board gave Reed Sheppard three of the five
+    # NBA slots — his points, rebounds and threes rungs all at ~16/18. Those
+    # are not three reads, they are one read about his minutes, so a single
+    # rotation surprise moves all three together. This mirrors the house rule
+    # already applied to games (MAX_BUDGET_BETS_PER_GAME = 1, and one pick per
+    # game on the watchlist tiles).
+    ranked = sorted(best.values(), key=lambda t: -t[0])
+    picks: List[PropPick] = []
+    used_players: set = set()
+    for _score, pick in ranked:
+        who = str(pick.player).strip().lower()
+        if who in used_players:
+            continue
+        used_players.add(who)
+        picks.append(pick)
+        if len(picks) >= max_picks:
+            break
+
+    # ⚠️ Same-game concentration note. Three of five NHL picks on the first
+    # live board came from one game, every one of them a No — which is not
+    # three reads, it is a single bet that the game stays low scoring. Flagged
+    # rather than capped: the alternative is dropping a genuinely top-ranked
+    # pick because of where it happens to sit, and props carry no money. But
+    # the card must SAY so, or the tile reads as diversified when it is not.
+    from collections import Counter as _Counter
+    _per_game = _Counter(p.team for p in picks if p.team)
+    for _p in picks:
+        _n_same = _per_game.get(_p.team, 0)
+        if _n_same >= 3:
+            _p.note = (f"{_n_same} of today's {len(picks)} {sport} props are from "
+                       f"this game — correlated, not independent picks.")
 
     # ⚠️ The mean gap is logged every run on purpose. It is the single number
     # that says whether this method has any business selecting picks: a board
@@ -248,6 +318,7 @@ def select_props(sport: str, games: List[Dict[str, Any]], game_date: str,
         logger.info(
             f"{sport} props: {seen} ladder sides, {matched} with >={MIN_GAMES} "
             f"games, {fresh_ok} fresh, {passed} passed gate -> {len(picks)} shown "
-            f"| board mean (hit rate - mid) {statistics.mean(gaps)*100:+.2f}pp"
+            f"| board mean vs mid: raw {statistics.mean(gaps)*100:+.2f}pp, "
+            f"shrunk {statistics.mean(gaps_shrunk)*100:+.2f}pp"
         )
     return picks

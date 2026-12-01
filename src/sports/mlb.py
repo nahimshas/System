@@ -356,18 +356,28 @@ class MLBModule:
         *,
         min_edge: float = 0.0,
     ) -> list[Any]:
-        """
-        Return MLB player-prop picks.
+        """Return MLB player-prop picks, selected by hit rate vs the Kalshi rung.
 
-        Uses context["schedule"] and context["pitcher_stats_map"] which are
-        populated by fetch_games() and analyze_games() respectively.
-        Call analyze_games() before fetch_props() to ensure pitcher stats
-        are available.
+        Replaces the projection model as the SELECTOR (Dec 1 2026). See
+        src/models/prop_hit_rate.py for the method and for the measured reason
+        props stay display-and-log-only.
+
+        ⚠️ Takes `games`, NOT context["schedule"]. The old projection path read
+        the StatsAPI schedule because it needed probable pitchers and batter
+        splits; the hit-rate path needs the Kalshi game codes, which only
+        `games` carries. That also routes around the bug that kept MLB props at
+        zero — `get_batter_props_stats` returning empty for correct names — since
+        the sample now comes from ESPN game logs instead.
+
+        ⚠️ MLB's game-log columns in player_logs.STAT_COLUMNS are NOT live
+        verified: every MLB prop series was out of season when this shipped.
+        They fail closed (no props) rather than inventing a hit rate, but
+        re-verify against a live log on the first day of the season.
         """
-        from src.models.props_analyzer import mlb_player_props
-        schedule          = context.get("schedule", [])
-        pitcher_stats_map = context.get("pitcher_stats_map", {})
-        return mlb_player_props(schedule, pitcher_stats_map, min_edge=min_edge)
+        from src.config import MAX_PROPS_PER_SPORT
+        from src.models.prop_hit_rate import select_props
+        return select_props("MLB", games, max_picks=MAX_PROPS_PER_SPORT,
+                            min_edge=min_edge)
 
     # ------------------------------------------------------------------
     # Settlement

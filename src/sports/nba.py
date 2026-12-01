@@ -110,9 +110,16 @@ class NBAModule:
         *,
         min_edge: float = 0.0,
     ) -> list[Any]:
-        """Return NBA player-prop picks."""
-        from src.models.props_analyzer import nba_player_props
-        return nba_player_props(games, context, min_edge=min_edge)
+        """Return NBA player-prop picks, selected by hit rate vs the Kalshi rung.
+
+        Replaces the projection model as the SELECTOR (Dec 1 2026). See
+        src/models/prop_hit_rate.py for the method and, more importantly, for
+        the measured reason props stay display-and-log-only.
+        """
+        from src.config import MAX_PROPS_PER_SPORT
+        from src.models.prop_hit_rate import select_props
+        return select_props("NBA", games, max_picks=MAX_PROPS_PER_SPORT,
+                            min_edge=min_edge)
 
     # ------------------------------------------------------------------
     # Settlement

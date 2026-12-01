@@ -211,6 +211,23 @@ def slate_players(sport: str, game_date: str) -> Dict[str, str]:
     return names
 
 
+def slate_player_teams(sport: str, game_date: str) -> Dict[str, str]:
+    """{name: espn team_id} across every team playing on `game_date`.
+
+    ⚠️ Required for a correct freshness check. Comparing every player against
+    the newest completed game ANYWHERE on the slate is far too strict: NBA
+    teams do not all play on the same nights, so a player whose team last
+    played Nov 29 is wrongly dropped the moment some other team plays Nov 30.
+    Measured when that was the logic: 85 of 1,440 NBA candidates survived, and
+    1 of 172 NFL. Each player must be judged against their OWN team's schedule.
+    """
+    out: Dict[str, str] = {}
+    for tid in slate(sport, game_date).get("team_ids") or []:
+        for nm in roster(sport, tid):
+            out[nm] = str(tid)
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Game logs
 # ---------------------------------------------------------------------------

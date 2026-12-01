@@ -106,8 +106,16 @@ class NHLModule:
         *,
         min_edge: float = 0.0,
     ) -> list[Any]:
-        """No NHL props currently. Returns [] until has_props=True is set."""
-        return []
+        """Return NHL player-prop picks, selected by hit rate vs the Kalshi rung.
+
+        Replaces the projection model as the SELECTOR (Dec 1 2026). See
+        src/models/prop_hit_rate.py for the method and, more importantly, for
+        the measured reason props stay display-and-log-only.
+        """
+        from src.config import MAX_PROPS_PER_SPORT
+        from src.models.prop_hit_rate import select_props
+        return select_props("NHL", games, max_picks=MAX_PROPS_PER_SPORT,
+                            min_edge=min_edge)
 
     # ------------------------------------------------------------------
     # Settlement

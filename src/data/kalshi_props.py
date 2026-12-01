@@ -265,12 +265,19 @@ LADDER_MAX_SPREAD_CENTS = 5.0
 
 
 def fetch_prop_ladder(sport: str, games: List[Dict[str, Any]],
-                      game_date: str) -> List[Dict[str, Any]]:
+                      game_date: Optional[str] = None) -> List[Dict[str, Any]]:
     """Every tradable prop rung on `games`, both sides, as flat dicts.
 
     Each returned row is one BET (a rung plus a side), not one market, so a
     single Kalshi contract yields up to two rows. Returns [] rather than
     raising on any failure — props must never block a run.
+
+    `game_date` is OPTIONAL and defaults to no date filter, because the join
+    key already carries the date: a Kalshi game code is `26DEC01INDCLE`, so a
+    market whose code is absent from `games` is dropped regardless. Requiring
+    the caller to supply a date added a second, independent way to return an
+    empty list — and "wrong date" and "no games" look identical in the logs,
+    which is the silent-empty failure this repo keeps relearning.
     """
     sport = sport.upper()
     series = PROP_SERIES.get(sport) or {}
@@ -295,7 +302,7 @@ def fetch_prop_ladder(sport: str, games: List[Dict[str, Any]],
             logger.warning(f"{sport} prop ladder: {ticker} fetch failed: {e}")
             continue
         for m in markets:
-            if event_date(m) != game_date:
+            if game_date is not None and event_date(m) != game_date:
                 continue
             gk = _key(_game_code(m))
             g = by_game.get(gk)

@@ -30,6 +30,81 @@ def _pwa_show(d: dict) -> bool:
 logger = logging.getLogger(__name__)
 
 
+#: Graded props with a recorded price needed before the verdict tile stops
+#: saying "collecting". 50 is the project's standing number for a CLV-class
+#: verdict per market, and it is the same order of magnitude needed here.
+PROP_MARKET_MIN_N = 50
+
+
+def _load_prop_market_panel() -> Dict:
+    """Did the hit-rate method beat the PRICE? The experiment's scoreboard.
+
+    ⚠️ This is a different question from the existing "Props Model Accuracy"
+    panel, which measures projection error against the actual stat. A 55% hit
+    rate is a LOSS at 60c and a WIN at 45c, so accuracy alone cannot say
+    whether the method makes money. This panel compares the realised win rate
+    against the mean price actually paid.
+
+    ⚠️ It will read "collecting" for a while, and that is the honest state:
+    1,423 props were graded between Apr and Nov 2026 and NOT ONE stored the
+    price, so none of that history can be scored. There is no backfill — a
+    prop feature only has history from the day it was written down (Dec 1
+    2026 here). Rendering a number from the price-less rows would be
+    inventing one.
+    """
+    import json as _json
+    import math as _math
+    from pathlib import Path as _Path
+
+    out = {"has_data": False, "n": 0, "min_n": PROP_MARKET_MIN_N,
+           "win_rate": None, "mean_price": None, "edge_pp": None,
+           "z": None, "by_sport": [], "graded_total": 0, "priced_total": 0}
+    try:
+        fp = _Path("state/prop_history.json")
+        if not fp.exists():
+            return out
+        rows = _json.loads(fp.read_text())
+        if not isinstance(rows, list):
+            return out
+    except Exception:
+        return out
+
+    graded = [r for r in rows if isinstance(r, dict) and isinstance(r.get("hit"), bool)]
+    out["graded_total"] = len(graded)
+    priced = [r for r in graded
+              if isinstance(r.get("price"), (int, float)) and 0 < r["price"] < 1]
+    out["priced_total"] = len(priced)
+    if not priced:
+        return out
+
+    def _stats(rs):
+        n = len(rs)
+        wins = sum(1 for r in rs if r.get("hit") is True)
+        wr = wins / n
+        mp = sum(float(r["price"]) for r in rs) / n
+        edge = wr - mp
+        # Binomial s.e. of the win rate under the market's own mean price —
+        # the same framing the outcome governor uses for games.
+        se = _math.sqrt(max(mp * (1.0 - mp), 1e-9) / n)
+        return {"n": n, "wins": wins,
+                "win_rate": round(wr * 100, 1),
+                "mean_price": round(mp * 100, 1),
+                "edge_pp": round(edge * 100, 2),
+                "z": round(edge / se, 2) if se > 0 else None}
+
+    agg = _stats(priced)
+    out.update({k: agg[k] for k in ("n", "win_rate", "mean_price", "edge_pp", "z")})
+    out["has_data"] = agg["n"] >= PROP_MARKET_MIN_N
+
+    by_sport = {}
+    for r in priced:
+        by_sport.setdefault(r.get("sport") or "?", []).append(r)
+    out["by_sport"] = sorted(
+        ({"sport": sp, **_stats(rs)} for sp, rs in by_sport.items()),
+        key=lambda d: -d["n"])
+    return out
+
+
 def _load_clv_panel() -> Dict:
     """
     Load the persisted CLV governor state (state/clv_state.json) and shape it
@@ -564,8 +639,20 @@ def build_report(
         )[:remaining]
         return locked + fresh
 
-    nba_props_display = _build_sport_props("NBA")
-    mlb_props_display = _build_sport_props("MLB")
+    # ⚠️ DERIVED from the registry, not a hand-written list of sports with
+    # props. A literal tuple here is the exact shape that has broken five
+    # surfaces in one week before: a sport whose props are computed but never
+    # displayed looks identical to a sport with no props.
+    try:
+        from src.sports.registry import REGISTRY as _REG
+        _PROP_SPORTS = [e.label for e in _REG.values() if e.caps.has_props]
+    except Exception:
+        _PROP_SPORTS = ["NBA", "MLB"]
+    _props_by_sport = {sp: _build_sport_props(sp) for sp in _PROP_SPORTS}
+    nba_props_display = _props_by_sport.get("NBA", [])
+    mlb_props_display = _props_by_sport.get("MLB", [])
+    nfl_props_display = _props_by_sport.get("NFL", [])
+    nhl_props_display = _props_by_sport.get("NHL", [])
 
     total_allocated  = sum(r["total_cost"] for r in all_singles)
     parlay_allocated = sum(p["total_cost"] for p in parlays)
@@ -809,8 +896,12 @@ def build_report(
         "nhl_top_singles":         nhl_top_singles,
         "nba_props":               nba_props_display,
         "mlb_props":               mlb_props_display,
+        "nfl_props":               nfl_props_display,
+        "nhl_props":               nhl_props_display,
         "has_nba_props":           len(nba_props_display) > 0,
         "has_mlb_props":           len(mlb_props_display) > 0,
+        "has_nfl_props":           len(nfl_props_display) > 0,
+        "has_nhl_props":           len(nhl_props_display) > 0,
         "has_nba_singles":         len(nba_top_singles) > 0,
         "has_mlb_singles":         len(mlb_top_singles) > 0,
         "has_nfl_singles":         len(nfl_top_singles) > 0,
@@ -824,6 +915,7 @@ def build_report(
         "calibration":             _load_calibration_panel(),
         "cap_state":               _load_cap_panel(),
         "clv":                     _load_clv_panel(),
+        "prop_market":             _load_prop_market_panel(),
     }
 
 

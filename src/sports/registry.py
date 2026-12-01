@@ -108,7 +108,7 @@ REGISTRY: dict[str, SportEntry] = {
             enters_parlays=True,
             track_in_main_history=True,
             uses_pending_file=False,
-            has_props=False,   # flip to True + implement fetch_props() when NFL props are ready
+            has_props=True,    # Kalshi: KXNFLPASSYDS/REC/RECYDS/TD (verified live Dec 1 2026)
             in_main_display_pool=True,
             active_months=frozenset({9, 10, 11, 12, 1, 2}),
             hours_lookahead=24,
@@ -142,6 +142,13 @@ REGISTRY: dict[str, SportEntry] = {
             track_in_main_history=True,
             uses_pending_file=False,
             in_main_display_pool=True,
+            # Kalshi: KXNHLGOAL/PTS/AST (verified live Dec 1 2026).
+            # ⚠️ NHL rungs price low (most YES asks 5-28c), so ~93% of
+            # in-band candidates are the NO side — "player does NOT record
+            # it". Five of those is one correlated bet on a low-scoring
+            # night, not five independent picks. Display-only, so no money
+            # is exposed to that, but do not read the tile as diversified.
+            has_props=True,
             active_months=frozenset({10, 11, 12, 1, 2, 3, 4, 5, 6}),
             hours_lookahead=24,
         ),

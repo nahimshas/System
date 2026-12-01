@@ -82,7 +82,7 @@ MAX_SINGLE_BETS: int = 5              # max single-game bets per day
 # paid vig on both. Display pools are NOT limited; this gates budget only.
 MAX_BUDGET_BETS_PER_GAME: int = 1
 MAX_PARLAYS: int = 2                  # max 2-leg parlay recommendations
-MAX_PROPS_PER_SPORT: int = 6          # max props per sport (NBA/MLB); mirrors analyzer cap
+MAX_PROPS_PER_SPORT: int = 5          # top-5 props per sport on each league tab (was 6; set to 5 Dec 1 2026)
 MIN_PARLAY_LEG_EDGE: float = 0.025   # each parlay leg must have ≥ 2.5% edge
 
 # ── Display / today's-card gating (DISPLAY-ONLY — never affects logging) ──────

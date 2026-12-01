@@ -76,11 +76,14 @@
      data-confidence="{{ prop.confidence }}"
      data-commence-time="{{ prop.commence_time }}"
      data-market-line="{{ prop.market_line }}"
+     data-prop-side="{{ prop.side or '' }}"
+     data-hit-count="{{ prop.hit_count if prop.hit_count is not none else '' }}"
+     data-games-played="{{ prop.games_played if prop.games_played is not none else '' }}"
      data-edge-pct="{{ prop.edge_pct }}">
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick">{{ prop.player }}</div>
-      <div class="card-game short-team">{{ prop.team }}{% if prop.opponent %} vs {{ prop.opponent }}{% endif %} · {{ prop.prop_type }}</div>
+      <div class="card-game short-team">{% if prop.side %}{{ prop.side }} {{ prop.market_line | round | int }}+ {{ prop.prop_type.replace(' Over','')|lower }}{% if prop.team %} · {{ prop.team }}{% if prop.opponent %} vs {{ prop.opponent }}{% endif %}{% endif %}{% else %}{{ prop.team }}{% if prop.opponent %} vs {{ prop.opponent }}{% endif %} · {{ prop.prop_type }}{% endif %}</div>
       <div class="card-time"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
     </div>
@@ -92,7 +95,7 @@
   {%- set prop_label = prop.prop_type.replace(' Over (1+)','').replace(' Over','').lower() %}
   {%- set has_pctx = prop.note or prop.narrative or prop.context %}
   {%- set prop_ctx_id = ('ctx-' ~ prop.player ~ '-' ~ prop.prop_type) | replace(' ', '-') | lower %}
-  <div class="proj-score-hl{% if has_pctx %} context-toggle{% endif %}"{% if has_pctx %} onclick="toggleCtx(this)" data-target="{{ prop_ctx_id }}"{% endif %}>{%- if has_pctx %}<span class="ctx-arrow">›</span> {% endif %}Model projects {{ prop.model_line }} {{ prop_label }}{% if prop.prop_stat_avg %} · {{ prop.prop_stat_avg }}{% endif %}</div>
+  <div class="proj-score-hl{% if has_pctx %} context-toggle{% endif %}"{% if has_pctx %} onclick="toggleCtx(this)" data-target="{{ prop_ctx_id }}"{% endif %}>{%- if has_pctx %}<span class="ctx-arrow">›</span> {% endif %}{% if prop.games_played %}{% if prop.side == 'No' %}Stayed under {{ prop.market_line | round | int }} in{% else %}Hit {{ prop.market_line | round | int }}+ in{% endif %} {{ prop.hit_count }} of {{ prop.games_played }} games ({{ (prop.hit_rate * 100)|round|int }}%) · averages {{ prop.model_line }}{% else %}Model projects {{ prop.model_line }} {{ prop_label }}{% if prop.prop_stat_avg %} · {{ prop.prop_stat_avg }}{% endif %}{% endif %}</div>
   {%- set bar_max = [(prop.market_line * 2)|round(0,'ceil')|int, 8]|max %}
   {%- set line_pct = ((prop.market_line / bar_max) * 100)|round(1) %}
   <div class="prop-bar-wrap"
@@ -109,7 +112,7 @@
     <div class="prop-bar-scale"><span>0</span><span>{{ bar_max }}</span></div>
   </div>
   <div class="edge-row">
-    <span class="mkt-mdl">Line {{ prop.market_line }} → Model <b style="color:var(--blue)">{{ prop.model_line }}</b></span>
+    <span class="mkt-mdl">{% if prop.side %}{{ (prop.price * 100)|round|int }}c price → <b style="color:var(--blue)">{{ (prop.model_prob * 100)|round|int }}%</b>{% if prop.games_played %} ({{ prop.hit_count }}/{{ prop.games_played }}){% endif %}{% else %}Line {{ prop.market_line }} → Model <b style="color:var(--blue)">{{ prop.model_line }}</b>{% endif %}</span>
     <div class="edge-bar-wrap"><div class="edge-bar" style="width:{{ [prop.edge_pct * 6, 95] | min | int }}%;{% if prop.edge_pct < 7 %}background:var(--yellow);{% endif %}"></div></div>
     <span class="edge-pct{% if prop.edge_pct < 7 %} yellow{% endif %}">+{{ prop.edge_pct }}%</span>
   </div>
@@ -1094,7 +1097,7 @@
         <div class="tab-header-title">🏒 NHL</div>
         <div class="tab-header-sub">
           {% if not report.has_nhl %}No games today
-          {% elif report.nhl_top_singles %}{{ report.nhl_top_singles|length }} pick{% if report.nhl_top_singles|length != 1 %}s{% endif %}
+          {% elif report.nhl_top_singles or report.nhl_props %}{{ report.nhl_top_singles|length }} pick{% if report.nhl_top_singles|length != 1 %}s{% endif %}{% if report.nhl_props %} &middot; {{ report.nhl_props|length }} prop{% if report.nhl_props|length != 1 %}s{% endif %}{% endif %}
           {% else %}No qualifying picks{% endif %}
         </div>
       </div>
@@ -1102,15 +1105,25 @@
     </div>
     {% if not report.has_nhl %}
     <div class="empty-state"><div class="icon">🏒</div>No NHL games scheduled today.</div>
-    {% elif not report.nhl_top_singles %}
+    {% elif not (report.nhl_top_singles or report.nhl_props) %}
     <div class="empty-state"><div class="icon">😕</div>No picks with edge &gt; 3% today.</div>
     {% else %}
+    {% if report.nhl_top_singles %}
     <details id="sect-nhl-singles" open>
     <summary class="sec-label" style="cursor:pointer;list-style:none;display:flex;align-items:center;"><span class="det-arrow">▶</span>Singles</summary>
     {% for bet in report.nhl_top_singles %}
     {{ bet_card(bet, "badge-nhl", "NHL", 'bet-' + bet.alloc_rank|string if bet.alloc_rank else 'nhl-' + loop.index|string, "NHL") }}
     {% endfor %}
     </details>
+    {% endif %}
+    {% if report.nhl_props %}
+    <details id="sect-nhl-props" open>
+    <summary class="sec-label" style="cursor:pointer;list-style:none;display:flex;align-items:center;"><span class="det-arrow">▶</span>Props</summary>
+    {% for prop in report.nhl_props %}
+    {{ prop_card(prop, "badge-nhl", "NHL") }}
+    {% endfor %}
+    </details>
+    {% endif %}
     {% endif %}
     <div style="height:16px;"></div>
   </div><!-- /tab-nhl -->
@@ -1148,7 +1161,7 @@
         <div class="tab-header-title">🏈 NFL</div>
         <div class="tab-header-sub">
           {% if not report.has_nfl %}No games today
-          {% elif report.nfl_top_singles %}{{ report.nfl_top_singles|length }} pick{% if report.nfl_top_singles|length != 1 %}s{% endif %} &middot; monitoring
+          {% elif report.nfl_top_singles or report.nfl_props %}{{ report.nfl_top_singles|length }} pick{% if report.nfl_top_singles|length != 1 %}s{% endif %}{% if report.nfl_props %} &middot; {{ report.nfl_props|length }} prop{% if report.nfl_props|length != 1 %}s{% endif %}{% endif %} &middot; monitoring
           {% else %}No qualifying picks{% endif %}
         </div>
       </div>
@@ -1156,15 +1169,25 @@
     </div>
     {% if not report.has_nfl %}
     <div class="empty-state"><div class="icon">🏈</div>No NFL games scheduled today.</div>
-    {% elif not report.nfl_top_singles %}
+    {% elif not (report.nfl_top_singles or report.nfl_props) %}
     <div class="empty-state"><div class="icon">😕</div>No picks with edge &gt; 3% today.</div>
     {% else %}
+    {% if report.nfl_top_singles %}
     <details id="sect-nfl-singles" open>
     <summary class="sec-label" style="cursor:pointer;list-style:none;display:flex;align-items:center;"><span class="det-arrow">▶</span>Singles</summary>
     {% for bet in report.nfl_top_singles %}
     {{ bet_card(bet, "badge-nfl", "NFL", "nfl-" + loop.index|string, "NFL") }}
     {% endfor %}
     </details>
+    {% endif %}
+    {% if report.nfl_props %}
+    <details id="sect-nfl-props" open>
+    <summary class="sec-label" style="cursor:pointer;list-style:none;display:flex;align-items:center;"><span class="det-arrow">▶</span>Props</summary>
+    {% for prop in report.nfl_props %}
+    {{ prop_card(prop, "badge-nfl", "NFL") }}
+    {% endfor %}
+    </details>
+    {% endif %}
     {% endif %}
     <div style="height:16px;"></div>
   </div><!-- /tab-nfl -->
@@ -1471,6 +1494,62 @@
 
     {% if report.has_prop_accuracy %}
     {% set pa = report.prop_accuracy %}
+    {% set pm = report.prop_market %}
+    <details id="sect-props-vs-market" open>
+    <summary class="sec-label" style="cursor:pointer;list-style:none;display:flex;align-items:center;margin-top:16px;"><span class="det-arrow">▶</span>Props vs Market
+      {% if not pm.has_data %}<span style="font-size:0.65rem;font-weight:600;padding:2px 7px;border-radius:99px;background:rgba(234,179,8,0.15);color:var(--yellow);text-transform:none;letter-spacing:0;margin-left:8px;">● collecting</span>{% endif %}
+    </summary>
+    <div class="card" id="prop-market-card">
+      {% if pm.priced_total == 0 %}
+      <div style="font-size:0.8rem;color:var(--muted);line-height:1.5;">
+        No priced props graded yet. {{ pm.graded_total }} prop{% if pm.graded_total != 1 %}s{% endif %}
+        settled before Dec 1 2026 recorded no market price, so they cannot be scored
+        against it &mdash; a 55% hit rate is a loss at 60&cent; and a win at 45&cent;.
+        Props selected from this point on record the price they were quoted at, so this
+        panel fills in as they settle.
+      </div>
+      {% else %}
+      <div class="stats-grid" style="margin-bottom:12px;">
+        <div class="stat-box"><div class="stat-label">Graded w/ Price</div>
+          <div class="stat-value blue">{{ pm.n }}{% if not pm.has_data %}<span style="font-size:0.6em;color:var(--muted);"> / {{ pm.min_n }}</span>{% endif %}</div></div>
+        <div class="stat-box"><div class="stat-label">Win Rate</div>
+          <div class="stat-value teal">{{ pm.win_rate }}%</div></div>
+        <div class="stat-box"><div class="stat-label">Mean Price Paid</div>
+          <div class="stat-value">{{ pm.mean_price }}%</div></div>
+        <div class="stat-box"><div class="stat-label">Beat the Price By</div>
+          <div class="stat-value {% if pm.edge_pp is not none and pm.edge_pp > 0 %}green{% elif pm.edge_pp is not none and pm.edge_pp < -2 %}red{% else %}yellow{% endif %}">{% if pm.edge_pp is not none %}{{ "%+.2f"|format(pm.edge_pp) }}pp{% else %}&mdash;{% endif %}</div></div>
+      </div>
+      <div style="font-size:0.72rem;color:var(--muted);margin-bottom:10px;line-height:1.45;">
+        Win rate minus the mean price paid. Positive means the picks beat what the market
+        charged for them.{% if pm.z is not none %} z = {{ "%+.2f"|format(pm.z) }}.{% endif %}
+        {% if not pm.has_data %} Below {{ pm.min_n }} graded picks this is not yet a verdict.{% endif %}
+      </div>
+      {% if pm.by_sport %}
+      <table style="width:100%;border-collapse:collapse;font-size:0.78rem;">
+        <thead><tr style="color:var(--muted);text-transform:uppercase;font-size:0.68rem;letter-spacing:0.05em;">
+          <th style="text-align:left;padding:4px 0;">League</th>
+          <th style="text-align:right;padding:4px 6px;">Graded</th>
+          <th style="text-align:right;padding:4px 6px;">Win Rate</th>
+          <th style="text-align:right;padding:4px 6px;">Mean Price</th>
+          <th style="text-align:right;padding:4px 6px;">Edge</th>
+        </tr></thead>
+        <tbody>
+          {% for row in pm.by_sport %}
+          <tr style="border-top:1px solid var(--border);">
+            <td style="padding:5px 0;font-weight:600;">{{ row.sport }}</td>
+            <td style="text-align:right;padding:5px 6px;color:var(--muted);">{{ row.n }}</td>
+            <td style="text-align:right;padding:5px 6px;">{{ row.win_rate }}%</td>
+            <td style="text-align:right;padding:5px 6px;color:var(--muted);">{{ row.mean_price }}%</td>
+            <td style="text-align:right;padding:5px 6px;font-weight:600;color:{% if row.edge_pp > 0 %}var(--green){% elif row.edge_pp < -2 %}var(--red){% else %}var(--yellow){% endif %};">{{ "%+.2f"|format(row.edge_pp) }}pp</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+      {% endif %}
+    </div>
+    </details>
+
     <details id="sect-props-accuracy" open>
     <summary class="sec-label" style="cursor:pointer;list-style:none;display:flex;align-items:center;margin-top:16px;"><span class="det-arrow">▶</span>Props Model Accuracy
       <span id="prop-acc-live-badge" style="display:{{ 'inline-block' if pa.today_total > 0 else 'none' }};font-size:0.65rem;font-weight:600;padding:2px 7px;border-radius:99px;background:rgba(20,184,166,0.15);color:var(--teal);text-transform:none;letter-spacing:0;margin-left:8px;">● includes today</span>

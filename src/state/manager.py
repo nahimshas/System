@@ -196,6 +196,26 @@ def prop_to_dict(prop) -> Dict:
         "edge_pct":     round(getattr(prop, "edge", 0.0) * 100, 1),
         "odds_display": getattr(prop, "odds_display", ""),
         "book":         getattr(prop, "book", ""),
+        # ── Hit-rate selector fields (Dec 1 2026) ──────────────────────────
+        # ⚠️ These MUST be serialised: a code-only re-render rebuilds every
+        # card from state, so a field missing here silently reverts the card to
+        # the old projection wording the next time the report is re-rendered
+        # without a fetch. They are also the record that lets graded outcomes
+        # later say which estimator, if any, beat the price — and a prop
+        # feature only has history from the day it is written down.
+        "side":              getattr(prop, "side", None),
+        "hit_count":         getattr(prop, "hit_count", None),
+        "games_played":      getattr(prop, "games_played", None),
+        "hit_rate":          getattr(prop, "hit_rate", None),
+        "conservative_prob": getattr(prop, "conservative_prob", None),
+        "price":             getattr(prop, "price", None),
+        "mid_price":         getattr(prop, "mid_price", None),
+        "last_game_counted": getattr(prop, "last_game_counted", None),
+        "seasons_blended":   getattr(prop, "seasons_blended", 1),
+        # logged only, never a selection input (see kalshi_props.fetch_prop_ladder)
+        "depth":             getattr(prop, "depth", None),
+        "volume":            getattr(prop, "volume", None),
+        "open_interest":     getattr(prop, "open_interest", None),
         # State management
         "commence_time": getattr(prop, "commence_time", ""),
         "locked": False,

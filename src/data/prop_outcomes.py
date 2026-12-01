@@ -142,6 +142,98 @@ def _get_nba_player_stat(summary: Dict, player_name: str, stat_key: str) -> Opti
     return None
 
 
+#: prop_type -> ESPN box-score key(s). A TUPLE is SUMMED.
+#:
+#: ⚠️ Verified live Dec 1 2026 against completed games, and two of these are
+#: NOT single keys:
+#:   • NHL has NO `points` key in the box score at all — points is
+#:     goals + assists, so a single-key lookup returns None and the prop
+#:     silently never settles.
+#:   • NFL touchdowns live in THREE SEPARATE stat groups (receiving, rushing,
+#:     passing), so the sum must walk every group, not just the first one
+#:     containing a match.
+#: Both are the shape where a lookup that "looks right" grades nothing.
+def _espn_paths_by_sport() -> Dict[str, str]:
+    """Sport -> ESPN path, DERIVED from the single canonical table.
+
+    ⚠️ Not re-declared here. A second hand-written sport->path map is the
+    exact shape that has silently broken five surfaces in this repo; the
+    import is safe because outcome_checker imports this module lazily, inside
+    a function, so there is no cycle.
+    """
+    try:
+        from src.data.outcome_checker import ESPN_SPORT_PATHS
+        return dict(ESPN_SPORT_PATHS)
+    except Exception:
+        return {}
+
+
+ESPN_PATHS_BY_SPORT: Dict[str, str] = _espn_paths_by_sport()
+
+
+NHL_STAT_KEY = {
+    "Goals Over":   "goals",
+    "Assists Over": "assists",
+    "Points Over":  ("goals", "assists"),
+    "Shots Over":   "shotsTotal",
+}
+
+NFL_STAT_KEY = {
+    "Passing Yards Over":   "passingYards",
+    "Passing TDs Over":     "passingTouchdowns",
+    "Receptions Over":      "receptions",
+    "Receiving Yards Over": "receivingYards",
+    "Rushing Yards Over":   "rushingYards",
+    "Touchdowns Over":      ("receivingTouchdowns", "rushingTouchdowns",
+                             "passingTouchdowns"),
+    "Interceptions Over":   "interceptions",
+}
+
+
+def _get_player_stat_sum(summary: Dict, player_name: str, stat_key) -> Optional[float]:
+    """A player's stat from any ESPN box score, summing across keys/groups.
+
+    Generalises _get_nba_player_stat: it walks EVERY statistics group rather
+    than returning at the first group that holds the key, because an NFL
+    player's touchdowns are split across the receiving, rushing and passing
+    groups. Each key name is counted ONCE even if several groups expose it
+    (`interceptions` appears under both `passing` and `interceptions`), so a
+    stat cannot be double counted.
+
+    Returns None when the player is absent from the box score entirely, which
+    the caller treats as a confirmed DNP — distinct from a real 0.
+    """
+    keys = stat_key if isinstance(stat_key, tuple) else (stat_key,)
+    found: Dict[str, float] = {}
+    for team_data in summary.get("boxscore", {}).get("players", []):
+        for stat_group in team_data.get("statistics", []):
+            gkeys = stat_group.get("keys", []) or []
+            for want in keys:
+                if want in found or want not in gkeys:
+                    continue
+                idx = gkeys.index(want)
+                for athlete_entry in stat_group.get("athletes", []):
+                    nm = athlete_entry.get("athlete", {}).get("displayName", "")
+                    if not _name_match(nm, player_name):
+                        continue
+                    stats = athlete_entry.get("stats", []) or []
+                    if idx >= len(stats):
+                        continue
+                    raw = str(stats[idx])
+                    if "-" in raw and not raw.startswith("-"):
+                        raw = raw.split("-")[0]
+                    if "/" in raw:
+                        raw = raw.split("/")[0]
+                    try:
+                        found[want] = float(raw)
+                    except (ValueError, TypeError):
+                        pass
+                    break
+    if not found:
+        return None
+    return float(sum(found.values()))
+
+
 def _get_mlb_batter_hits(summary: Dict, batter_name: str) -> Optional[float]:
     """
     Extract a batter's hit count from a MLB game summary.
@@ -252,6 +344,8 @@ def check_prop_outcomes(props: List[Dict], game_date: date) -> List[Dict]:
     """
     nba_events: Optional[List[Dict]] = None
     mlb_events: Optional[List[Dict]] = None
+    # One scoreboard per sport for the generic (NHL/NFL) branch.
+    _generic_events: Dict[str, Optional[List[Dict]]] = {}
     summary_cache: Dict[str, Dict] = {}
 
     results: List[Dict] = []
@@ -294,6 +388,36 @@ def check_prop_outcomes(props: List[Dict], game_date: date) -> List[Dict]:
                 continue
             game_found_and_final = True
             actual_stat = _get_nba_player_stat(summary, player, stat_key)
+
+        # ── NHL / NFL ────────────────────────────────────────────────────────
+        # One branch for both: the box-score shape is identical, only the key
+        # map differs. Added Dec 1 2026 with the hit-rate props. ⚠️ Without
+        # this these props would be produced, displayed and NEVER graded —
+        # which looks exactly like a sport that simply had no props.
+        elif sport in ("NHL", "NFL"):
+            _key_map = NHL_STAT_KEY if sport == "NHL" else NFL_STAT_KEY
+            stat_key = _key_map.get(prop_type)
+            if not stat_key:
+                logger.warning(
+                    f"Unknown {sport} prop_type '{prop_type}' — add it to "
+                    f"{sport}_STAT_KEY to enable settlement")
+                continue
+            _path = ESPN_PATHS_BY_SPORT.get(sport)
+            if not _path:
+                continue
+            if sport not in _generic_events:
+                _generic_events[sport] = _get_scoreboard(_path, game_date)
+            event_id = _find_event_id(_generic_events[sport], team, opponent)
+            if not event_id:
+                logger.debug(f"No {sport} event found: {team} vs {opponent} on {game_date}")
+                continue
+            if event_id not in summary_cache:
+                summary_cache[event_id] = _get_summary(_path, event_id)
+            summary = summary_cache[event_id]
+            if not _is_completed(summary):
+                continue
+            game_found_and_final = True
+            actual_stat = _get_player_stat_sum(summary, player, stat_key)
 
         # ── MLB ───────────────────────────────────────────────────────────────
         elif sport == "MLB":
@@ -338,17 +462,40 @@ def check_prop_outcomes(props: List[Dict], game_date: date) -> List[Dict]:
                     "hit":         None,   # excluded from accuracy stats
                     "dnp":         True,   # explicit marker for reporting
                     "confidence":  confidence,
+                    # Carried on DNP rows as well: Kalshi settles an inactive
+                    # player's market "to a fair price" rather than voiding it,
+                    # so a DNP is still a priced event worth keeping.
+                    "side":         prop.get("side"),
+                    "price":        prop.get("price"),
+                    "hit_count":    prop.get("hit_count"),
+                    "games_played": prop.get("games_played"),
                 })
             else:
                 logger.debug(f"Stat not found in box score: {player} ({prop_type})")
             continue
 
-        # Hit = actual stat beats the market (betting) line, not the model projection.
-        # "Over 1.5 HRR" wins when actual > 1.5, i.e., actual >= 2.
-        # Using strict > so a push (exact tie on a whole-number line) counts as a miss,
-        # which is the standard sportsbook rule.
+        # Hit = the BET won, which depends on which market produced it.
+        #
+        # ⚠️ TWO DIFFERENT SEMANTICS, and conflating them mis-grades silently.
+        #
+        #  • Sportsbook half-point line (legacy projection path): "Over 1.5"
+        #    wins when actual > 1.5. Strict > so an exact tie on a whole
+        #    number counts as a miss, the standard book rule.
+        #
+        #  • Kalshi LADDER RUNG (hit-rate path, `side` is set): the contract
+        #    is "10+", i.e. P(stat >= 10), so YES wins at actual >= rung —
+        #    NOT actual > rung. The legacy comparison is off by one for every
+        #    rung ever graded, and a NO side wins when the stat stays UNDER,
+        #    which the legacy rule gets backwards entirely rather than merely
+        #    by one. This is the same class of error as the spread-sign bug:
+        #    right by luck in some cases, inverted in others.
         market_line = float(prop.get("market_line", model_line))
-        hit = actual_stat > market_line
+        side = prop.get("side")
+        if side:
+            cleared = actual_stat >= market_line
+            hit = cleared if str(side).lower() == "yes" else (not cleared)
+        else:
+            hit = actual_stat > market_line
 
         record = {
             "date":        game_date.isoformat(),
@@ -361,6 +508,22 @@ def check_prop_outcomes(props: List[Dict], game_date: date) -> List[Dict]:
             "actual_stat": actual_stat,
             "hit":         hit,
             "confidence":  confidence,
+            # ── What makes this an EXPERIMENT rather than a record of guesses ──
+            # ⚠️ THE PRICE. 1,423 prop rows were graded between Apr and Nov 2026
+            # and NONE stored what the market charged, so not one of them can
+            # say whether we beat the market: a 55% hit rate is a loss at 60c
+            # and a win at 45c. Without these fields the whole exercise yields
+            # an accuracy number and no verdict. A prop feature only has
+            # history from the day it is written down — there is no backfill.
+            "side":              side,
+            "market_line":       market_line,
+            "price":             prop.get("price"),
+            "mid_price":         prop.get("mid_price"),
+            "model_prob":        prop.get("model_prob"),
+            "conservative_prob": prop.get("conservative_prob"),
+            "hit_count":         prop.get("hit_count"),
+            "games_played":      prop.get("games_played"),
+            "edge":              prop.get("edge"),
         }
         results.append(record)
         logger.info(

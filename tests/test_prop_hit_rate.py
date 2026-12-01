@@ -1,0 +1,220 @@
+"""Hit-rate prop selection: the estimator, the rung grading, and the guards.
+
+The grading test is the important one. A Kalshi rung "10+" resolves YES at
+`actual >= 10`, and the legacy sportsbook rule (`actual > line`) is off by one
+for every rung and fully inverted for a No side — the same shape as the spread
+sign bug: right by luck sometimes, wrong the rest of the time.
+"""
+import inspect
+
+import pytest
+
+from src.data import player_logs
+from src.data.kalshi_props import PROP_SERIES, series_ticker, stat_key
+from src.models.prop_hit_rate import (BLEND_BELOW_GAMES, MIN_EDGE_PP,
+                                      MIN_GAMES, _wilson_lower, evaluate)
+from src.models.props_analyzer import PropPick
+from src.sports.registry import REGISTRY
+from src.state.manager import prop_to_dict
+
+
+class TestEstimator:
+
+    def test_add_one_miss_matches_the_users_definition(self):
+        """19/19 -> 0.950 (19/20), the 'add one game and one miss' rule."""
+        assert evaluate(19, 19, 0.86)["model_prob"] == pytest.approx(0.95)
+
+    def test_perfect_streak_is_never_treated_as_certain(self):
+        """The most dangerous input: a perfect record maximises claimed edge
+        exactly where the sample can least support it."""
+        for n in (8, 19, 40):
+            assert evaluate(n, n, 0.5)["model_prob"] < 1.0
+
+    def test_edge_uses_the_price_unchanged(self):
+        """The price does NOT move when we shrink our own estimate:
+        19/19 at 86c is 0.95 - 0.86 = +9pp, not +11pp."""
+        assert evaluate(19, 19, 0.86)["edge"] == pytest.approx(0.09, abs=1e-9)
+
+    def test_lower_bound_penalises_small_samples(self):
+        """4/4 and 19/19 have similar point estimates, very different bounds —
+        this is what makes sample size count in the ranking."""
+        thin = evaluate(4, 4, 0.50)
+        thick = evaluate(19, 19, 0.50)
+        assert thin["conservative_prob"] < thick["conservative_prob"]
+
+    def test_thin_perfect_sample_earns_no_edge_at_its_own_price(self):
+        """4/4 at 80c must not qualify: the bound equals the price exactly."""
+        ev = evaluate(4, 4, 0.80)
+        assert ev["score"] <= 0.0
+        assert not (ev["edge"] >= MIN_EDGE_PP and ev["score"] > 0)
+
+    def test_lower_bound_is_monotonic_in_n(self):
+        prev = -1.0
+        for n in (8, 12, 20, 40, 80):
+            q = _wilson_lower(n, n)
+            assert q > prev
+            prev = q
+
+    def test_wilson_handles_zero_games(self):
+        assert _wilson_lower(0, 0) == 0.0
+
+
+class TestRungGrading:
+    """`actual >= rung` for Yes, `actual < rung` for No."""
+
+    @staticmethod
+    def _grade(actual, rung, side):
+        cleared = actual >= rung
+        return cleared if str(side).lower() == "yes" else (not cleared)
+
+    @pytest.mark.parametrize("actual,rung,side,expected", [
+        (10, 10, "Yes", True),    # exactly ON the rung is a WIN for Yes
+        (9,  10, "Yes", False),
+        (14, 10, "Yes", True),
+        (10, 10, "No",  False),   # ...and a LOSS for No
+        (9,  10, "No",  True),
+        (0,   1, "No",  True),
+    ])
+    def test_rung_semantics(self, actual, rung, side, expected):
+        assert self._grade(actual, rung, side) is expected
+
+    def test_legacy_rule_would_be_wrong_on_the_rung(self):
+        """Pins WHY the grader needed changing: the old `actual > line` call
+        marks a contract that settled YES as a loss."""
+        actual, rung = 10, 10
+        assert (actual > rung) is False          # legacy: miss
+        assert self._grade(actual, rung, "Yes")  # truth: hit
+
+    def test_grader_dispatches_on_side(self):
+        """The real grader must branch on `side`, not just the line."""
+        import src.data.prop_outcomes as po
+        src = inspect.getsource(po.check_prop_outcomes)
+        assert 'prop.get("side")' in src
+        assert "actual_stat >= market_line" in src
+
+
+class TestOneMapNoDuplicates:
+
+    def test_prop_series_entries_are_ticker_and_stat(self):
+        for sport, series in PROP_SERIES.items():
+            for label, entry in series.items():
+                assert isinstance(entry, tuple) and len(entry) == 2, \
+                    f"{sport}/{label} is not a (ticker, stat) pair"
+
+    def test_every_stat_key_exists_in_stat_columns(self):
+        """A stat key with no column silently yields no sample forever."""
+        for sport, series in PROP_SERIES.items():
+            cols = player_logs.STAT_COLUMNS.get(sport) or {}
+            for label, (ticker, stat) in series.items():
+                if stat is None:
+                    continue
+                assert stat in cols, f"{sport}/{label}: '{stat}' missing from STAT_COLUMNS"
+
+    def test_accessors_agree_with_the_map(self):
+        assert series_ticker("NHL", "Goals Over") == "KXNHLGOAL"
+        assert stat_key("NHL", "Goals Over") == "goals"
+        assert stat_key("MLB", "HRR Over") is None     # priced, no sample
+
+    def test_espn_paths_are_derived_not_redeclared(self):
+        """player_logs and prop_outcomes must both reuse the canonical table."""
+        from src.data.outcome_checker import ESPN_SPORT_PATHS
+        from src.data.prop_outcomes import ESPN_PATHS_BY_SPORT
+        assert ESPN_PATHS_BY_SPORT == dict(ESPN_SPORT_PATHS)
+        for sport in player_logs.STAT_COLUMNS:
+            assert player_logs.espn_path(sport) == ESPN_SPORT_PATHS.get(sport)
+
+    def test_every_has_props_sport_can_actually_produce_props(self):
+        """A registry flag without a series/stat map is a sport that shows an
+        empty props section forever and looks like 'no games'."""
+        for slug, entry in REGISTRY.items():
+            if not entry.caps.has_props:
+                continue
+            label = entry.label
+            assert label in PROP_SERIES, f"{label}: has_props but no PROP_SERIES"
+            assert label in player_logs.STAT_COLUMNS, \
+                f"{label}: has_props but no STAT_COLUMNS"
+
+    def test_settlement_exists_for_every_has_props_sport(self):
+        """Produced + displayed + never graded looks exactly like no props."""
+        from src.data.prop_outcomes import NFL_STAT_KEY, NHL_STAT_KEY
+        import src.data.prop_outcomes as po
+        src = inspect.getsource(po.check_prop_outcomes)
+        maps = {"NHL": NHL_STAT_KEY, "NFL": NFL_STAT_KEY}
+        for slug, entry in REGISTRY.items():
+            if not entry.caps.has_props:
+                continue
+            label = entry.label
+            if label in ("NBA", "MLB"):
+                assert f'sport == "{label}"' in src
+                continue
+            assert label in src or 'sport in ("NHL", "NFL")' in src
+            km = maps.get(label)
+            assert km, f"{label}: no box-score key map"
+            for prop_label in PROP_SERIES[label]:
+                if stat_key(label, prop_label) is None:
+                    continue
+                assert prop_label in km, \
+                    f"{label}/{prop_label}: produced but has no settlement key"
+
+
+class TestSerialisation:
+
+    def test_hit_rate_fields_survive_state_round_trip(self):
+        """A code-only re-render rebuilds every card from state, so a field
+        missing from prop_to_dict silently reverts the card."""
+        p = PropPick(
+            sport="NBA", player="X", team="T", opponent="O",
+            prop_type="Points Over", model_line=16.7, market_line=10,
+            market_prob=0.76, model_prob=0.95, edge=0.19,
+            odds_display="76c", book="kalshi", confidence="HIGH", note="",
+            side="Yes", hit_count=19, games_played=19, hit_rate=1.0,
+            conservative_prob=0.95, price=0.76, mid_price=0.75,
+            last_game_counted="2026-11-29", depth=120.0, volume=5.0,
+        )
+        d = prop_to_dict(p)
+        for field in ("side", "hit_count", "games_played", "hit_rate",
+                      "conservative_prob", "price", "mid_price",
+                      "last_game_counted", "depth", "volume"):
+            assert field in d, f"{field} not serialised"
+        assert d["side"] == "Yes"
+        assert d["hit_count"] == 19
+        assert d["market_line"] == 10
+
+
+class TestDepthIsNotASelector:
+
+    def test_depth_never_gates_a_candidate(self):
+        """Measured: median resting size is 50 for bench players vs 145 for
+        stars, so depth is a popularity proxy. It is logged, never selected on.
+        """
+        import src.models.prop_hit_rate as m
+        src = inspect.getsource(m)
+        sel = src.split("def select_props")[1]
+        for bad in ("depth >=", "depth >", "depth <", "MIN_DEPTH",
+                    "volume >=", "volume >"):
+            assert bad not in sel, f"depth/volume used as a filter: {bad!r}"
+
+
+class TestGuards:
+
+    def test_min_games_is_a_real_floor(self):
+        assert MIN_GAMES >= 8
+        assert BLEND_BELOW_GAMES >= MIN_GAMES
+
+    def test_freshness_rejects_a_lagging_log(self):
+        log = player_logs.PlayerLog("1", "NBA", {"points": [1.0]}, ["2026-11-28"])
+        assert not player_logs.is_fresh(log, "2026-11-29")
+        assert player_logs.is_fresh(log, "2026-11-28")
+
+    def test_freshness_fails_open_when_schedule_unknown(self):
+        """An alert that fires every day is one nobody reads."""
+        log = player_logs.PlayerLog("1", "NBA", {"points": [1.0]}, ["2026-11-28"])
+        assert player_logs.is_fresh(log, None)
+
+    def test_empty_log_is_not_fresh(self):
+        log = player_logs.PlayerLog("1", "NBA", {}, [])
+        assert not player_logs.is_fresh(log, "2026-11-29")
+
+    def test_select_props_returns_empty_on_no_games(self):
+        from src.models.prop_hit_rate import select_props
+        assert select_props("NBA", [], max_picks=5) == []
