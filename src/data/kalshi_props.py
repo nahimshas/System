@@ -32,23 +32,59 @@ logger = logging.getLogger(__name__)
 # Our prop label -> Kalshi series ticker. Verified live Oct 27 2026: every one
 # of these returns open, two-sided markets. ⚠️ Keyed by the label the analyzer
 # already uses (PROP_MARKET_LABEL's values) so no analyzer code changes.
-PROP_SERIES: Dict[str, Dict[str, str]] = {
+#: {sport: {display label: (kalshi series ticker, player_logs stat key)}}
+#:
+#: ⚠️ ONE map, two consumers. The display label is what the card shows and what
+#: `prop_history.json` has always keyed on; the stat key is what
+#: `player_logs.STAT_COLUMNS` reads out of a game log. They were briefly going
+#: to be separate maps and that is precisely the shape — two hand-written sport
+#: tables that must agree — behind the worst recurring bug in this repo. A
+#: series whose stat key is None is priced but has no hit-rate sample, so the
+#: hit-rate selector skips it rather than guessing.
+#:
+#: NHL/NFL series verified live Dec 1 2026. NFL lists only these four (no
+#: KXNFLPASSTD, KXNFLRUSHYDS, KXNFLINT or KXNFLSACK events were open), which
+#: matters because "QB 1+ passing TD" has no market to trade.
+PROP_SERIES: Dict[str, Dict[str, tuple]] = {
     "NBA": {
-        "Points Over":   "KXNBAPTS",
-        "Rebounds Over": "KXNBAREB",
-        "Assists Over":  "KXNBAAST",
-        "Steals Over":   "KXNBASTL",
-        "Blocks Over":   "KXNBABLK",
-        "Threes Over":   "KXNBA3PT",
+        "Points Over":   ("KXNBAPTS", "points"),
+        "Rebounds Over": ("KXNBAREB", "rebounds"),
+        "Assists Over":  ("KXNBAAST", "assists"),
+        "Steals Over":   ("KXNBASTL", "steals"),
+        "Blocks Over":   ("KXNBABLK", "blocks"),
+        "Threes Over":   ("KXNBA3PT", "threes"),
     },
     "MLB": {
-        "Strikeouts Over":  "KXMLBKS",
-        "Hits Over":        "KXMLBHIT",
-        "Total Bases Over": "KXMLBTB",
-        "Home Runs Over":   "KXMLBHR",
-        "HRR Over":         "KXMLBHRR",
+        "Strikeouts Over":  ("KXMLBKS",  "strikeouts"),
+        "Hits Over":        ("KXMLBHIT", "hits"),
+        "Total Bases Over": ("KXMLBTB",  "total_bases"),
+        "Home Runs Over":   ("KXMLBHR",  "home_runs"),
+        "HRR Over":         ("KXMLBHRR", None),
+    },
+    "NHL": {
+        "Goals Over":   ("KXNHLGOAL", "goals"),
+        "Points Over":  ("KXNHLPTS",  "points"),
+        "Assists Over": ("KXNHLAST",  "assists"),
+    },
+    "NFL": {
+        "Passing Yards Over":   ("KXNFLPASSYDS", "passing_yards"),
+        "Receptions Over":      ("KXNFLREC",     "receptions"),
+        "Receiving Yards Over": ("KXNFLRECYDS",  "receiving_yards"),
+        "Touchdowns Over":      ("KXNFLTD",      "touchdowns"),
     },
 }
+
+
+def series_ticker(sport: str, label: str) -> Optional[str]:
+    """Kalshi series ticker for a (sport, display label)."""
+    e = (PROP_SERIES.get(sport.upper()) or {}).get(label)
+    return e[0] if e else None
+
+
+def stat_key(sport: str, label: str) -> Optional[str]:
+    """player_logs stat key for a (sport, display label); None = no sample."""
+    e = (PROP_SERIES.get(sport.upper()) or {}).get(label)
+    return e[1] if e else None
 
 # Widest two-sided quote we will call a price, in cents. Same rationale as the
 # game books: an untraded contract sits at 2c/98c and a naive midpoint reads as
@@ -148,7 +184,7 @@ def fetch_props_for_games(sport: str, games: List[Dict[str, Any]],
     best: Dict[str, Dict[str, Dict[str, tuple]]] = {}
     listed = quoted = 0
 
-    for label, ticker in series.items():
+    for label, (ticker, _stat) in series.items():
         try:
             markets = fetch_open_markets(ticker, max_pages=12)
         except Exception as e:
@@ -200,3 +236,114 @@ def fetch_props_for_games(sport: str, games: List[Dict[str, Any]],
     elif games:
         logger.info(f"{sport} props: Kalshi listed none for today's games")
     return total
+
+
+# ---------------------------------------------------------------------------
+# Full ladder, both sides  (Dec 1 2026)
+#
+# The function above collapses each (player, market) to ONE rung near 50% and
+# hands it to the projection analyzer. The hit-rate selector needs the
+# opposite: every rung, BOTH sides, with the price and the resting depth, so a
+# season hit rate can be compared against the actual quote at each threshold.
+#
+# ⚠️ Depth is RETURNED BUT MUST NOT BE USED TO SELECT. Measured live Dec 1
+# 2026: median resting size is 50 contracts for bench players, 65 mid, and 145
+# for stars — so depth is a popularity proxy, and filtering on it tilts the
+# card toward well-known players. At the bankroll this system runs, one
+# contract is the whole position anyway, so depth constrains nothing. It is
+# logged for price-confidence analysis later, nothing more. Same for volume.
+# ---------------------------------------------------------------------------
+
+#: Price band a rung must sit in to be a candidate. Below 55c the "edge" is
+#: dominated by tail modelling; above 97c a 1c move swamps any edge we claim.
+LADDER_MIN_PRICE, LADDER_MAX_PRICE = 0.55, 0.97
+
+#: Tighter than MAX_SPREAD_CENTS on purpose: the ladder is quoted to ~1.4c on
+#: the live NBA board, so 5c is still loose while excluding genuinely stale
+#: rungs. A wide quote means the mid is not a considered price.
+LADDER_MAX_SPREAD_CENTS = 5.0
+
+
+def fetch_prop_ladder(sport: str, games: List[Dict[str, Any]],
+                      game_date: str) -> List[Dict[str, Any]]:
+    """Every tradable prop rung on `games`, both sides, as flat dicts.
+
+    Each returned row is one BET (a rung plus a side), not one market, so a
+    single Kalshi contract yields up to two rows. Returns [] rather than
+    raising on any failure — props must never block a run.
+    """
+    sport = sport.upper()
+    series = PROP_SERIES.get(sport) or {}
+    if not enabled() or not series or not games:
+        return []
+
+    is_mlb = sport == "MLB"
+
+    def _key(code: str) -> str:
+        return _mlb_game_key(code) if is_mlb else code
+
+    by_game = {_key(str(g.get("game_id") or "")): g for g in games}
+    rows: List[Dict[str, Any]] = []
+    listed = priced = 0
+
+    for label, (ticker, stat) in series.items():
+        if not stat:
+            continue        # priced, but no hit-rate sample exists for it
+        try:
+            markets = fetch_open_markets(ticker, max_pages=12)
+        except Exception as e:
+            logger.warning(f"{sport} prop ladder: {ticker} fetch failed: {e}")
+            continue
+        for m in markets:
+            if event_date(m) != game_date:
+                continue
+            gk = _key(_game_code(m))
+            g = by_game.get(gk)
+            if g is None:
+                continue
+            listed += 1
+            parsed = _parse_subtitle(m.get("yes_sub_title"))
+            if not parsed:
+                continue
+            player, thresh = parsed
+            ya = _f(m.get("yes_ask_dollars"))
+            na = _f(m.get("no_ask_dollars"))
+            yb = _f(m.get("yes_bid_dollars"))
+            if not ya or not na or not yb:
+                continue
+            spread_c = round((ya + na - 1.0) * 100.0, 1)
+            if spread_c > LADDER_MAX_SPREAD_CENTS:
+                continue
+            priced += 1
+            ymid = (ya + yb) / 2.0
+            for side, price, mid, depth in (
+                    ("Yes", ya, ymid,       _f(m.get("yes_ask_size_fp"))),
+                    ("No",  na, 1.0 - ymid, _f(m.get("yes_bid_size_fp")))):
+                if not (LADDER_MIN_PRICE <= price <= LADDER_MAX_PRICE):
+                    continue
+                rows.append({
+                    "sport":         sport,
+                    "game":          g.get("game") or g.get("game_id"),
+                    "home_team":     g.get("home_team"),
+                    "away_team":     g.get("away_team"),
+                    "commence_time": g.get("commence_time") or "",
+                    "player":        player,
+                    "prop_type":     label,
+                    "stat":          stat,
+                    "threshold":     float(thresh),
+                    "side":          side,
+                    "price":         round(float(price), 4),
+                    "mid":           round(float(mid), 4),
+                    "spread_cents":  spread_c,
+                    # logged only — never a selection input (see header)
+                    "depth":          float(depth or 0.0),
+                    "volume":         _f(m.get("volume_fp")) or 0.0,
+                    "open_interest":  _f(m.get("open_interest_fp")) or 0.0,
+                    "kalshi_ticker":  m.get("ticker"),
+                })
+
+    if listed:
+        logger.info(f"{sport} prop ladder: {listed} contracts on today's games, "
+                    f"{priced} inside {LADDER_MAX_SPREAD_CENTS:.0f}c spread "
+                    f"→ {len(rows)} candidate sides")
+    return rows

@@ -50,6 +50,32 @@ class PropPick:
     credibility_cap_fired: bool            = False  # credibility cap fired
     bet_type:              str             = "Prop" # shadow log bet_type field
 
+    # ── Hit-rate selector fields (Dec 1 2026) ───────────────────────────────
+    # Populated by src/models/prop_hit_rate.py, which selects on historical
+    # frequency at the exact Kalshi rung instead of a projection. They are
+    # Optional so the legacy projection path (which still runs, logged
+    # alongside for comparison) constructs PropPick unchanged.
+    #
+    # ⚠️ `market_line` carries the RUNG (e.g. 25 for "25+"), not a
+    # sportsbook half-point line, when `side` is set. The two estimators are
+    # kept separately on purpose: `hit_rate` is the raw h/n, `model_prob` is
+    # the add-one-miss estimate h/(n+1), and `conservative_prob` is the
+    # lower bound that the ranking actually uses. Logging all three is what
+    # lets us later ask WHICH of them, if any, beat the price.
+    side:              Optional[str]   = None   # "Yes" | "No" on the rung
+    hit_count:         Optional[int]   = None   # h
+    games_played:      Optional[int]   = None   # n
+    hit_rate:          Optional[float] = None   # h / n
+    conservative_prob: Optional[float] = None   # Wilson lower bound, z=1
+    price:             Optional[float] = None   # Kalshi ask actually payable
+    mid_price:         Optional[float] = None   # book mid, for CLV-style work
+    last_game_counted: Optional[str]   = None   # freshness audit trail
+    seasons_blended:   int             = 1      # 2 when last season was added
+    # logged, NEVER used to select — see kalshi_props.fetch_prop_ladder
+    depth:             Optional[float] = None
+    volume:            Optional[float] = None
+    open_interest:     Optional[float] = None
+
 
 # ---------------------------------------------------------------------------
 # Probability helpers

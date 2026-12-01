@@ -1,0 +1,351 @@
+"""Per-player game logs from ESPN — the real sample behind every prop hit rate.
+
+⚠️ WHY THIS MODULE EXISTS (Dec 1 2026). The props model used to source its
+inputs from ESPN's **top-25 leaderboard**, which is not just a thin sample but
+a *selected* one, and it returned no games-played count at all — so the model
+never knew its own sample size (the `1` and `40` defaults in the old code were
+fabrications). This module reads the per-player game log instead: one row per
+game actually played, with the date, so a hit rate has a real denominator and
+a verifiable recency.
+
+Three things it guarantees that the leaderboard path could not:
+
+  • `n` is the number of games the player actually played (DNPs are simply
+    absent from the log, which is the correct exclusion).
+  • Every value carries its `gameDate`, so a stale log is detectable rather
+    than silently producing a hit rate that is missing the latest game. A
+    missing recent game is how 18/18 was published when the truth was 18/19.
+  • Column lookup is PER PLAYER, by name, against that player's own `names`
+    array. ⚠️ This is load-bearing for NFL, where the columns depend on
+    position: a QB's log has `passingYards`/`passingTouchdowns` and a
+    receiver's has `receptions`/`receivingYards`. A fixed column index would
+    silently read the wrong statistic.
+
+Sport paths are imported from ESPN_SPORT_PATHS, never re-declared — a second
+hand-written sport map is this repo's single most repeated bug.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import urllib.request
+import urllib.error
+from datetime import date, datetime, timezone
+from typing import Any, Dict, List, Optional, Tuple
+
+from src.data.outcome_checker import ESPN_SPORT_PATHS
+
+logger = logging.getLogger(__name__)
+
+_UA = {"User-Agent": "Mozilla/5.0 (compatible; sports-betting-system/1.0)"}
+_TIMEOUT = 20
+
+#: Our prop stat key -> the ESPN game-log column(s) that carry it.
+#: Several keys map to a TUPLE, which is SUMMED: an NFL "touchdowns" market
+#: counts a receiver's receiving TDs plus any rushing TDs, and the two live in
+#: separate columns. Verified live Dec 1 2026 against real logs for all four
+#: leagues (NBA Jarrett Allen, NHL Mason Appleton, NFL Justin Fields + Cyrus
+#: Allen). This is a PROPERTY map (stat -> column), not a list of which sports
+#: we handle, so it is safe to write out; the sports themselves come from
+#: ESPN_SPORT_PATHS.
+STAT_COLUMNS: Dict[str, Dict[str, Any]] = {
+    "NBA": {
+        "points":   "points",
+        "rebounds": "totalRebounds",
+        "assists":  "assists",
+        "threes":   "threePointFieldGoalsMade-threePointFieldGoalsAttempted",
+        "steals":   "steals",
+        "blocks":   "blocks",
+    },
+    "NHL": {
+        "goals":   "goals",
+        "assists": "assists",
+        "points":  "points",
+        "shots":   "shotsTotal",
+    },
+    "NFL": {
+        "passing_yards":    "passingYards",
+        "passing_tds":      "passingTouchdowns",
+        "completions":      "completions",
+        "receptions":       "receptions",
+        "receiving_yards":  "receivingYards",
+        "rushing_yards":    "rushingYards",
+        "touchdowns":       ("receivingTouchdowns", "rushingTouchdowns",
+                             "passingTouchdowns"),
+        "interceptions":    "interceptions",
+    },
+    # ⚠️ MLB columns are NOT live-verified: every MLB prop series returned zero
+    # open events on Dec 1 2026 (out of season until ~late March). The names
+    # below follow ESPN's documented baseball game-log schema. If they are
+    # wrong the lookup simply finds nothing and MLB produces no props, which
+    # fails CLOSED rather than inventing a hit rate — but re-verify against a
+    # live log on the first day of the season before trusting MLB output.
+    "MLB": {
+        "hits":        "hits",
+        "strikeouts":  "strikeouts",
+        "home_runs":   "homeRuns",
+        "total_bases": "totalBases",
+        "rbi":         "RBIs",
+        "runs":        "runs",
+    },
+}
+
+#: Half-open caches, per process run. Rosters and logs are both hit many times
+#: per run (one ladder has dozens of rungs for the same player), and a cache
+#: miss is a network round trip.
+_roster_cache: Dict[Tuple[str, str], Dict[str, str]] = {}
+_log_cache: Dict[Tuple[str, str], Optional["PlayerLog"]] = {}
+_slate_cache: Dict[Tuple[str, str], Dict[str, Any]] = {}
+
+
+class PlayerLog:
+    """One player's game-by-game values, newest first, with dates."""
+
+    __slots__ = ("athlete_id", "sport", "values", "dates")
+
+    def __init__(self, athlete_id: str, sport: str,
+                 values: Dict[str, List[float]], dates: List[str]):
+        self.athlete_id = athlete_id
+        self.sport = sport
+        self.values = values
+        self.dates = dates
+
+    @property
+    def games_played(self) -> int:
+        return len(self.dates)
+
+    @property
+    def last_game_date(self) -> Optional[str]:
+        """ISO date (YYYY-MM-DD) of the most recent game in the log."""
+        return max(self.dates) if self.dates else None
+
+    def series(self, stat: str) -> List[float]:
+        return self.values.get(stat) or []
+
+    def hits(self, stat: str, threshold: float, side: str) -> Tuple[int, int]:
+        """(hits, n) for `stat >= threshold` (side 'yes') or `< ` (side 'no')."""
+        vals = self.series(stat)
+        n = len(vals)
+        if side == "no":
+            return sum(1 for v in vals if v < threshold), n
+        return sum(1 for v in vals if v >= threshold), n
+
+
+def _get_json(url: str) -> Optional[Dict]:
+    try:
+        req = urllib.request.Request(url, headers=_UA)
+        with urllib.request.urlopen(req, timeout=_TIMEOUT) as r:
+            return json.loads(r.read())
+    except Exception as e:
+        logger.debug(f"player_logs GET failed [{url}]: {e}")
+        return None
+
+
+def espn_path(sport: str) -> Optional[str]:
+    return ESPN_SPORT_PATHS.get(sport.upper())
+
+
+def _iso_day(s: str) -> str:
+    """'2026-11-29T20:30:00.000+00:00' -> '2026-11-29'. Best-effort."""
+    return str(s or "")[:10]
+
+
+# ---------------------------------------------------------------------------
+# Rosters / slate
+# ---------------------------------------------------------------------------
+
+def slate(sport: str, game_date: str) -> Dict[str, Any]:
+    """ESPN scoreboard for the sport, as {team_id: last_completed_or_today}.
+
+    Returns {"team_ids": [...], "teams": {team_id: abbrev}}. Used both to
+    enumerate the rosters worth loading and to establish each team's most
+    recent completed game for the freshness check.
+    """
+    key = (sport.upper(), game_date)
+    if key in _slate_cache:
+        return _slate_cache[key]
+    path = espn_path(sport)
+    out: Dict[str, Any] = {"team_ids": [], "teams": {}}
+    if path:
+        d = _get_json(f"https://site.api.espn.com/apis/site/v2/sports/{path}/scoreboard")
+        for ev in (d or {}).get("events") or []:
+            try:
+                for c in ev["competitions"][0]["competitors"]:
+                    tid = str(c["team"]["id"])
+                    out["team_ids"].append(tid)
+                    out["teams"][tid] = c["team"].get("abbreviation") or ""
+            except Exception:
+                continue
+    _slate_cache[key] = out
+    return out
+
+
+def roster(sport: str, team_id: str) -> Dict[str, str]:
+    """{lowercased full name: espn athlete id} for one team."""
+    key = (sport.upper(), str(team_id))
+    if key in _roster_cache:
+        return _roster_cache[key]
+    path = espn_path(sport)
+    out: Dict[str, str] = {}
+    if path:
+        d = _get_json(
+            f"https://site.api.espn.com/apis/site/v2/sports/{path}/teams/{team_id}/roster")
+        for grp in (d or {}).get("athletes") or []:
+            items = grp.get("items") if isinstance(grp, dict) and "items" in grp else [grp]
+            for a in items or []:
+                if not isinstance(a, dict):
+                    continue
+                nm = (a.get("fullName") or a.get("displayName") or "").strip().lower()
+                aid = a.get("id")
+                if nm and aid:
+                    out[nm] = str(aid)
+    _roster_cache[key] = out
+    return out
+
+
+def slate_players(sport: str, game_date: str) -> Dict[str, str]:
+    """{name: athlete_id} across every team playing on `game_date`."""
+    names: Dict[str, str] = {}
+    for tid in slate(sport, game_date).get("team_ids") or []:
+        names.update(roster(sport, tid))
+    return names
+
+
+# ---------------------------------------------------------------------------
+# Game logs
+# ---------------------------------------------------------------------------
+
+def game_log(sport: str, athlete_id: str,
+             include_last_season: bool = True) -> Optional[PlayerLog]:
+    """This player's per-game values for every stat we know how to read.
+
+    `include_last_season` appends the previous regular season AFTER the
+    current one when the current sample is thin. The spec's rule is to blend
+    below 10 games; the blend happens in the caller, which knows `n`, but the
+    extra rows are gathered here so only one request is made.
+    """
+    key = (sport.upper(), str(athlete_id))
+    if key in _log_cache:
+        return _log_cache[key]
+    path = espn_path(sport)
+    cols = STAT_COLUMNS.get(sport.upper()) or {}
+    if not path or not cols:
+        _log_cache[key] = None
+        return None
+
+    d = _get_json(f"https://site.web.api.espn.com/apis/common/v3/sports/{path}"
+                  f"/athletes/{athlete_id}/gamelog")
+    if not d:
+        _log_cache[key] = None
+        return None
+
+    # ⚠️ Resolve columns by NAME against THIS player's own header array.
+    # For NFL the array differs by position; a fixed index reads the wrong stat.
+    idx = {n: i for i, n in enumerate(d.get("names") or [])}
+    events_meta = d.get("events") or {}
+
+    def _col_value(stats: List[Any], col: Any) -> Optional[float]:
+        cols_ = col if isinstance(col, tuple) else (col,)
+        total = None
+        for c in cols_:
+            i = idx.get(c)
+            if i is None or i >= len(stats):
+                continue
+            raw = str(stats[i])
+            # "4-10" (made-attempted) -> the MADE half, which is the stat.
+            raw = raw.split("-")[0] if "-" in raw else raw
+            try:
+                v = float(raw)
+            except ValueError:
+                continue
+            total = v if total is None else total + v
+        return total
+
+    # Newest season first in ESPN's payload; we keep that order and only take
+    # regular season (postseason hit rates are a different population).
+    rows: List[Tuple[str, Dict[str, float]]] = []
+    seasons_taken = 0
+    for st in d.get("seasonTypes") or []:
+        label = str(st.get("displayName", ""))
+        if "regular" not in label.lower():
+            continue
+        seasons_taken += 1
+        if seasons_taken > (2 if include_last_season else 1):
+            break
+        for cat in st.get("categories") or []:
+            for e in cat.get("events") or []:
+                stats = e.get("stats") or []
+                meta = events_meta.get(str(e.get("eventId"))) or {}
+                day = _iso_day(meta.get("gameDate"))
+                vals: Dict[str, float] = {}
+                for stat, col in cols.items():
+                    v = _col_value(stats, col)
+                    if v is not None:
+                        vals[stat] = v
+                if vals:
+                    rows.append((day, vals))
+
+    if not rows:
+        _log_cache[key] = None
+        return None
+
+    values: Dict[str, List[float]] = {}
+    dates: List[str] = []
+    for day, vals in rows:
+        dates.append(day)
+        for stat, v in vals.items():
+            values.setdefault(stat, []).append(v)
+
+    log = PlayerLog(str(athlete_id), sport.upper(), values, [d_ for d_ in dates if d_])
+    _log_cache[key] = log
+    return log
+
+
+# ---------------------------------------------------------------------------
+# Freshness
+# ---------------------------------------------------------------------------
+
+def team_last_completed(sport: str, team_id: str) -> Optional[str]:
+    """ISO date of the team's most recent FINAL game, from ESPN's schedule."""
+    path = espn_path(sport)
+    if not path:
+        return None
+    d = _get_json(f"https://site.api.espn.com/apis/site/v2/sports/{path}"
+                  f"/teams/{team_id}/schedule")
+    best = None
+    for ev in (d or {}).get("events") or []:
+        try:
+            comp = (ev.get("competitions") or [{}])[0]
+            st = ((comp.get("status") or {}).get("type") or {})
+            if not st.get("completed"):
+                continue
+            day = _iso_day(ev.get("date"))
+            if day and (best is None or day > best):
+                best = day
+        except Exception:
+            continue
+    return best
+
+
+def is_fresh(log: PlayerLog, team_last_game: Optional[str]) -> bool:
+    """True when the log is not missing the team's most recent completed game.
+
+    ⚠️ A log that lags by one game is the exact failure that published 18/18
+    when the truth was 18/19. Where the team's last game is unknown we return
+    True rather than dropping every candidate — fail OPEN here, because the
+    alternative is an empty card every time ESPN's schedule endpoint hiccups,
+    and an alert that fires every day is one nobody reads.
+    """
+    if not team_last_game:
+        return True
+    last = log.last_game_date
+    if not last:
+        return False
+    return last >= team_last_game
+
+
+def clear_caches() -> None:
+    """Drop per-run caches (tests, or a long-lived process)."""
+    _roster_cache.clear()
+    _log_cache.clear()
+    _slate_cache.clear()
