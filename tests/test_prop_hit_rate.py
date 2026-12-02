@@ -432,3 +432,63 @@ def test_replacement_never_picks_a_player_already_on_the_card():
                                 confidence="HIGH")
     out = _merge(morning, [better_zucc], allow_replace=True)
     assert [p["player"] for p in out].count("Mats Zuccarello") == 1
+
+
+# ---------------------------------------------------------------------------
+# Card dropdown  (Dec 1 2026)
+#
+# The teal headline only opens when the pick carries a narrative/context.
+# The selector shipped without them, so every new card had a dead headline —
+# caught by the user comparing against the live card, not by any test.
+# ---------------------------------------------------------------------------
+def _render_prop_card(prop):
+    from types import SimpleNamespace
+    from jinja2 import Environment, FileSystemLoader
+    env = Environment(loader=FileSystemLoader("src/report/templates"))
+    report = SimpleNamespace(prop_last_result={})
+    mod = env.get_template("report_spa.html").make_module(vars={"report": report})
+    return str(mod.prop_card(prop, "", ""))
+
+
+def _hit_rate_prop(**kw):
+    p = {"sport": "NBA", "player": "Devin Booker", "team": "Phoenix Suns",
+         "opponent": "Los Angeles Clippers", "prop_type": "Threes Over",
+         "model_line": 2.1, "market_line": 1.0, "confidence": "HIGH",
+         "commence_time": "", "side": "Yes", "hit_count": 16,
+         "games_played": 19, "hit_rate": 0.842, "price": 0.60,
+         "model_prob": 0.80, "edge_pct": 20.0, "odds_display": "60c",
+         "note": "", "locked": False, "prop_stat_avg": None,
+         "narrative": "Devin Booker has gone 1+ threes in 16 of 19 games.",
+         "context": ["Last 5 games: 2, 5, 2, 2, 1 threes (5 of 5 hit)"]}
+    p.update(kw)
+    return p
+
+
+def test_hit_rate_card_headline_opens_a_dropdown():
+    html = _render_prop_card(_hit_rate_prop())
+    assert "context-toggle" in html
+    assert "Last 5 games: 2, 5, 2, 2, 1" in html
+    assert "16 of 19 games" in html
+
+
+def test_card_without_context_has_no_dead_toggle():
+    html = _render_prop_card(_hit_rate_prop(narrative="", context=[]))
+    assert "context-toggle" not in html
+
+
+def test_selector_writes_the_dropdown():
+    """Source-level guard: if select_props stops setting these, every card
+    silently loses its dropdown again."""
+    import inspect
+    import src.models.prop_hit_rate as m
+    src = inspect.getsource(m.select_props)
+    assert "pick.narrative" in src and "pick.context" in src
+
+
+def test_card_puts_the_players_team_first():
+    from src.models.prop_hit_rate import _orient_teams
+    row = {"home_team": "Los Angeles Clippers", "away_team": "Phoenix Suns"}
+    assert _orient_teams(row, "Phoenix Suns") == ("Phoenix Suns", "Los Angeles Clippers")
+    assert _orient_teams(row, "Los Angeles Clippers") == ("Los Angeles Clippers", "Phoenix Suns")
+    # Unknown team: fall back to home/away, never drop a name.
+    assert _orient_teams(row, "") == ("Los Angeles Clippers", "Phoenix Suns")

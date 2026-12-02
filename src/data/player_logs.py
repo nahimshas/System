@@ -157,7 +157,8 @@ def _iso_day(s: str) -> str:
 def slate(sport: str, game_date: str) -> Dict[str, Any]:
     """ESPN scoreboard for the sport, as {team_id: last_completed_or_today}.
 
-    Returns {"team_ids": [...], "teams": {team_id: abbrev}}. Used both to
+    Returns {"team_ids": [...], "teams": {team_id: abbrev},
+    "names": {team_id: display name}}. Used both to
     enumerate the rosters worth loading and to establish each team's most
     recent completed game for the freshness check.
     """
@@ -165,7 +166,7 @@ def slate(sport: str, game_date: str) -> Dict[str, Any]:
     if key in _slate_cache:
         return _slate_cache[key]
     path = espn_path(sport)
-    out: Dict[str, Any] = {"team_ids": [], "teams": {}}
+    out: Dict[str, Any] = {"team_ids": [], "teams": {}, "names": {}}
     if path:
         d = _get_json(f"https://site.api.espn.com/apis/site/v2/sports/{path}/scoreboard")
         for ev in (d or {}).get("events") or []:
@@ -174,6 +175,8 @@ def slate(sport: str, game_date: str) -> Dict[str, Any]:
                     tid = str(c["team"]["id"])
                     out["team_ids"].append(tid)
                     out["teams"][tid] = c["team"].get("abbreviation") or ""
+                    out["names"][tid] = (c["team"].get("displayName")
+                                         or c["team"].get("name") or "")
             except Exception:
                 continue
     _slate_cache[key] = out

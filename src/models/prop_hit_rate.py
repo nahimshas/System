@@ -197,6 +197,24 @@ def _passes(ev: Dict[str, float]) -> bool:
     return ev["edge"] >= MIN_EDGE_PP
 
 
+def _orient_teams(row: Dict, player_team_name: str) -> Tuple[str, str]:
+    """(player's team, opponent) for the card line.
+
+    Kalshi's row only knows home and away. Today's cards read
+    "76ers vs Grizzlies" with the PLAYER's team first, so the selector must
+    say which side the player is on. Matched by the ESPN team nickname (last
+    word, "Cavaliers") appearing in the Kalshi team name; unmatched falls
+    back to home/away, which is the matchup and never wrong — just unordered.
+    """
+    home = row.get("home_team") or ""
+    away = row.get("away_team") or ""
+    nick = (player_team_name or "").strip().split(" ")[-1].lower()
+    if nick:
+        if nick in away.lower() and nick not in home.lower():
+            return away, home
+    return home, away
+
+
 def _slate_date(games: List[Dict[str, Any]]) -> Optional[str]:
     """ET calendar date of this slate, from the Kalshi game codes themselves.
 
@@ -252,10 +270,11 @@ def select_props(sport: str, games: List[Dict[str, Any]],
     player_team: Dict[str, str] = {}
     try:
         player_team = player_logs.slate_player_teams(sport, game_date or "")
+        team_names = player_logs.slate(sport, game_date or "").get("names") or {}
         for tid in player_logs.slate(sport, game_date or "").get("team_ids") or []:
             team_last[str(tid)] = player_logs.team_last_completed(sport, tid)
     except Exception:
-        team_last, player_team = {}, {}
+        team_last, player_team, team_names = {}, {}, {}
 
     # {(player, prop_type): best candidate} — the spec's only dedupe rule:
     # one rung per player-stat, so a single player cannot fill the card and a
@@ -304,11 +323,12 @@ def select_props(sport: str, games: List[Dict[str, Any]],
         passed += 1
 
         avg = round(statistics.mean(series), 1) if series else 0.0
+        _team, _opp = _orient_teams(row, team_names.get(_tid or "", ""))
         pick = PropPick(
             sport=sport,
             player=row["player"],
-            team=row.get("home_team") or "",
-            opponent=row.get("away_team") or "",
+            team=_team,
+            opponent=_opp,
             prop_type=row["prop_type"],
             model_line=avg,                       # the player's actual average
             market_line=row["threshold"],         # the RUNG, not a half-point
@@ -345,13 +365,50 @@ def select_props(sport: str, games: List[Dict[str, Any]],
             f"{_verb} {h} of {n} games ({ev['hit_rate']*100:.0f}%)",
             f"Kalshi {row['side']} at {int(round(price*100))}c "
             f"({price*100:.0f}% implied)",
-            f"Confidence-adjusted {ev['conservative_prob']*100:.0f}% "
+            f"With one miss added: {h} of {n + 1} = {ev['model_prob']*100:.0f}% "
             f"vs {price*100:.0f}% price",
             f"Ranked on growth score {ev['growth']:.4f} "
             f"(favours high-probability picks over bigger but shakier edges)",
         ]
         if blended == 2:
             pick.signals.append("Sample includes last season (thin this year)")
+
+        # ⚠️ The DROPDOWN. The card's teal headline only opens when the pick
+        # has a narrative/context — the old projection model always wrote
+        # them, this selector shipped without, so every new card rendered a
+        # dead headline. The user caught it by comparing against the live
+        # card. Content is what the pick actually rests on: the record, the
+        # recent games, the price — not team ratings this method never reads.
+        _stat_lbl = row["prop_type"].replace(" Over", "").lower()
+        _rung = f"{row['threshold']:g}"
+        _bet = (f"under {_rung} {_stat_lbl}" if row["side"] == "No"
+                else f"{_rung}+ {_stat_lbl}")
+        _recent = [f"{v:g}" for v in series[:5]]
+        _recent_hits = sum(
+            1 for v in series[:5]
+            if (v < row["threshold"] if row["side"] == "No" else v >= row["threshold"]))
+        pick.narrative = (
+            f"{row['player']} has gone {_bet} in {h} of {n} games "
+            f"({ev['hit_rate']*100:.0f}%). Counting one extra miss to allow for "
+            f"a short sample gives {ev['model_prob']*100:.0f}%, against a Kalshi "
+            f"{row['side']} price of {int(round(price*100))}c — "
+            f"{ev['edge']*100:+.0f}pp."
+        )
+        pick.context = [
+            f"Market: Kalshi {row['side']} {_rung}+ {_stat_lbl} at "
+            f"{int(round(price*100))}c (mid {float(row['mid'])*100:.0f}c, "
+            f"spread {float(row.get('spread_cents') or 0):g}c)",
+            f"Record at this line: {h}/{n} ({ev['hit_rate']*100:.0f}%) → "
+            f"with one miss added {h}/{n + 1} = {ev['model_prob']*100:.0f}%",
+            f"Last {len(_recent)} games: {', '.join(_recent)} {_stat_lbl} "
+            f"({_recent_hits} of {len(_recent)} {'under' if row['side'] == 'No' else 'hit'})",
+            f"Average: {avg:g} {_stat_lbl} per game",
+            f"Growth score {ev['growth']:.3f} — how the top 5 is ranked",
+        ]
+        if log.last_game_date:
+            pick.context.append(f"Includes games through {log.last_game_date}")
+        if blended == 2:
+            pick.context.append("Sample includes last season (thin this year)")
 
         key = (row["player"], row["prop_type"])
         prior = best.get(key)
