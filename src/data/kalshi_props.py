@@ -64,8 +64,12 @@ PROP_SERIES: Dict[str, Dict[str, tuple]] = {
         "Rebounds Over": ("KXNBAREB", "rebounds"),
         "Assists Over":  ("KXNBAAST", "assists"),
         "Steals Over":   ("KXNBASTL", "steals"),
-        "Blocks Over":   ("KXNBABLK", "blocks"),
+        # Blocks (KXNBABLK) is listed on Kalshi but NOT offered in the user's
+        # broker (their prop list, Dec 1 2026) — removed, like NBA No sides.
         "Threes Over":   ("KXNBA3PT", "threes"),
+        # Bare-name contract ("Brice Sensabaugh") priced as rung 2+ on the
+        # count of double-digit categories — see BINARY_RUNGS below.
+        "Double Double": ("KXNBA2D",  "dd_categories"),
     },
     "MLB": {
         "Strikeouts Over":  ("KXMLBKS",  "strikeouts"),
@@ -78,6 +82,7 @@ PROP_SERIES: Dict[str, Dict[str, tuple]] = {
         "Goals Over":   ("KXNHLGOAL", "goals"),
         "Points Over":  ("KXNHLPTS",  "points"),
         "Assists Over": ("KXNHLAST",  "assists"),
+        "Saves Over":   ("KXNHLSAVE", "saves"),     # goalies
     },
     "NFL": {
         "Passing Yards Over":   ("KXNFLPASSYDS", "passing_yards"),
@@ -85,7 +90,28 @@ PROP_SERIES: Dict[str, Dict[str, tuple]] = {
         "Receiving Yards Over": ("KXNFLRECYDS",  "receiving_yards"),
         "Touchdowns Over":      ("KXNFLTD",      "touchdowns"),   # anytime TD (scored)
         "Passing TDs Over":     ("KXNFLPASSTDS", "passing_tds"),  # thrown
+        "Rushing Yards Over":   ("KXNFLRSHYDS",  "rushing_yards"),
+        "Rush + Rec Yards Over": ("KXNFLRRYDS",  "rush_rec_yards"),
+        "Interceptions Over":   ("KXNFLPASSINT", "interceptions"),  # thrown
     },
+}
+
+
+#: Series whose contracts name only a player ("Brice Sensabaugh"), with no
+#: rung in the subtitle. Each maps to the rung it IS on our stat: a
+#: double-double is "2+ categories in double digits".
+BINARY_RUNGS: Dict[str, float] = {
+    "KXNBA2D": 2.0,
+}
+
+#: The user's broker lists these props, but the hit-rate method cannot
+#: price them: "scores the FIRST touchdown/goal" is not in any game log —
+#: it needs the play-by-play of every past game — and the Yes side trades at
+#: 3-20c, far below LADDER_MIN_PRICE. Listed so the omission is a decision on
+#: record, not an oversight. (User's prop list, Dec 1 2026.)
+NOT_PRICEABLE_BY_HIT_RATE = {
+    "NFL": ("KXNFLFIRSTTD",),
+    "NHL": ("KXNHLFIRSTGOAL",),
 }
 
 
@@ -359,6 +385,9 @@ def fetch_prop_ladder(sport: str, games: List[Dict[str, Any]],
                 continue
             listed += 1
             parsed = _parse_subtitle(m.get("yes_sub_title"))
+            if not parsed and ticker in BINARY_RUNGS:
+                _nm = str(m.get("yes_sub_title") or "").strip()
+                parsed = (_nm, BINARY_RUNGS[ticker]) if _nm else None
             if not parsed:
                 continue
             player, thresh = parsed

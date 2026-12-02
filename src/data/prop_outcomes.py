@@ -23,7 +23,20 @@ NBA_STAT_KEY = {
     "Steals Over":   "steals",
     "Blocks Over":   "blocks",
     "Threes Over":   "threePointFieldGoalsMade-threePointFieldGoalsAttempted",
+    # Graded as a COUNT of double-digit categories against rung 2 — see
+    # _nba_dd_categories. The key is a marker, not an ESPN column.
+    "Double Double": "__dd_categories__",
 }
+
+_DD_KEYS = ("points", "rebounds", "assists", "steals", "blocks")
+
+
+def _nba_dd_categories(summary: Dict, player_name: str) -> Optional[float]:
+    """How many of the five DD categories reached 10 (None = not in box)."""
+    vals = [_get_nba_player_stat(summary, player_name, k) for k in _DD_KEYS]
+    if all(v is None for v in vals):
+        return None
+    return float(sum(1 for v in vals if v is not None and v >= 10))
 
 # ESPN MLB pitching group has no name — detect by pitching-specific keys
 MLB_PITCHING_MARKERS = {"ERA", "fullInnings.partInnings", "earnedRuns"}
@@ -176,6 +189,7 @@ NHL_STAT_KEY = {
     "Assists Over": "assists",
     "Points Over":  ("goals", "assists"),
     "Shots Over":   "shotsTotal",
+    "Saves Over":   "saves",
 }
 
 NFL_STAT_KEY = {
@@ -184,6 +198,7 @@ NFL_STAT_KEY = {
     "Receptions Over":      "receptions",
     "Receiving Yards Over": "receivingYards",
     "Rushing Yards Over":   "rushingYards",
+    "Rush + Rec Yards Over": ("rushingYards", "receivingYards"),
     # Kalshi pays on touchdowns the player SCORES — a passing TD belongs to
     # the receiver, so it is excluded; return TDs are scored and included.
     "Touchdowns Over":      ("receivingTouchdowns", "rushingTouchdowns",
@@ -389,7 +404,9 @@ def check_prop_outcomes(props: List[Dict], game_date: date) -> List[Dict]:
             if not _is_completed(summary):
                 continue
             game_found_and_final = True
-            actual_stat = _get_nba_player_stat(summary, player, stat_key)
+            actual_stat = (_nba_dd_categories(summary, player)
+                           if stat_key == "__dd_categories__"
+                           else _get_nba_player_stat(summary, player, stat_key))
 
         # ── NHL / NFL ────────────────────────────────────────────────────────
         # One branch for both: the box-score shape is identical, only the key

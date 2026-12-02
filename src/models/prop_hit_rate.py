@@ -358,9 +358,13 @@ def select_props(sport: str, games: List[Dict[str, Any]],
         # ⚠️ Side-aware wording. For a No side, h counts games the player
         # stayed UNDER the rung, so "hit 14 of 15 at 1+" states the opposite
         # of what the bet is — and that text is what the card shows.
-        _verb = (f"Stayed under {row['threshold']:g} in"
-                 if row["side"] == "No" else
-                 f"Hit {row['threshold']:g}+ in")
+        _is_dd = row["prop_type"] == "Double Double"
+        if _is_dd:
+            _verb = "No double-double in" if row["side"] == "No" else "Double-double in"
+        else:
+            _verb = (f"Stayed under {row['threshold']:g} in"
+                     if row["side"] == "No" else
+                     f"Hit {row['threshold']:g}+ in")
         pick.signals = [
             f"{_verb} {h} of {n} games ({ev['hit_rate']*100:.0f}%)",
             f"Kalshi {row['side']} at {int(round(price*100))}c "
@@ -381,21 +385,27 @@ def select_props(sport: str, games: List[Dict[str, Any]],
         # recent games, the price — not team ratings this method never reads.
         _stat_lbl = row["prop_type"].replace(" Over", "").lower()
         _rung = f"{row['threshold']:g}"
-        _bet = (f"under {_rung} {_stat_lbl}" if row["side"] == "No"
-                else f"{_rung}+ {_stat_lbl}")
+        if _is_dd:
+            _stat_lbl = "categories in double digits"
+            _bet = ("without a double-double" if row["side"] == "No"
+                    else "with a double-double")
+        else:
+            _bet = (f"under {_rung} {_stat_lbl}" if row["side"] == "No"
+                    else f"{_rung}+ {_stat_lbl}")
         _recent = [f"{v:g}" for v in series[:5]]
         _recent_hits = sum(
             1 for v in series[:5]
             if (v < row["threshold"] if row["side"] == "No" else v >= row["threshold"]))
         pick.narrative = (
-            f"{row['player']} has gone {_bet} in {h} of {n} games "
+            f"{row['player']} has {'finished' if _is_dd else 'gone'} {_bet} in {h} of {n} games "
             f"({ev['hit_rate']*100:.0f}%). Counting one extra miss to allow for "
             f"a short sample gives {ev['model_prob']*100:.0f}%, against a Kalshi "
             f"{row['side']} price of {int(round(price*100))}c — "
             f"{ev['edge']*100:+.0f}pp."
         )
         pick.context = [
-            f"Market: Kalshi {row['side']} {_rung}+ {_stat_lbl} at "
+            f"Market: Kalshi {row['side']} "
+            f"{'double-double' if _is_dd else _rung + '+ ' + _stat_lbl} at "
             f"{int(round(price*100))}c (mid {float(row['mid'])*100:.0f}c, "
             f"spread {float(row.get('spread_cents') or 0):g}c)",
             f"Record at this line: {h}/{n} ({ev['hit_rate']*100:.0f}%) → "

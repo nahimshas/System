@@ -2898,13 +2898,18 @@
       "Goals Over":   ["goals"],
       "Assists Over": ["assists"],
       "Points Over":  ["goals", "assists"],
-      "Shots Over":   ["shotsTotal"]
+      "Shots Over":   ["shotsTotal"],
+      "Saves Over":   ["saves"]          // goalies group
     },
     NFL: {
       "Passing Yards Over":   ["passingYards"],
       "Receptions Over":      ["receptions"],
       "Receiving Yards Over": ["receivingYards"],
       "Rushing Yards Over":   ["rushingYards"],
+      "Rush + Rec Yards Over": ["rushingYards", "receivingYards"],
+      // Thrown interceptions. The defensive "interceptions" group lists the
+      // defenders, never the QB, so the passing group is the only match.
+      "Interceptions Over":   ["interceptions"],
       // Kalshi: "If <player> SCORES at least N touchdowns". A passing TD is
       // scored by the receiver, so it is NOT the passer's touchdown.
       "Touchdowns Over":      ["receivingTouchdowns", "rushingTouchdowns",
@@ -3134,6 +3139,16 @@
     var _sportKeys = (PROP_STAT_KEY_BY_SPORT[sport] || {})[propType];
     if (_sportKeys) {
       stat = getSummedPlayerStat(summary, player, _sportKeys);
+    } else if (propType === "Double Double") {
+      // Count of categories in double digits; the rung is 2. The bar shows
+      // real progress (0 -> 1 -> 2) instead of a 0/1 flag.
+      var _dd = ["points", "rebounds", "assists", "steals", "blocks"], _ddN = 0, _ddAny = false;
+      for (var _i = 0; _i < _dd.length; _i++) {
+        var _v = getNbaPlayerStat(summary, player, _dd[_i]);
+        if (_v !== null) { _ddAny = true; if (_v >= 10) _ddN++; }
+      }
+      stat = _ddAny ? _ddN : null;
+      statLabel = "categories in double digits";
     } else if (PROP_STAT_KEY[propType]) {
       stat = getNbaPlayerStat(summary, player, PROP_STAT_KEY[propType]);
     } else if (propType === "Strikeouts Over") {

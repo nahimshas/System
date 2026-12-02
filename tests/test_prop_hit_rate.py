@@ -154,11 +154,12 @@ class TestOneMapNoDuplicates:
     def test_every_stat_key_exists_in_stat_columns(self):
         """A stat key with no column silently yields no sample forever."""
         for sport, series in PROP_SERIES.items():
-            cols = player_logs.STAT_COLUMNS.get(sport) or {}
+            cols = dict(player_logs.STAT_COLUMNS.get(sport) or {})
+            cols.update(player_logs.DERIVED_STATS.get(sport) or {})   # e.g. dd_categories
             for label, (ticker, stat) in series.items():
                 if stat is None:
                     continue
-                assert stat in cols, f"{sport}/{label}: '{stat}' missing from STAT_COLUMNS"
+                assert stat in cols, f"{sport}/{label}: '{stat}' missing from STAT_COLUMNS/DERIVED_STATS"
 
     def test_accessors_agree_with_the_map(self):
         assert series_ticker("NHL", "Goals Over") == "KXNHLGOAL"
@@ -630,3 +631,67 @@ def test_prop_cards_are_refreshed_on_every_poll():
     assert "setInterval(refresh, 15000)" in src
     body = src[src.index("function applyPropCards("):]
     assert "if (cached && cached.isFinal)" in body
+
+
+# ---------------------------------------------------------------------------
+# The user's own prop list  (Dec 1 2026)
+#   NFL: first td, anytime td, pass td, interceptions, pass yds, rush yds,
+#        rec yds, receptions, rush+rec yds
+#   NBA: points, threes, rebounds, assists, steals, double double
+#   NHL: goals, first goal, assists, points, saves
+# The broker's menu, not Kalshi's, is what the user can place.
+# ---------------------------------------------------------------------------
+_USER_PROP_MENU = {
+    "NFL": {"Touchdowns Over", "Passing TDs Over", "Interceptions Over",
+            "Passing Yards Over", "Rushing Yards Over", "Receiving Yards Over",
+            "Receptions Over", "Rush + Rec Yards Over"},
+    "NBA": {"Points Over", "Threes Over", "Rebounds Over", "Assists Over",
+            "Steals Over", "Double Double"},
+    "NHL": {"Goals Over", "Assists Over", "Points Over", "Saves Over"},
+}
+
+
+@pytest.mark.parametrize("sport", sorted(_USER_PROP_MENU))
+def test_selector_offers_exactly_the_users_menu(sport):
+    """Nothing the user cannot place (NBA blocks), nothing missing."""
+    assert set(PROP_SERIES[sport]) == _USER_PROP_MENU[sport]
+
+
+def test_first_scorer_markets_are_a_recorded_omission():
+    from src.data.kalshi_props import NOT_PRICEABLE_BY_HIT_RATE
+    assert "KXNFLFIRSTTD" in NOT_PRICEABLE_BY_HIT_RATE["NFL"]
+    assert "KXNHLFIRSTGOAL" in NOT_PRICEABLE_BY_HIT_RATE["NHL"]
+
+
+@pytest.mark.parametrize("vals,expected", [
+    ({"points": 22, "rebounds": 11, "assists": 3, "steals": 1, "blocks": 0}, 2.0),
+    ({"points": 30, "rebounds": 9,  "assists": 9, "steals": 1, "blocks": 0}, 1.0),
+    ({"points": 12, "rebounds": 10, "assists": 10, "steals": 0, "blocks": 1}, 3.0),
+    ({"points": 12}, None),     # incomplete row: no guess
+])
+def test_double_double_is_a_count_graded_at_rung_two(vals, expected):
+    from src.data.player_logs import _dd_categories
+    assert _dd_categories(vals) == expected
+
+
+def test_double_double_bare_name_contract_maps_to_rung_two():
+    from src.data.kalshi_props import BINARY_RUNGS, _parse_subtitle
+    assert _parse_subtitle("Brice Sensabaugh") is None      # no rung in text
+    assert BINARY_RUNGS["KXNBA2D"] == 2.0
+
+
+def test_double_double_card_reads_naturally():
+    html = _render_prop_card(_hit_rate_prop(prop_type="Double Double",
+                                            market_line=2.0, hit_count=12,
+                                            games_played=20))
+    assert "Yes double-double" in html
+    assert "Double-double in 12 of 20 games" in html
+    assert "2+ double double" not in html
+
+
+def test_new_props_settle():
+    from src.data.prop_outcomes import NBA_STAT_KEY, NFL_STAT_KEY, NHL_STAT_KEY
+    assert "Double Double" in NBA_STAT_KEY
+    assert NHL_STAT_KEY["Saves Over"] == "saves"
+    assert NFL_STAT_KEY["Rush + Rec Yards Over"] == ("rushingYards", "receivingYards")
+    assert "Interceptions Over" in NFL_STAT_KEY

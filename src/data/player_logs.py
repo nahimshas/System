@@ -62,6 +62,7 @@ STAT_COLUMNS: Dict[str, Dict[str, Any]] = {
         "assists": "assists",
         "points":  "points",
         "shots":   "shotsTotal",
+        "saves":   "saves",          # goalie log column (verified Dec 1 2026)
     },
     "NFL": {
         "passing_yards":    "passingYards",
@@ -70,6 +71,8 @@ STAT_COLUMNS: Dict[str, Dict[str, Any]] = {
         "receptions":       "receptions",
         "receiving_yards":  "receivingYards",
         "rushing_yards":    "rushingYards",
+        # Kalshi KXNFLRRYDS: "rushing and receiving yards combined".
+        "rush_rec_yards":   ("rushingYards", "receivingYards"),
         # ⚠️ NOT passingTouchdowns. Kalshi KXNFLTD resolves on whether the
         # player SCORES ("If <player> scores at least 1+ touchdowns"); a
         # passing TD is scored by the receiver. Counting it made a QB's
@@ -95,6 +98,26 @@ STAT_COLUMNS: Dict[str, Dict[str, Any]] = {
         "rbi":         "RBIs",
         "runs":        "runs",
     },
+}
+
+
+def _dd_categories(v: Dict[str, float]) -> Optional[float]:
+    """How many of points/rebounds/assists/steals/blocks reached 10.
+
+    A double-double is this count >= 2, so Kalshi's KXNBA2D ("records a
+    double double") is priced as the rung "2+" on this count. Using the COUNT
+    rather than a 0/1 flag gives the live bar real progress (0 -> 1 -> 2) and
+    lets the ordinary rung rule grade it — no special case anywhere.
+    """
+    keys = ("points", "rebounds", "assists", "steals", "blocks")
+    if not all(k in v for k in keys):
+        return None
+    return float(sum(1 for k in keys if v[k] >= 10))
+
+
+#: Stats computed from other columns of the same game, after they are read.
+DERIVED_STATS: Dict[str, Dict[str, Any]] = {
+    "NBA": {"dd_categories": _dd_categories},
 }
 
 #: Half-open caches, per process run. Rosters and logs are both hit many times
@@ -307,6 +330,13 @@ def game_log(sport: str, athlete_id: str,
                 vals: Dict[str, float] = {}
                 for stat, col in cols.items():
                     v = _col_value(stats, col)
+                    if v is not None:
+                        vals[stat] = v
+                for stat, fn in (DERIVED_STATS.get(sport.upper()) or {}).items():
+                    try:
+                        v = fn(vals)
+                    except Exception:
+                        v = None
                     if v is not None:
                         vals[stat] = v
                 if vals:
