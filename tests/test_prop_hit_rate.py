@@ -966,3 +966,32 @@ class TestCardMatchup:
         from src.state import manager
         assert '"matchup":' in inspect.getsource(manager.prop_to_dict)
         assert '"matchup",' in inspect.getsource(manager.merge_picks)
+
+
+class TestCardMargin:
+    """Dec 2 2026: margin over the line — how much room the record's wins had
+    (Kessler 10+ pts: 19/20, but 6 wins landed exactly on 10)."""
+
+    def test_margin_math_yes_and_no(self):
+        from src.models.prop_matchup import _margin_of, _margins
+        assert _margin_of(10, 10.0, "yes") == 0      # exactly on the line
+        assert _margin_of(9, 10.0, "yes") == -1      # loss
+        assert _margin_of(2, 3.0, "no") == 0         # "under 3": 2 is on the line
+        assert _margin_of(3, 3.0, "no") == -1
+        games = [{"vals": {"points": v}} for v in (10, 11, 10, 10, 15, 10, 14, 26)]
+        m = _margins(games, "points", 10.0, "yes")
+        assert m["margin_median_last5"] == 0
+        assert m["on_line_wins"] == 4 and m["wins_n"] == 8
+        assert m["last10_vals"][:3] == [10, 11, 10]
+
+    def test_margin_renders_on_card(self):
+        mu = dict(TestCardMatchup._MU, margin_median=2.5, margin_median_last5=0,
+                  on_line_wins=6, wins_n=19, last10_vals=[10, 11, 10])
+        html = _render_prop_card(_hit_rate_prop(matchup=mu))
+        assert "Margin over the line: median" in html and "+2.5" in html
+        assert "right on the line in 6 of 19 wins" in html
+        assert "newest first: 10, 11, 10" in html
+
+    def test_no_margin_without_data(self):
+        html = _render_prop_card(_hit_rate_prop(matchup=TestCardMatchup._MU))
+        assert "Margin over the line" not in html

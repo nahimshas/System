@@ -286,7 +286,7 @@ only prices, joined by team within a ±2-day window.
     grades it each morning via `prop_log.settle` using the card's own grader. SEPARATE from the shadow
     log on purpose (must never teach calibration). Option A (`adj_*`, binomial-thinned recount) and
     Option B (`flag`) are computed but select NOTHING until checkpoint `prop_matchup_features`
-    (2027-01-20). The PWA prop card SHOWS both as information (`prop-matchup` row: 🟢/⚪/🔴 chip +
+    (2027-01-20). The PWA prop card SHOWS both as information (`prop-matchup` row: 🟢/⚪/🔴 chip + "Margin over the line" row (median, last-5 median, on-the-line wins; `_margins()`) +
     "Matchup-adjusted N%"; reasons + multiplier parts in the dropdown) since Dec 2. When adding a prop input, add it to `prop_matchup._features` — same maintenance rule
     as the decision log. `PlayerLog.games` carries per-game opponent/venue/score/minutes/`date_et`.
     Opponent factors come from **league-wide, current-season** logs (`player_logs.league_logs`, parallel,

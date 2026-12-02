@@ -130,6 +130,11 @@
     {% endif %}
   </div>
   {% endif %}
+  {#- Margin over the line (Dec 2 2026): how much room the record's wins had.
+      0 = right on the line. Information only, like the matchup row. -#}
+  {% if mu and prop.prop_type != 'Double Double' and mu.margin_median is defined and mu.margin_median is not none %}
+  <div class="prop-margin" style="margin-top:4px;font-size:0.78rem;color:var(--muted);">Margin over the line: median <b style="color:var(--text)">{{ '%+g'|format(mu.margin_median) }}</b>{% if mu.margin_median_last5 is defined and mu.margin_median_last5 is not none %} · last 5 <b style="color:{% if mu.margin_median_last5 <= 0 %}var(--yellow){% else %}var(--text){% endif %}">{{ '%+g'|format(mu.margin_median_last5) }}</b>{% endif %}{% if mu.wins_n %} · right on the line in {{ mu.on_line_wins }} of {{ mu.wins_n }} wins{% endif %}</div>
+  {% endif %}
   {% if last %}
   <div style="margin-top:8px;font-size:0.78rem;padding:6px 10px;border-radius:6px;background:{% if last.result == 'HIT' %}rgba(34,197,94,0.1){% else %}rgba(239,68,68,0.1){% endif %};color:{% if last.result == 'HIT' %}var(--green){% else %}var(--red){% endif %};">
     Last: {{ last.result }} (actual {{ last.actual }}, proj {{ last.projected }}) — {{ last.date }}
@@ -143,6 +148,7 @@
     {% if mu and mu.flag %}
     <div class="context-item" style="border-left-color:var(--teal);">Matchup: {% if mu.flag_reasons %}{{ mu.flag_reasons | join('; ') }}{% else %}nothing stands out{% endif %}</div>
     {% if mu.adj_parts is defined and mu.adj_parts %}<div class="context-item" style="border-left-color:var(--teal);">Adjustment ×{{ '%.2f'|format(mu.adj_multiplier) }} = opponent ×{{ '%.2f'|format(mu.adj_parts.opp) }} · pace ×{{ '%.2f'|format(mu.adj_parts.pace) }} · minutes ×{{ '%.2f'|format(mu.adj_parts.role) }}{% if mu.adj_h is defined %} → {{ mu.adj_h }} of {{ mu.adj_n }} games, with one miss added {{ (mu.adj_model_prob * 100)|round|int }}%{% endif %}</div>{% endif %}
+    {% if prop.prop_type != 'Double Double' and mu.last10_vals is defined and mu.last10_vals %}<div class="context-item" style="border-left-color:var(--teal);">Last {{ mu.last10_vals|length }} games, newest first: {{ mu.last10_vals | join(', ') }} (line: {% if prop.side == 'No' %}under {{ prop.market_line | round | int }}{% else %}{{ prop.market_line | round | int }}+{% endif %})</div>{% endif %}
     <div class="context-item" style="color:var(--muted);border-left-color:var(--teal);">Matchup is shown for information — it does not pick props yet (review Jan 20).</div>
     {% endif %}
   </div>

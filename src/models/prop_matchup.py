@@ -304,6 +304,41 @@ def _record(games: List[Dict[str, Any]], stat: str, rung: float, side: str,
     return h, n
 
 
+def _margin_of(v: float, rung: float, side: str) -> float:
+    """Room the game had over the line: >= 0 for a win, < 0 for a loss.
+    Yes wins at v >= rung; No wins at v < rung, i.e. v <= ceil(rung) - 1
+    for a counting stat, so a No game exactly one below the rung is 0."""
+    if side == "no":
+        return (math.ceil(rung - 1e-9) - 1) - v
+    return v - rung
+
+
+def _margins(games: List[Dict[str, Any]], stat: str, rung: float,
+             side: str) -> Dict[str, Any]:
+    vals = [(g.get("vals") or {}).get(stat) for g in games]
+    vals = [v for v in vals if v is not None]
+    if not vals:
+        return {}
+    ms = [_margin_of(v, rung, side) for v in vals]
+    wins = [m for m in ms if m >= 0]
+
+    def _med(xs):
+        xs = sorted(xs)
+        k = len(xs)
+        return None if not k else (xs[k // 2] if k % 2 else (xs[k // 2 - 1] + xs[k // 2]) / 2)
+
+    def _num(x):
+        return int(x) if x is not None and float(x).is_integer() else x
+
+    return {
+        "margin_median": _num(_med(ms)),
+        "margin_median_last5": _num(_med(ms[:5])),
+        "on_line_wins": sum(1 for m in wins if m == 0),
+        "wins_n": len(wins),
+        "last10_vals": [_num(v) for v in vals[:10]],
+    }
+
+
 def _p_at_least(v: float, m: float, rung: float) -> float:
     """P(adjusted count >= rung) for a past game that produced `v`, under
     matchup multiplier `m`. A COUNT cannot be multiplied: 1 three x 0.95 is
@@ -477,6 +512,12 @@ def _features(sport, log, row, game, is_home, opp_id, player_team, opponent,
                                   lambda g: _margin(g) is not None and _margin(g) < pbm))
     _put("rec_last5", _record(games[:5], stat, rung, side))
     _put("rec_last10", _record(games[:10], stat, rung, side))
+
+    # ── Margin over the line (Dec 2 2026, user request) ──
+    # The record counts a 10-point night and a 26-point night the same for a
+    # 10+ rung. The margin shows how much room each game had: 0 = right on
+    # the line (one unit fewer would have lost). LOGGED + SHOWN, never selects.
+    f.update(_margins(games, stat, rung, side))
 
     # ── Injuries ──
     inj = injuries(sport)
