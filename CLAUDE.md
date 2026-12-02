@@ -103,6 +103,7 @@ Every sport has a **module** (`src/sports/{sport}.py`) that implements `fetch_ga
 | `src/data/closing_lines.py` | CLV capture via the **paid Odds API** — OFF by default since Aug 25 2026 (`ENABLE_ODDS_API_CLV=true` resumes it). Kalshi is the primary feed. |
 | `src/data/kalshi.py` | **Kalshi/Robinhood client + resolver.** `resolve_pick()` maps our picks onto the contract we would actually buy. ⚠️ Matches on the **ticker segment**, never the rules prose (Kalshi's prose is inconsistent between series for the same game). `_ladder_points()` + the NOT BUYABLE warning. Non-MLB callers MUST pass `series_map=`. |
 | `src/data/kalshi_pricing.py` | **THE PRICE SOURCE for every budget sport since Oct 27 2026.** `price_source_for(sport)` routes; `fetch_games_routed(...)` builds a slate from Kalshi order books and falls back to the Odds API only when Kalshi has nothing AND ESPN says games exist. `discover()`, `_mid()` (rejects quotes wider than `MAX_SPREAD_CENTS=10` — untraded 2c/98c books otherwise read as 50%), `_best_spread()`, `_best_total()`, `compare_picks()`, `map_health()`. |
+| `src/models/prop_hit_rate.py` | **The props selector since Dec 1 2026.** `select_props()`, `evaluate()` (`h/(n+1)`), `kelly_growth()`. Fed by `kalshi_props.fetch_prop_ladder()` + `player_logs.py`. NBA Yes-only via `TRADABLE_SIDES`. Display-and-log only. |
 | `src/data/kalshi_clv.py` | Kalshi CLV passes over the shadow + decision logs. `SPORT_SERIES`, `prices_at()` (1-minute candles, 15-min windowed mean), `_anchor_series()`. |
 | `src/data/team_names.py` | `expand_city()` — the feed says "NY Jets", our maps and ESPN say "New York Jets". **One module on purpose:** this single mismatch broke CLV *and* settlement in ways that look unrelated. |
 | `src/data/cfb_stats.py` | College football **SRS margin ratings** (points, no Elo→points conversion). `compute_srs()`, `effective_games()`, `rating_for()`. |
@@ -257,32 +258,31 @@ only prices, joined by team within a ±2-day window.
   Fixing it dropped NBA median edge from cap-pinned ~15% to +6.8%, cap firing from 70% to 37%, and
   NBA raw |model−market| from 17.2pp to 12.1pp — the pre-switch baseline, which also proved Kalshi
   pricing had NOT inflated edges. Pinned by `TestSpreadOrientation`.
-- **Player props now come from Kalshi** (`src/data/kalshi_props.py`, wired Oct 27 2026).
-  ⚠️ **Kalshi's ladder IS the market — do not translate it into a book's Over/Under.** Kalshi lists a
-  binary contract per threshold ("Tatum: 25+" = `P(pts >= 25)`), so there is no single "the line" to
-  pick. We price EVERY rung and send the one nearest 50% per (player, market) to the analyzer; a rung
-  at N is passed as `line = N - 0.5`, which is the continuity correction and is **exact** for the
-  Poisson markets. One rung per player-market, or a single projection error repeats six times on one
-  card.
-- ⚠️ **PROPS ARE DISPLAY-AND-LOG ONLY. Do not route them to money.** The first working run produced
-  50 picks at a **median +14.0% edge**, 48/54 above the market — the known inflation signature.
-  Causes, measured: (1) median games played was ONE, (2) the Tier-1 stats source is ESPN's **top-25
-  leaderboard**, so a thin sample is also a *selected* one, and (3) **ESPN returns no games-played
-  count for prop players at all** — all 43 came back 0 once two fabricated defaults were removed
-  (the leaders tier defaulted to 1, `_BLANK_STATS` to 40), meaning the props model had never known
-  its own sample size. Sample size now comes from the **team's** `games_played`, which is real.
-  `shrink_projection()` pulls the projection toward the market's implied mean with weight
-  `n/(n+12)` and refuses below 4 games. After: +3.9% median at 4 games, +10.2% at 25, +12.3% at 60.
-  **The residual +12.3% at a full sample is still one-directional and is NOT a sample artefact** —
-  same shape as the MLB full-game result. Run `market_test.py` on prop features before any money.
-  Checkpoint: `kalshi_props_rebuild`. Expect NBA props to be quiet early in a season; that is the
-  gate working, not a bug.
+- ⚠️ **PROPS = HIT-RATE SELECTOR ON THE KALSHI LADDER (Dec 1 2026). DISPLAY-AND-LOG ONLY — never money.**
+  The projection props model (Oct 27 rebuild, `shrink_projection()`) is no longer called by any sport.
+  NBA/MLB/NFL/NHL `fetch_props()` all return `prop_hit_rate.select_props(...)`: every Kalshi rung and
+  side (`kalshi_props.fetch_prop_ladder`) is scored against the player's ESPN game log
+  (`player_logs.py`). Estimate `h/(n+1)` (the user's "add one game, one miss"); gate estimate − price
+  ≥ 3pp, ≥ 8 games, log must include the player's **team's** last completed game; **rank by Kelly
+  growth** (the user's spec — NOT edge, NOT the Wilson bound; both were tried and both inverted the
+  order, pinned by tests); one pick per player; top 5 per tab.
+  - **User decisions, do not reverse:** hit rate IS the selector; depth/volume are logged, never
+    selecting; no "experimental" labels or new tabs; Analytics tile "Props vs Market".
+  - ⚠️ **NBA is Yes-only** (`TRADABLE_SIDES` in `kalshi_props.py`): the user's broker refuses No on NBA
+    props, and Kalshi still quotes `no_ask_dollars` — **the feed cannot reveal this**. NHL/NFL are
+    user-verified two-sided. Unlisted sports default to both; ask the user before adding one.
+  - ⚠️ **Rung grading:** Yes wins at `actual >= rung`, No at `actual < rung`. The legacy
+    `actual > line` was off by one on every rung and inverted for No.
+  - ⚠️ **`_prop_key` in `manager.py` is `player|prop_type|side|rung`.** As `player|prop_type` it let a
+    re-run refresh one ladder bet with another bet's numbers.
+  - Measured: edges are consistent with noise (sd ~9pp, ~20% clear +3pp by chance). Verdict from the
+    Props vs Market tile — checkpoint `props_hit_rate_selection`, 2027-02-15. Don't retune before then.
+  - Full wiring + "how to add props to a sport": project memory "🎯 PROPS v2".
 - ⚠️ **Kalshi routing bypasses `fetch_games`, so its SIDE EFFECTS are lost.** MLB's is the only one
   that matters: the StatsAPI merge (probable pitchers, venue, team ids) and the `_last_schedule`
   stash `fetch_context` reads. Modules may expose `enrich_kalshi_games(games, today)` and the
-  routing layer calls it — duck-typed, never a per-sport branch. Without it MLB props silently
-  produced nothing. **Known gap:** MLB props still yield zero because `get_batter_props_stats`
-  returns empty for correct names/ids (likely postseason-empty endpoints), not a Kalshi problem.
+  routing layer calls it — duck-typed, never a per-sport branch. (MLB props no longer depend on
+  `get_batter_props_stats` — the hit-rate selector reads ESPN game logs instead.)
 - **(Historical, kept because the mistake is instructive) Player props were DARK, not impossible.** ⚠️ I claimed Kalshi has no player markets when the
   switch shipped — that was wrong, and verified wrong on live data the same day. Kalshi lists **all
   eleven** markets we model, two-sided and liquid: `KXNBAPTS/REB/AST/STL/BLK/3PT` and
@@ -352,6 +352,7 @@ Captures, for EVERY analyzed game, BOTH sides of EVERY market (made **and reject
 
 - **⚠️ HARDCODED SPORT LISTS ARE THE #1 RECURRING BUG.** Five broke in one week (Sep 2026): the `ESPN` map and `SCOREBOARD_SOURCES` in `_report_js.html`, the per-sport settle blocks and `load_watchlist_performance` tuple in `outcome_checker.py`, and `MAIN_SPORTS` in `shadow_log.py`. **Every one failed silently** — a sport that is never polled, settled, or counted looks exactly like a sport with no games. All five are now DERIVED; keep them that way. **Treat any literal set/tuple of sport names as a bug until proven otherwise, and grep for CONSUMERS, not just maps** — adding a key that nothing reads fixes nothing.
 - **⚠️ VERIFY ON LIVE DATA, NOT BY READING CODE.** Three fixes in Sep 2026 looked correct in the diff and were wrong in production. The CFB logo fix was caught only by loading the page and counting `<img>` elements; the NFL settlement gap only by querying the shadow log. A passing diff is not evidence — check the artefact. (Corollary from Aug 26: verifying a module in isolation does not verify its call site.)
+- **Parlays size off the rolling bankroll** (`main._rolling_bankroll()`); `build_parlays(singles, bankroll)` and `parlay_kelly(..., budget)` have NO default on purpose — the old `DAILY_BUDGET` default sized every parlay as if the bankroll were $100 (fixed Dec 1 2026).
 - **Spreads must be HALF-POINT** — Kalshi/Robinhood contracts are binary, so no whole-number line exists. `half_point_line()` in `edge_finder.py` snaps and **reprices both sides**. ⚠️ A half point is not necessarily a *listed* point: NFL has no 8.5/12.5/15.5 rung, so an unbuyable line can still reach the card (it warns). Grading uses our stored line, so an unbuyable line can log a result that does not match what the user actually bet.
 - `report.html` is ~3100 lines. Always use `offset` and `limit` when reading it — never read the whole file.
 - The `today` parameter in sport modules is always a **string** `"YYYY-MM-DD"`. Stats functions need `datetime.date` — always convert with `date.fromisoformat(today)` inside the module.
