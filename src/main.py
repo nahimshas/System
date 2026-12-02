@@ -577,6 +577,15 @@ def run(leagues: list[str], send_email: bool = True, reevaluate: bool = False,
     except Exception as e:
         logger.warning(f"Prop settlement failed (non-fatal): {e}")
 
+    # Prop CANDIDATE log (every prop scored, made and rejected, with matchup
+    # features) — graded from the same box scores. Analysis-only; separate
+    # from the shadow log so it can never touch calibration. Dec 2 2026.
+    try:
+        from src.state.prop_log import settle as _settle_prop_log
+        _settle_prop_log(today)
+    except Exception as e:
+        logger.warning(f"Prop candidate log settlement failed (non-fatal): {e}")
+
     # NHL: date-based settlement (games finish overnight, well before 9am run)
     try:
         settled_nhl = check_and_settle_watchlist(today)

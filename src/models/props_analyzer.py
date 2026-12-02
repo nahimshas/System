@@ -9,7 +9,7 @@ Distributions:
 """
 import logging
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from scipy.stats import norm as _norm, poisson as _poisson
 
@@ -72,6 +72,10 @@ class PropPick:
     mid_price:         Optional[float] = None   # book mid, for CLV-style work
     last_game_counted: Optional[str]   = None   # freshness audit trail
     seasons_blended:   int             = 1      # 2 when last season was added
+    # Matchup features (Dec 2 2026) — LOGGED, not used to select. See
+    # src/models/prop_matchup.py. Includes the Option A adjusted record and
+    # the Option B flag so the card can show them once a checkpoint passes.
+    matchup:           Dict[str, Any]  = field(default_factory=dict)
     # logged, NEVER used to select — see kalshi_props.fetch_prop_ladder
     depth:             Optional[float] = None
     volume:            Optional[float] = None

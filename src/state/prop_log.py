@@ -20,7 +20,7 @@ features ("among props at the same price, do good matchups hit more?") is
 impossible without the rejected rows, and a feature only has history from
 the day it is written down — there is no backfill.
 
-Design mirrors the decision log: month-sharded, idempotent stable key,
+Design mirrors the decision log (but DAILY-sharded, see _shard_path): idempotent stable key,
 game-locked after commence_time, never raises into the caller.
 
 Stable key: date | sport | player | prop_type | side | rung
@@ -46,12 +46,16 @@ _FIRST_ONLY = ("price_at_first", "first_seen_at")
 
 
 def _shard_path(d: date) -> Path:
-    return PROP_LOG_DIR / f"{d.year:04d}-{d.month:02d}.json"
+    # ⚠️ DAILY shards, unlike the monthly shadow/decision logs: ~1,000 rows
+    # (~1.2 MB) a night means a monthly file would be rewritten — and stored
+    # again by git — every morning while it grows to ~40 MB. A daily file is
+    # written once and touched once more when it is graded.
+    return PROP_LOG_DIR / f"{d.isoformat()}.json"
 
 
 def _load(path: Path) -> Dict[str, Any]:
     if not path.exists():
-        return {"schema_version": SCHEMA_VERSION, "month": path.stem, "entries": {}}
+        return {"schema_version": SCHEMA_VERSION, "date": path.stem, "entries": {}}
     try:
         with open(path) as f:
             data = json.load(f)

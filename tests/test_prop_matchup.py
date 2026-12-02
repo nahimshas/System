@@ -1,0 +1,152 @@
+"""Matchup features + prop candidate log (Dec 2 2026). LOG-ONLY: none of this
+selects props yet — the tests pin that the numbers are right and that the
+recording is safe, idempotent and never touches the card."""
+import inspect
+import json
+from datetime import date, datetime, timedelta, timezone
+
+import pytest
+
+from src.models import prop_matchup as pm
+
+
+class _Log:
+    def __init__(self, games):
+        self.games = games
+        self.last_game_date = max(g["date"] for g in games)
+
+
+def _g(day, v, opp="1", home=True, ts=110, os_=100, mins=30.0, stat="points", et=None):
+    return {"date": day, "date_et": et or day, "vals": {stat: v}, "opp_id": opp,
+            "home": home, "team_score": ts, "opp_score": os_, "minutes": mins}
+
+
+class TestAdjustedProbability:
+    def test_identity_at_m_1(self):
+        assert pm._p_at_least(3, 1.0, 2) == 1.0
+        assert pm._p_at_least(1, 1.0, 2) == 0.0
+
+    def test_counts_are_thinned_not_rounded(self):
+        # The first live run multiplied 1 three by 0.80 and rounded it to a
+        # miss, collapsing a 19/20 record to 38%. A thinned count keeps 80%.
+        assert pm._p_at_least(1, 0.80, 1) == pytest.approx(0.80)
+        assert pm._p_at_least(12, 0.95, 10) == pytest.approx(0.98, abs=0.01)
+
+    def test_boost_adds_events(self):
+        assert pm._p_at_least(0, 1.2, 1) == 0.0      # nothing to scale
+        assert 0 < pm._p_at_least(1, 1.2, 2) < 0.5
+
+    def test_no_side_is_the_complement(self):
+        games = [_g("2026-11-%02d" % i, v) for i, v in enumerate([0, 1, 2, 0, 1], 1)]
+        hy, n = pm._adjusted_hits(games, "points", 1, "yes", 0.9)
+        hn, _ = pm._adjusted_hits(games, "points", 1, "no", 0.9)
+        assert hy + hn == pytest.approx(n)
+
+
+class TestOpponentFactors:
+    def test_ratio_of_sums_and_shrinkage(self):
+        # Player averages 10; scores 15 vs opp A, 5 vs opp B.
+        games = ([_g(f"2026-10-{i:02d}", 15, opp="A") for i in range(1, 11)]
+                 + [_g(f"2026-11-{i:02d}", 5, opp="B") for i in range(1, 11)])
+        f = pm.opponent_factors([_Log(games)], min_games=8)["points"]
+        a, na = f["A"]
+        b, nb = f["B"]
+        assert na == nb == 10
+        assert 1.0 < a < 1.5 and 0.5 < b < 1.0      # shrunk toward 1
+        assert a - 1 == pytest.approx(1 - b)
+
+
+class TestFeatures:
+    def _row(self, rung=10, side="Yes"):
+        return {"player": "X Y", "stat": "points", "threshold": rung, "side": side}
+
+    def test_back_to_back_uses_the_eastern_day(self):
+        # A 7pm ET game on Dec 1 is Dec 2 in UTC; tonight is Dec 2 -> rest 1.
+        games = [_g("2026-12-02", 12, et="2026-12-01")] + \
+                [_g(f"2026-11-{i:02d}", 12) for i in range(10, 20)]
+        f = pm.candidate_features("NBA", _Log(games), self._row(), None, True,
+                                  "1", "A Team", "B Team", "2026-12-02", {})
+        assert f["rest_days"] == 1 and f["back_to_back"] is True
+
+    def test_unadjusted_recount_matches_raw_record(self):
+        vals = [12, 8, 15, 10, 9, 11, 14, 7, 10, 13]
+        games = [_g(f"2026-11-{i:02d}", v) for i, v in enumerate(vals, 1)]
+        f = pm.candidate_features("NBA", _Log(games), self._row(10), None, None,
+                                  None, "A", "B", "2026-11-20", {})
+        # no game lines, no opponent factor, flat minutes -> m == 1
+        assert f["adj_multiplier"] == 1.0
+        assert f["adj_h"] == sum(v >= 10 for v in vals)
+
+    def test_blowout_vote_depends_on_role(self, monkeypatch):
+        monkeypatch.setattr(pm, "injuries", lambda s: {})
+        game = {"spread": {"home_spread": -12.5}, "total": {"line": 220},
+                "moneyline": {"home_prob": 0.85, "away_prob": 0.15}}
+        def flag(mins):
+            games = [_g(f"2026-11-{i:02d}", 12, mins=mins) for i in range(1, 15)]
+            return pm.candidate_features("NBA", _Log(games), self._row(), game, True,
+                                         None, "A", "B", "2026-12-01", {})
+        assert any("starters may sit" in r for r in flag(34.0)["flag_reasons"])
+        assert any("bench minutes" in r for r in flag(15.0)["flag_reasons"])
+
+    def test_never_raises(self):
+        assert pm.candidate_features("NBA", object(), {}, None, None, None, "", "", None, {}) == {}
+
+
+class TestPropLog:
+    @pytest.fixture
+    def plog(self, tmp_path, monkeypatch):
+        from src.state import prop_log
+        monkeypatch.setattr(prop_log, "PROP_LOG_DIR", tmp_path / "prop_log")
+        return prop_log
+
+    def _row(self, price=0.80, shown=False, ct=None):
+        ct = ct or (datetime.now(timezone.utc) + timedelta(hours=6)).isoformat()
+        return {"player": "A B", "prop_type": "Points Over", "rung": 10.0, "side": "Yes",
+                "price": price, "shown": shown, "card_rank": 1 if shown else None,
+                "commence_time": ct, "team": "T", "opponent": "O", "matchup": {"flag": "neutral"}}
+
+    def _entries(self, plog, d="2026-12-02"):
+        p = plog._shard_path(date.fromisoformat(d))
+        return json.loads(p.read_text())["entries"]
+
+    def test_idempotent_first_price_kept_shown_sticky(self, plog):
+        plog.record_candidates("2026-12-02", "NBA", [self._row(0.80, shown=True)])
+        plog.record_candidates("2026-12-02", "NBA", [self._row(0.83, shown=False)])
+        e = self._entries(plog)
+        assert len(e) == 1
+        row = next(iter(e.values()))
+        assert row["price"] == 0.83 and row["price_at_first"] == 0.80
+        assert row["shown"] is True and row["card_rank"] == 1
+
+    def test_game_lock(self, plog):
+        past = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+        plog.record_candidates("2026-12-02", "NBA", [self._row(0.80, ct=past)])
+        plog.record_candidates("2026-12-02", "NBA", [self._row(0.60, ct=past)])
+        assert next(iter(self._entries(plog).values()))["price"] == 0.80
+
+    def test_settle_grades_with_the_card_grader(self, plog, monkeypatch):
+        plog.record_candidates("2026-12-01", "NBA", [self._row()])
+        import src.data.prop_outcomes as po
+        monkeypatch.setattr(po, "check_prop_outcomes", lambda props, d: [
+            {"player": "A B", "prop_type": "Points Over", "side": "Yes",
+             "market_line": 10.0, "actual_stat": 12, "hit": True}])
+        assert plog.settle(date(2026, 12, 2)) == 1
+        row = next(iter(self._entries(plog, "2026-12-01").values()))
+        assert row["hit"] is True and row["actual"] == 12 and row["outcome_graded"]
+        assert plog.settle(date(2026, 12, 2)) == 0   # already graded
+
+    def test_never_raises(self, plog):
+        assert plog.record_candidates("not-a-date", "NBA", [self._row()]) == 0
+
+
+def test_selector_logs_every_candidate_without_changing_the_card():
+    from src.models import prop_hit_rate
+    src = inspect.getsource(prop_hit_rate.select_props)
+    assert "_stamp_and_log(" in src
+    # logging happens after the card is chosen and inside a try
+    assert src.index("_stamp_and_log(") > src.index("used_players.add(who)")
+
+
+def test_main_grades_the_candidate_log():
+    import src.main as m
+    assert "_settle_prop_log(today)" in inspect.getsource(m)

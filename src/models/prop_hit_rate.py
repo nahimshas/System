@@ -292,6 +292,83 @@ def _slate_date(games: List[Dict[str, Any]]) -> Optional[str]:
     return seen.most_common(1)[0][0] if seen else None
 
 
+def _home_flag(row: Dict, player_team_name: str) -> Optional[bool]:
+    """True/False when the player's team is matched to home/away, else None.
+    Unlike _orient_teams this never guesses — a wrong venue would poison the
+    home/away split it feeds."""
+    nick = (player_team_name or "").strip().split(" ")[-1].lower()
+    if not nick:
+        return None
+    home = (row.get("home_team") or "").lower()
+    away = (row.get("away_team") or "").lower()
+    if nick in home and nick not in away:
+        return True
+    if nick in away and nick not in home:
+        return False
+    return None
+
+
+def _stamp_and_log(sport: str, games: List[Dict[str, Any]], game_date: Optional[str],
+                   candidates: List[Dict[str, Any]], picks: List["PropPick"],
+                   team_names: Dict[str, str], player_team: Dict[str, str]) -> None:
+    from src.models import prop_matchup
+    from src.state import prop_log
+
+    by_game = {str(g.get("game") or g.get("game_id")): g for g in games}
+    nick_to_tid = {str(n or "").strip().split(" ")[-1].lower(): tid
+                   for tid, n in (team_names or {}).items()}
+    logs = {id(c["log"]): c["log"] for c in candidates}
+    opp_f = prop_matchup.opponent_factors(logs.values(), min_games=MIN_GAMES)
+
+    shown = {(p.player, p.prop_type, p.side, float(p.market_line)): i + 1
+             for i, p in enumerate(picks)}
+    pick_by_key = {(p.player, p.prop_type, p.side, float(p.market_line)): p for p in picks}
+
+    rows_out: List[Dict[str, Any]] = []
+    for c in candidates:
+        row, ev = c["row"], c["ev"]
+        tname = (team_names or {}).get(c.get("tid") or "", "")
+        team, opp = _orient_teams(row, tname)
+        is_home = _home_flag(row, tname)
+        opp_nick = str(opp or "").strip().split(" ")[-1].lower()
+        opp_id = nick_to_tid.get(opp_nick)
+        if opp_id == c.get("tid"):
+            opp_id = None
+        feats = prop_matchup.candidate_features(
+            sport, c["log"], row, by_game.get(str(row.get("game"))), is_home,
+            opp_id, team, opp, game_date, opp_f)
+        # Option A re-applies both gates to the adjusted estimate.
+        if "adj_model_prob" in feats:
+            q_adj = feats["adj_model_prob"]
+            feats["adj_edge"] = round(q_adj - c["price"], 4)
+            g_adj = kelly_growth(q_adj, c["price"])
+            feats["adj_growth"] = round(g_adj, 6) if g_adj != float("-inf") else None
+            feats["adj_passes"] = bool(q_adj - c["price"] >= MIN_EDGE_PP
+                                       and meets_profit_target(c["price"]))
+        k = (row["player"], row["prop_type"], row["side"], float(row["threshold"]))
+        if k in pick_by_key:
+            pick_by_key[k].matchup = feats
+        rows_out.append({
+            "game": row.get("game"), "commence_time": row.get("commence_time", ""),
+            "player": row["player"], "team": team, "opponent": opp,
+            "prop_type": row["prop_type"], "stat": row["stat"],
+            "rung": float(row["threshold"]), "side": row["side"],
+            "price": round(c["price"], 4), "mid": row.get("mid"),
+            "spread_cents": row.get("spread_cents"),
+            "h": c["h"], "n": c["n"],
+            "hit_rate": round(ev["hit_rate"], 4),
+            "model_prob": round(ev["model_prob"], 4),
+            "edge": round(ev["edge"], 4),
+            "growth": (round(ev["growth"], 6) if ev["growth"] != float("-inf") else None),
+            "profit_target": prop_profit(c["price"]),
+            "passed_edge": c["passed_edge"], "passed_pay": c["passed_pay"],
+            "shown": k in shown, "card_rank": shown.get(k),
+            "matchup": feats,
+        })
+    n = prop_log.record_candidates(game_date or "", sport, rows_out)
+    logger.info(f"{sport} prop candidate log: {n} candidate(s) recorded with matchup features")
+
+
 def select_props(sport: str, games: List[Dict[str, Any]],
                  max_picks: int, min_edge: float = 0.0,
                  game_date: Optional[str] = None) -> List[PropPick]:
@@ -339,6 +416,7 @@ def select_props(sport: str, games: List[Dict[str, Any]],
     # single sample error cannot repeat six times on one slate.
     best: Dict[Tuple[str, str], Tuple[float, PropPick]] = {}
     seen = matched = fresh_ok = passed = too_pricey = 0
+    candidates: List[Dict[str, Any]] = []   # every scored candidate, for the prop log
     gaps: List[float] = []
     gaps_shrunk: List[float] = []
 
@@ -371,6 +449,9 @@ def select_props(sport: str, games: List[Dict[str, Any]],
 
         price = float(row["price"])
         ev = evaluate(h, n, price)
+        _cand = {"row": row, "log": log, "h": h, "n": n, "ev": ev, "price": price,
+                 "tid": _tid, "passed_edge": False, "passed_pay": False}
+        candidates.append(_cand)
         # Both estimators against the mid. Logging only one of these flipped
         # the sign of the headline number between two runs of the same
         # analysis, which is exactly how a false conclusion gets written down.
@@ -378,12 +459,14 @@ def select_props(sport: str, games: List[Dict[str, Any]],
         gaps_shrunk.append(ev["model_prob"] - float(row["mid"]))
         if ev["edge"] < gate:
             continue
+        _cand["passed_edge"] = True
         # "Decent pay" half of the user's rule: price low enough that $25 wins
         # >= $4. Applied AFTER the edge gate so the logged pass count still
         # says how much of the board cleared on edge alone.
         if not meets_profit_target(price):
             too_pricey += 1
             continue
+        _cand["passed_pay"] = True
         passed += 1
 
         avg = round(statistics.mean(series), 1) if series else 0.0
@@ -507,6 +590,17 @@ def select_props(sport: str, games: List[Dict[str, Any]],
         picks.append(pick)
         if len(picks) >= max_picks:
             break
+
+    # ── Matchup features + prop candidate log (Dec 2 2026) ──────────────────
+    # LOG-ONLY: nothing below changes which props are picked or their order.
+    # Every scored candidate (made and rejected) is stamped with the matchup
+    # numbers and written to state/prop_log/, which is the only place a
+    # rejected prop exists — and the matchup verdict needs those rows.
+    try:
+        _stamp_and_log(sport, games, game_date, candidates, picks,
+                       team_names, player_team)
+    except Exception as e:
+        logger.warning(f"{sport} prop matchup/log step failed (non-fatal): {e}")
 
     # ⚠️ Same-game concentration note. Three of five NHL picks on the first
     # live board came from one game, every one of them a No — which is not

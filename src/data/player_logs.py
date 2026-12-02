@@ -277,6 +277,16 @@ def slate_player_teams(sport: str, game_date: str) -> Dict[str, str]:
 _MINUTES_COLUMNS = ("minutes", "timeOnIcePerGame", "timeOnIce")
 
 
+def _et_day(s: Any) -> Optional[str]:
+    try:
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        dt = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+        return dt.astimezone(ZoneInfo("America/New_York")).date().isoformat()
+    except Exception:
+        return None
+
+
 def _parse_minutes(raw: Any) -> Optional[float]:
     s = str(raw or "").strip()
     if not s or s in ("-", "--"):
@@ -295,6 +305,11 @@ def _game_meta(meta: Dict[str, Any], stats: List[Any], idx: Dict[str, int],
     """Context for one logged game. Never raises — missing fields stay None."""
     out: Dict[str, Any] = {"date": day, "vals": dict(vals)}
     try:
+        # `date` above is the UTC day (what freshness compares against, kept
+        # as is). Rest days need the LOCAL (US Eastern) day: a 7pm ET tip is
+        # already tomorrow in UTC, which made every player read as a
+        # back-to-back on the first live run.
+        out["date_et"] = _et_day(meta.get("gameDate")) or day
         at_vs = str(meta.get("atVs") or "")
         home = None if not at_vs else (at_vs != "@")
         out["home"] = home

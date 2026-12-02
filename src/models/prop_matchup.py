@@ -43,6 +43,9 @@ logger = logging.getLogger(__name__)
 BLOWOUT_SPREAD = {"NBA": 10.0, "NFL": 10.0, "NHL": None, "MLB": None}
 #: For leagues whose spread is a fixed puck/run line, use the win probability.
 BLOWOUT_WIN_PROB = {"NHL": 0.70, "MLB": 0.70}
+#: Season minutes marking a starter / a bench player (NBA), for blowout risk.
+STARTER_MINUTES = 26.0
+BENCH_MINUTES = 20.0
 #: |final margin| that made a PAST game a blowout, for the split record.
 PAST_BLOWOUT_MARGIN = {"NBA": 15.0, "NFL": 17.0, "NHL": 3.0, "MLB": 5.0}
 #: Shrink an opponent factor toward 1.0 with this many pseudo-games.
@@ -54,7 +57,6 @@ TOTAL_CLAMP = (0.75, 1.30)
 FLAG_OPP = 0.06        # opponent factor beyond 1 +- this counts
 FLAG_PACE = 0.04       # pace ratio beyond 1 +- this counts
 FLAG_ROLE = 0.10       # last-5 minutes vs season beyond 1 +- this counts
-FLAG_TEAMMATES_OUT = 2  # this many teammates out -> more usage (NBA)
 
 _UA = {"User-Agent": "Mozilla/5.0"}
 _injury_cache: Dict[str, Dict[str, List[Tuple[str, str]]]] = {}
@@ -175,15 +177,54 @@ def _team_lines(game: Dict[str, Any], is_home: bool) -> Dict[str, Any]:
 
 
 def _record(games: List[Dict[str, Any]], stat: str, rung: float, side: str,
-            pred=None, scale: float = 1.0) -> Tuple[int, int]:
+            pred=None) -> Tuple[int, int]:
     h = n = 0
     for g in games:
         v = (g.get("vals") or {}).get(stat)
         if v is None or (pred is not None and not pred(g)):
             continue
         n += 1
-        x = v * scale
-        h += (x < rung) if side == "no" else (x >= rung)
+        h += (v < rung) if side == "no" else (v >= rung)
+    return h, n
+
+
+def _p_at_least(v: float, m: float, rung: float) -> float:
+    """P(adjusted count >= rung) for a past game that produced `v`, under
+    matchup multiplier `m`. A COUNT cannot be multiplied: 1 three x 0.95 is
+    not 0.95 threes, and rounding it turned every exact-rung game into a miss
+    (first live run: a 19/20 record collapsed to 38%). Instead each event is
+    kept with probability m when m <= 1 (binomial thinning), and when m > 1
+    Poisson(v*(m-1)) extra events are added. m = 1 reproduces the raw game.
+    Non-integer stats (yards) are treated as counts of whole units.
+    """
+    k = int(math.ceil(rung - 1e-9))
+    v = int(round(v))
+    if m == 1.0:
+        return 1.0 if v >= k else 0.0
+    if m < 1.0:
+        if v < k:
+            return 0.0
+        # P(Binomial(v, m) >= k)
+        return sum(math.comb(v, j) * m ** j * (1 - m) ** (v - j) for j in range(k, v + 1))
+    if v >= k:
+        return 1.0
+    lam = v * (m - 1.0)
+    need = k - v
+    # P(Poisson(lam) >= need)
+    return 1.0 - sum(math.exp(-lam) * lam ** j / math.factorial(j) for j in range(need))
+
+
+def _adjusted_hits(games: List[Dict[str, Any]], stat: str, rung: float,
+                   side: str, m: float) -> Tuple[float, int]:
+    """Expected hits over the log under multiplier m (fractional)."""
+    h, n = 0.0, 0
+    for g in games:
+        v = (g.get("vals") or {}).get(stat)
+        if v is None:
+            continue
+        n += 1
+        p = _p_at_least(v, m, rung) if v < 200 else (1.0 if v * m >= rung else 0.0)
+        h += (1.0 - p) if side == "no" else p
     return h, n
 
 
@@ -222,9 +263,10 @@ def _features(sport, log, row, game, is_home, opp_id, player_team, opponent,
         f["blowout_risk"] = max(wp, 1 - wp) >= BLOWOUT_WIN_PROB[sport]
 
     # ── Schedule / rest ──
-    if game_date and log.last_game_date:
+    last_et = max((g.get("date_et") or "" for g in games), default="")
+    if game_date and last_et:
         try:
-            rest = (date.fromisoformat(game_date) - date.fromisoformat(log.last_game_date)).days
+            rest = (date.fromisoformat(game_date) - date.fromisoformat(last_et)).days
             f["rest_days"] = rest
             f["back_to_back"] = rest <= 1
         except ValueError:
@@ -296,9 +338,9 @@ def _features(sport, log, row, game, is_home, opp_id, player_team, opponent,
     f["adj_multiplier"] = round(m, 4)
     # The record uses the same rows the hit-rate path counts (the log's series),
     # so an unadjusted recount reproduces h/n exactly.
-    h_adj, n_adj = _record(games, stat, rung, side, scale=m)
+    h_adj, n_adj = _adjusted_hits(games, stat, rung, side, m)
     if n_adj:
-        f["adj_h"], f["adj_n"] = h_adj, n_adj
+        f["adj_h"], f["adj_n"] = round(h_adj, 2), n_adj
         f["adj_model_prob"] = round(h_adj / (n_adj + 1), 4)
 
     # ── Option B: flag ──
@@ -315,8 +357,16 @@ def _features(sport, log, row, game, is_home, opp_id, player_team, opponent,
             score -= sgn
             reasons.append(down_txt if yes else f"{down_txt} (good for an Under/No)")
 
+    # Blowouts cut STARTERS' minutes and hand them to the BENCH, so the vote
+    # depends on role (season minutes). NFL has no minutes column: starter
+    # assumed, since every NFL prop on the ladder is a starter's stat line.
     if f.get("blowout_risk") and sport in ("NBA", "NFL"):
-        _vote(False, True, "", f"blowout risk (spread {f.get('team_spread'):+g}) — starters may sit")
+        ms = f.get("minutes_season")
+        txt = f"blowout risk (spread {f.get('team_spread'):+g})"
+        if ms is not None and ms < BENCH_MINUTES:
+            _vote(True, False, f"{txt} — bench minutes usually go up", "")
+        elif ms is None or ms >= STARTER_MINUTES:
+            _vote(False, True, "", f"{txt} — starters may sit late")
     if f.get("back_to_back") and sport in ("NBA", "NHL"):
         _vote(False, True, "", "second night of a back-to-back")
     if "opp_factor" in f:
@@ -334,8 +384,10 @@ def _features(sport, log, row, game, is_home, opp_id, player_team, opponent,
         _vote(mt >= 1 + FLAG_ROLE, mt <= 1 - FLAG_ROLE,
               f"minutes up lately ({f['minutes_last5']:g} vs {f['minutes_season']:g})",
               f"minutes down lately ({f['minutes_last5']:g} vs {f['minutes_season']:g})")
-    if sport == "NBA" and f.get("teammates_out", 0) >= FLAG_TEAMMATES_OUT:
-        _vote(True, False, f"{f['teammates_out']} teammates out — more usage", "")
+    # Teammates out is RECORDED but does not vote: ESPN's list includes
+    # long-term absences already reflected in his recent games, and on the
+    # first live run it fired for nearly every team. A "newly out" signal
+    # (absent from his last game's box score) is the version worth testing.
     if f.get("player_status") and f["player_status"].lower() in ("out", "doubtful"):
         score -= 3
         reasons.append(f"player listed {f['player_status']}")

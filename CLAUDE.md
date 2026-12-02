@@ -280,6 +280,14 @@ only prices, joined by team within a ±2-day window.
     `actual > line` was off by one on every rung and inverted for No.
   - ⚠️ **`_prop_key` in `manager.py` is `player|prop_type|side|rung`.** As `player|prop_type` it let a
     re-run refresh one ladder bet with another bet's numbers.
+  - ⚠️ **PROP CANDIDATE LOG + MATCHUP FEATURES (Dec 2 2026, LOG-ONLY).** `select_props` →
+    `_stamp_and_log` stamps `src/models/prop_matchup.py` features on EVERY scored candidate (made and
+    rejected) and writes `state/prop_log/YYYY-MM-DD.json` (DAILY shards, ~1.2 MB/night); `main.py`
+    grades it each morning via `prop_log.settle` using the card's own grader. SEPARATE from the shadow
+    log on purpose (must never teach calibration). Option A (`adj_*`, binomial-thinned recount) and
+    Option B (`flag`) are computed but select NOTHING until checkpoint `prop_matchup_features`
+    (2027-01-20). When adding a prop input, add it to `prop_matchup._features` — same maintenance rule
+    as the decision log. `PlayerLog.games` carries per-game opponent/venue/score/minutes/`date_et`.
   - Measured: edges are consistent with noise (sd ~9pp, ~20% clear +3pp by chance). Verdict from the
     Props vs Market tile — checkpoint `props_hit_rate_selection`, 2027-02-15. Don't retune before then.
   - Full wiring + "how to add props to a sport": project memory "🎯 PROPS v2".

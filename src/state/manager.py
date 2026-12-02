@@ -213,6 +213,7 @@ def prop_to_dict(prop) -> Dict:
         "mid_price":         getattr(prop, "mid_price", None),
         "last_game_counted": getattr(prop, "last_game_counted", None),
         "seasons_blended":   getattr(prop, "seasons_blended", 1),
+        "matchup":           getattr(prop, "matchup", None) or {},
         # logged only, never a selection input (see kalshi_props.fetch_prop_ladder)
         "depth":             getattr(prop, "depth", None),
         "volume":            getattr(prop, "volume", None),
@@ -775,6 +776,7 @@ def merge_picks(
                 for _k in ("side", "price", "mid_price", "hit_count",
                            "games_played", "hit_rate", "conservative_prob",
                            "growth", "last_game_counted", "seasons_blended",
+                           "matchup",
                            "depth", "volume", "open_interest"):
                     if _k in fresh_d:
                         prop[_k] = fresh_d[_k]
