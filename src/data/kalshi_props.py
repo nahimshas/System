@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from src.data.kalshi import (_f, _game_code, _norm, enabled, event_date,
                              fetch_open_markets)
@@ -254,6 +254,35 @@ def fetch_props_for_games(sport: str, games: List[Dict[str, Any]],
 # logged for price-confidence analysis later, nothing more. Same for volume.
 # ---------------------------------------------------------------------------
 
+#: Sides the user can actually PLACE, per sport. A side we cannot buy is not
+#: a pick — it is a paper result that will never be settled against a real
+#: position.
+#:
+#: ⚠️ NBA is Yes-only (user-verified in the app, Dec 1 2026). Kalshi's API
+#: quotes `no_ask_dollars` on every NBA prop market, so nothing in the feed
+#: tells us the No side is unavailable — the restriction lives in the broker's
+#: order entry, one layer above the book we read. A buyable-side check can
+#: therefore never be derived from the market data; it has to be stated.
+#:
+#: Economically a No at 65c is the same position as selling Yes at 35c, so
+#: this is a venue limitation and not a modelling one. It still has to be
+#: honoured here: three of the five NBA props on the Dec 1 card were No sides.
+#:
+#: Defaults to BOTH sides for any sport not listed, so adding a sport can
+#: never silently lose half its ladder. Keyed by sport as a PROPERTY map (like
+#: the three-way market map), not as a "which sports do we handle" list.
+TRADABLE_SIDES: Dict[str, Tuple[str, ...]] = {
+    "NBA": ("Yes",),
+}
+
+_BOTH_SIDES: Tuple[str, ...] = ("Yes", "No")
+
+
+def tradable_sides(sport: str) -> Tuple[str, ...]:
+    """Sides we can place on `sport`. Both, unless restricted above."""
+    return TRADABLE_SIDES.get(str(sport).upper(), _BOTH_SIDES)
+
+
 #: Price band a rung must sit in to be a candidate. Below 55c the "edge" is
 #: dominated by tail modelling; above 97c a 1c move swamps any edge we claim.
 LADDER_MIN_PRICE, LADDER_MAX_PRICE = 0.55, 0.97
@@ -285,6 +314,7 @@ def fetch_prop_ladder(sport: str, games: List[Dict[str, Any]],
         return []
 
     is_mlb = sport == "MLB"
+    allowed_sides = tradable_sides(sport)
 
     def _key(code: str) -> str:
         return _mlb_game_key(code) if is_mlb else code
@@ -326,6 +356,8 @@ def fetch_prop_ladder(sport: str, games: List[Dict[str, Any]],
             for side, price, mid, depth in (
                     ("Yes", ya, ymid,       _f(m.get("yes_ask_size_fp"))),
                     ("No",  na, 1.0 - ymid, _f(m.get("yes_bid_size_fp")))):
+                if side not in allowed_sides:
+                    continue
                 if not (LADDER_MIN_PRICE <= price <= LADDER_MAX_PRICE):
                     continue
                 rows.append({
@@ -352,5 +384,6 @@ def fetch_prop_ladder(sport: str, games: List[Dict[str, Any]],
     if listed:
         logger.info(f"{sport} prop ladder: {listed} contracts on today's games, "
                     f"{priced} inside {LADDER_MAX_SPREAD_CENTS:.0f}c spread "
-                    f"→ {len(rows)} candidate sides")
+                    f"→ {len(rows)} candidate sides "
+                    f"({'/'.join(allowed_sides)} placeable)")
     return rows

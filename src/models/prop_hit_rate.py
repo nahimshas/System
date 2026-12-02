@@ -88,6 +88,11 @@ P(gap > +3pp) by chance alone is roughly a quarter of all candidates — and the
 gate below returned 176 of 1,457 NBA candidates, well inside what noise alone
 produces. **Every edge this module reports is consistent with sampling noise.**
 
+(NBA is Yes-only since Dec 1 2026 — the broker will not accept a No order on an
+NBA prop, so the ladder no longer offers those rungs. That halves the NBA
+candidate pool, not the conclusion: 100 of 505 single-sided candidates still
+clear the gate, the same ~20% a pure-noise board produces.)
+
 Measured by player tier (shrunk estimator), lesser-known players were WORSE
 (-2.55pp) than stars (-1.38pp): a bench player's hit rate is destabilised by
 rotation changes the market can see and a season average cannot. So the

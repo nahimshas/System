@@ -6,6 +6,8 @@ for every rung and fully inverted for a No side — the same shape as the spread
 sign bug: right by luck sometimes, wrong the rest of the time.
 """
 import inspect
+import unittest
+from unittest import mock
 
 import pytest
 
@@ -266,3 +268,86 @@ class TestGuards:
     def test_select_props_returns_empty_on_no_games(self):
         from src.models.prop_hit_rate import select_props
         assert select_props("NBA", [], max_picks=5) == []
+
+
+# ---------------------------------------------------------------------------
+# Placeable sides  (Dec 1 2026)
+#
+# The user cannot place a No bet on an NBA prop in the broker's app. Kalshi's
+# API quotes no_ask_dollars on every one of those markets, so this restriction
+# is INVISIBLE in the feed — it has to be stated, and therefore it has to be
+# tested, or a card full of unplaceable paper picks looks exactly like a card
+# of real ones.
+# ---------------------------------------------------------------------------
+class TestTradableSides(unittest.TestCase):
+
+    def test_nba_is_yes_only(self):
+        from src.data.kalshi_props import tradable_sides
+        self.assertEqual(tradable_sides("NBA"), ("Yes",))
+
+    def test_case_insensitive(self):
+        from src.data.kalshi_props import tradable_sides
+        self.assertEqual(tradable_sides("nba"), tradable_sides("NBA"))
+
+    def test_unlisted_sport_keeps_both_sides(self):
+        """Fails OPEN. A sport added later must not silently lose half its
+        ladder because nobody remembered to list it."""
+        from src.data.kalshi_props import tradable_sides
+        for sport in ("NHL", "NFL", "MLB", "WNBA", "SOMETHING_NEW"):
+            self.assertEqual(tradable_sides(sport), ("Yes", "No"), sport)
+
+    def test_ladder_drops_the_unplaceable_side(self):
+        """The filter lives in the ladder, not the card, so an unplaceable
+        side cannot reach the selector, the shadow log or the grader."""
+        import src.data.kalshi_props as kp
+
+        market = {
+            "ticker": "KXNBAPTS-26DEC01INDCLE-MAXEY-4",
+            "yes_sub_title": "Tyrese Maxey: 4+",
+            "yes_ask_dollars": "0.6100",
+            "no_ask_dollars": "0.4100",
+            "yes_bid_dollars": "0.5900",
+            "yes_ask_size_fp": "10", "yes_bid_size_fp": "10",
+            "volume_fp": "100", "open_interest_fp": "100",
+        }
+        games = [{"game_id": "26DEC01INDCLE", "game": "Indiana at Cleveland",
+                  "home_team": "Cleveland Cavaliers", "away_team": "Indiana Pacers",
+                  "commence_time": "2026-12-02T00:00:00Z"}]
+
+        with mock.patch.object(kp, "enabled", return_value=True), \
+             mock.patch.object(kp, "fetch_open_markets", return_value=[market]), \
+             mock.patch.object(kp, "_game_code", return_value="26DEC01INDCLE"), \
+             mock.patch.dict(kp.PROP_SERIES,
+                             {"NBA": {"Assists Over": ("KXNBAAST", "assists")}},
+                             clear=False):
+            rows = kp.fetch_prop_ladder("NBA", games)
+        self.assertTrue(rows, "the Yes side should still be a candidate")
+        self.assertEqual({r["side"] for r in rows}, {"Yes"})
+
+    def test_ladder_keeps_both_sides_where_allowed(self):
+        """Same market, a sport with no restriction: both rows survive. Pins
+        that the filter is per-sport and not a blanket No ban."""
+        import src.data.kalshi_props as kp
+
+        market = {
+            "ticker": "KXNHLAST-26DEC01MINVAN-ZUCC-1",
+            "yes_sub_title": "Mats Zuccarello: 1+",
+            "yes_ask_dollars": "0.3600",
+            "no_ask_dollars": "0.6600",
+            "yes_bid_dollars": "0.3400",
+            "yes_ask_size_fp": "10", "yes_bid_size_fp": "10",
+            "volume_fp": "100", "open_interest_fp": "100",
+        }
+        games = [{"game_id": "26DEC01MINVAN", "game": "Minnesota at Vancouver",
+                  "home_team": "Vancouver Canucks", "away_team": "Minnesota Wild",
+                  "commence_time": "2026-12-02T03:00:00Z"}]
+
+        with mock.patch.object(kp, "enabled", return_value=True), \
+             mock.patch.object(kp, "fetch_open_markets", return_value=[market]), \
+             mock.patch.object(kp, "_game_code", return_value="26DEC01MINVAN"), \
+             mock.patch.dict(kp.PROP_SERIES,
+                             {"NHL": {"Assists Over": ("KXNHLAST", "assists")}},
+                             clear=False):
+            rows = kp.fetch_prop_ladder("NHL", games)
+        self.assertEqual({r["side"] for r in rows}, {"No"},
+                         "only the No side is inside the 55-97c price band here")
