@@ -228,6 +228,29 @@ def evaluate(h: int, n: int, price: float) -> Dict[str, float]:
     }
 
 
+def prop_profit(price: float, stake: Optional[float] = None,
+                commission: Optional[float] = None) -> float:
+    """Profit if a `stake` bet at `price` wins: whole contracts, commission paid.
+
+    contracts = floor(stake / (price + commission)); profit = contracts x
+    (1 - price - commission). Mirrors how the bet is actually placed, so the
+    gate below matches the number the user sees in the app.
+    """
+    from src.config import PROP_TARGET_STAKE, ROBINHOOD_COMMISSION
+    stake = PROP_TARGET_STAKE if stake is None else stake
+    commission = ROBINHOOD_COMMISSION if commission is None else commission
+    if not (0.0 < price < 1.0):
+        return 0.0
+    n = math.floor(stake / (price + commission) + 1e-9)
+    return round(n * (1.0 - price - commission), 2)
+
+
+def meets_profit_target(price: float) -> bool:
+    """User's rule (Dec 2 2026): $25 must win at least $4 (cap ~85c)."""
+    from src.config import PROP_MIN_PROFIT
+    return prop_profit(price) >= PROP_MIN_PROFIT - 1e-9
+
+
 def _passes(ev: Dict[str, float]) -> bool:
     return ev["edge"] >= MIN_EDGE_PP
 
@@ -315,7 +338,7 @@ def select_props(sport: str, games: List[Dict[str, Any]],
     # one rung per player-stat, so a single player cannot fill the card and a
     # single sample error cannot repeat six times on one slate.
     best: Dict[Tuple[str, str], Tuple[float, PropPick]] = {}
-    seen = matched = fresh_ok = passed = 0
+    seen = matched = fresh_ok = passed = too_pricey = 0
     gaps: List[float] = []
     gaps_shrunk: List[float] = []
 
@@ -354,6 +377,12 @@ def select_props(sport: str, games: List[Dict[str, Any]],
         gaps.append(ev["hit_rate"] - float(row["mid"]))
         gaps_shrunk.append(ev["model_prob"] - float(row["mid"]))
         if ev["edge"] < gate:
+            continue
+        # "Decent pay" half of the user's rule: price low enough that $25 wins
+        # >= $4. Applied AFTER the edge gate so the logged pass count still
+        # says how much of the board cleared on edge alone.
+        if not meets_profit_target(price):
+            too_pricey += 1
             continue
         passed += 1
 
@@ -500,7 +529,8 @@ def select_props(sport: str, games: List[Dict[str, Any]],
     if gaps:
         logger.info(
             f"{sport} props: {seen} ladder sides, {matched} with >={MIN_GAMES} "
-            f"games, {fresh_ok} fresh, {passed} passed gate -> {len(picks)} shown "
+            f"games, {fresh_ok} fresh, {passed} passed gate (+{too_pricey} cleared edge "
+            f"but pay < target) -> {len(picks)} shown "
             f"| board mean vs mid: raw {statistics.mean(gaps)*100:+.2f}pp, "
             f"shrunk {statistics.mean(gaps_shrunk)*100:+.2f}pp"
         )

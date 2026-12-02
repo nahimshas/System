@@ -888,3 +888,38 @@ def test_accuracy_rows_are_per_league_not_per_prop_name(tmp_path):
 def test_a_league_with_no_history_gets_a_live_tile(tmp_path):
     r = _run_analytics(tmp_path, _READ)
     assert r["nhl_tile"] == "0H / 1M (1 settled)"
+
+
+class TestUserPropRules:
+    """Dec 2 2026 user rules: $25 must win >= $4, and the broker's lowest
+    NBA rebounds rung is 4+ (Kalshi lists 2+, which cannot be placed)."""
+
+    def test_profit_math_matches_the_app(self):
+        from src.models.prop_hit_rate import prop_profit
+        # whole contracts, 2c commission each
+        assert prop_profit(0.80) == 5.40    # 30 contracts
+        assert prop_profit(0.72) == 8.58    # 33 contracts
+        assert prop_profit(0.85) == 3.64    # 28 contracts: rounding bites
+
+    def test_cap_sits_at_84c(self):
+        from src.models.prop_hit_rate import meets_profit_target
+        assert meets_profit_target(0.84)
+        assert not meets_profit_target(0.85)
+        assert not meets_profit_target(0.93)
+
+    def test_selector_applies_the_profit_gate(self):
+        import inspect
+        from src.models import prop_hit_rate
+        src = inspect.getsource(prop_hit_rate.select_props)
+        assert "meets_profit_target(price)" in src
+
+    def test_nba_rebounds_floor_is_4(self):
+        from src.data.kalshi_props import BROKER_MIN_RUNG, PROP_SERIES
+        ticker = PROP_SERIES["NBA"]["Rebounds Over"][0]
+        assert BROKER_MIN_RUNG[ticker] == 4.0
+
+    def test_ladder_applies_the_floor(self):
+        import inspect
+        from src.data import kalshi_props as kp
+        src = inspect.getsource(kp.fetch_prop_ladder)
+        assert "BROKER_MIN_RUNG.get(ticker" in src

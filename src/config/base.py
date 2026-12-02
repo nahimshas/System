@@ -63,6 +63,14 @@ DAILY_BUDGET: float = float(os.environ.get("DAILY_BUDGET", "100"))
 BANKROLL_RESET_DATE: str = "2026-12-02"
 BANKROLL_RESET_AMOUNT: float = 100.0
 ROBINHOOD_COMMISSION: float = 0.02   # $0.02 per contract bought
+# ⚠️ PROPS PROFIT TARGET (user's rule, Dec 2 2026): a prop is only shown if a
+# PROP_TARGET_STAKE bet on it, after the per-contract commission and whole
+# contracts, wins at least PROP_MIN_PROFIT. $4 on $25 works out to a price
+# cap of ~85c. The user's aim is "safest win with a decent pay": this cap
+# supplies "decent pay", ranking by h/(n+1) supplies "safest". Display-only —
+# nothing is staked on props; these numbers only gate which props appear.
+PROP_TARGET_STAKE: float = 25.0
+PROP_MIN_PROFIT: float = 4.0
 # ⚠️ QUARTER Kelly since Nov 27 2026 (was 0.50 = half Kelly).
 # Kelly sizes a bet off a KNOWN edge. Measured over 261 budget picks since
 # Oct 1 2026 the realised edge is -0.5pp vs the market (z=-0.15) with CLV

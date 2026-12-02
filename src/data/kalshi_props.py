@@ -322,6 +322,17 @@ TRADABLE_SIDES: Dict[str, Tuple[str, ...]] = {
 _BOTH_SIDES: Tuple[str, ...] = ("Yes", "No")
 
 
+#: ⚠️ LOWEST RUNG THE BROKER LISTS, per series (user-verified in the app,
+#: Dec 2 2026). Kalshi quotes NBA rebounds from 2+, but the user's broker menu
+#: starts at 4+, so a "2+ rebounds" pick is not placeable — and, like the
+#: Yes-only NBA rule above, nothing in the feed reveals it. Rungs below the
+#: floor are dropped (both sides) before scoring. Property map keyed by series
+#: ticker; unlisted series have no floor.
+BROKER_MIN_RUNG: Dict[str, float] = {
+    "KXNBAREB": 4.0,
+}
+
+
 def tradable_sides(sport: str) -> Tuple[str, ...]:
     """Sides we can place on `sport`. Both, unless restricted above."""
     return TRADABLE_SIDES.get(str(sport).upper(), _BOTH_SIDES)
@@ -390,6 +401,8 @@ def fetch_prop_ladder(sport: str, games: List[Dict[str, Any]],
             if not parsed:
                 continue
             player, thresh = parsed
+            if thresh < BROKER_MIN_RUNG.get(ticker, 0.0):
+                continue
             ya = _f(m.get("yes_ask_dollars"))
             na = _f(m.get("no_ask_dollars"))
             yb = _f(m.get("yes_bid_dollars"))
