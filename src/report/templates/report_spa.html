@@ -77,6 +77,7 @@
      data-commence-time="{{ prop.commence_time }}"
      data-market-line="{{ prop.market_line }}"
      data-prop-side="{{ prop.side or '' }}"
+     data-prop-price="{{ prop.price if prop.price else '' }}"
      data-hit-count="{{ prop.hit_count if prop.hit_count is not none else '' }}"
      data-games-played="{{ prop.games_played if prop.games_played is not none else '' }}"
      data-edge-pct="{{ prop.edge_pct }}">
@@ -1497,34 +1498,40 @@
     {% set pm = report.prop_market %}
     <details id="sect-props-vs-market" open>
     <summary class="sec-label" style="cursor:pointer;list-style:none;display:flex;align-items:center;margin-top:16px;"><span class="det-arrow">▶</span>Props vs Market
-      {% if not pm.has_data %}<span style="font-size:0.65rem;font-weight:600;padding:2px 7px;border-radius:99px;background:rgba(234,179,8,0.15);color:var(--yellow);text-transform:none;letter-spacing:0;margin-left:8px;">● collecting</span>{% endif %}
+      <span id="pm-collecting" style="{% if pm.has_data %}display:none;{% endif %}font-size:0.65rem;font-weight:600;padding:2px 7px;border-radius:99px;background:rgba(234,179,8,0.15);color:var(--yellow);text-transform:none;letter-spacing:0;margin-left:8px;">● collecting</span>
+      <span id="pm-live-badge" style="display:none;font-size:0.65rem;font-weight:600;padding:2px 7px;border-radius:99px;background:rgba(20,184,166,0.15);color:var(--teal);text-transform:none;letter-spacing:0;margin-left:8px;">● includes today</span>
     </summary>
-    <div class="card" id="prop-market-card">
-      {% if pm.priced_total == 0 %}
-      <div style="font-size:0.8rem;color:var(--muted);line-height:1.5;">
+    <div class="card" id="prop-market-card"
+         data-min-n="{{ pm.min_n }}"
+         data-hist-n="{{ pm.hist.n }}" data-hist-wins="{{ pm.hist.wins }}"
+         data-hist-sum-price="{{ pm.hist.sum_price }}">
+      {# ⚠️ The stats grid and league table are ALWAYS rendered (hidden when
+         empty) so the live updater has somewhere to write when today's first
+         priced prop goes final. Rendering them only when history existed
+         meant the panel could never change during the day. #}
+      <div id="pm-empty" style="font-size:0.8rem;color:var(--muted);line-height:1.5;{% if pm.priced_total > 0 %}display:none;{% endif %}">
         No priced props graded yet. {{ pm.graded_total }} prop{% if pm.graded_total != 1 %}s{% endif %}
         settled before Dec 1 2026 recorded no market price, so they cannot be scored
         against it &mdash; a 55% hit rate is a loss at 60&cent; and a win at 45&cent;.
         Props selected from this point on record the price they were quoted at, so this
         panel fills in as they settle.
       </div>
-      {% else %}
+      <div id="pm-body" {% if pm.priced_total == 0 %}style="display:none;"{% endif %}>
       <div class="stats-grid" style="margin-bottom:12px;">
         <div class="stat-box"><div class="stat-label">Graded w/ Price</div>
-          <div class="stat-value blue">{{ pm.n }}{% if not pm.has_data %}<span style="font-size:0.6em;color:var(--muted);"> / {{ pm.min_n }}</span>{% endif %}</div></div>
+          <div class="stat-value blue"><span id="pm-n">{{ pm.n }}</span><span id="pm-min-n" style="font-size:0.6em;color:var(--muted);{% if pm.has_data %}display:none;{% endif %}"> / {{ pm.min_n }}</span></div></div>
         <div class="stat-box"><div class="stat-label">Win Rate</div>
-          <div class="stat-value teal">{{ pm.win_rate }}%</div></div>
+          <div class="stat-value teal" id="pm-win-rate">{% if pm.win_rate is not none %}{{ pm.win_rate }}%{% else %}&mdash;{% endif %}</div></div>
         <div class="stat-box"><div class="stat-label">Mean Price Paid</div>
-          <div class="stat-value">{{ pm.mean_price }}%</div></div>
+          <div class="stat-value" id="pm-mean-price">{% if pm.mean_price is not none %}{{ pm.mean_price }}%{% else %}&mdash;{% endif %}</div></div>
         <div class="stat-box"><div class="stat-label">Beat the Price By</div>
-          <div class="stat-value {% if pm.edge_pp is not none and pm.edge_pp > 0 %}green{% elif pm.edge_pp is not none and pm.edge_pp < -2 %}red{% else %}yellow{% endif %}">{% if pm.edge_pp is not none %}{{ "%+.2f"|format(pm.edge_pp) }}pp{% else %}&mdash;{% endif %}</div></div>
+          <div class="stat-value {% if pm.edge_pp is not none and pm.edge_pp > 0 %}green{% elif pm.edge_pp is not none and pm.edge_pp < -2 %}red{% else %}yellow{% endif %}" id="pm-edge">{% if pm.edge_pp is not none %}{{ "%+.2f"|format(pm.edge_pp) }}pp{% else %}&mdash;{% endif %}</div></div>
       </div>
       <div style="font-size:0.72rem;color:var(--muted);margin-bottom:10px;line-height:1.45;">
         Win rate minus the mean price paid. Positive means the picks beat what the market
-        charged for them.{% if pm.z is not none %} z = {{ "%+.2f"|format(pm.z) }}.{% endif %}
-        {% if not pm.has_data %} Below {{ pm.min_n }} graded picks this is not yet a verdict.{% endif %}
+        charged for them.<span id="pm-z">{% if pm.z is not none %} z = {{ "%+.2f"|format(pm.z) }}.{% endif %}</span>
+        <span id="pm-not-verdict" {% if pm.has_data %}style="display:none;"{% endif %}> Below {{ pm.min_n }} graded picks this is not yet a verdict.</span>
       </div>
-      {% if pm.by_sport %}
       <table style="width:100%;border-collapse:collapse;font-size:0.78rem;">
         <thead><tr style="color:var(--muted);text-transform:uppercase;font-size:0.68rem;letter-spacing:0.05em;">
           <th style="text-align:left;padding:4px 0;">League</th>
@@ -1533,9 +1540,11 @@
           <th style="text-align:right;padding:4px 6px;">Mean Price</th>
           <th style="text-align:right;padding:4px 6px;">Edge</th>
         </tr></thead>
-        <tbody>
+        <tbody id="pm-sport-rows">
           {% for row in pm.by_sport %}
-          <tr style="border-top:1px solid var(--border);">
+          {% set hs = pm.hist_by_sport.get(row.sport, {}) %}
+          <tr style="border-top:1px solid var(--border);" data-pm-sport="{{ row.sport }}"
+              data-hist-n="{{ hs.get('n', 0) }}" data-hist-wins="{{ hs.get('wins', 0) }}" data-hist-sum-price="{{ hs.get('sum_price', 0) }}">
             <td style="padding:5px 0;font-weight:600;">{{ row.sport }}</td>
             <td style="text-align:right;padding:5px 6px;color:var(--muted);">{{ row.n }}</td>
             <td style="text-align:right;padding:5px 6px;">{{ row.win_rate }}%</td>
@@ -1545,8 +1554,7 @@
           {% endfor %}
         </tbody>
       </table>
-      {% endif %}
-      {% endif %}
+      </div>
     </div>
     </details>
 
@@ -1581,11 +1589,12 @@
         <tbody>
           {% for sp, types in pa_groups.items() %}
           {% if sp %}
-          <tr><td colspan="6" style="padding:10px 0 3px;font-weight:700;color:var(--blue);font-size:0.7rem;text-transform:uppercase;letter-spacing:0.04em;">{{ sp }}</td></tr>
+          <tr data-sport-header="{{ sp }}"><td colspan="6" style="padding:10px 0 3px;font-weight:700;color:var(--blue);font-size:0.7rem;text-transform:uppercase;letter-spacing:0.04em;">{{ sp }}</td></tr>
           {% endif %}
           {% for pt, stats in types.items() %}
-          {% set hst = pa.hist_by_type.get(pt, {}) %}
-          <tr style="border-top:1px solid var(--border);" data-prop-type="{{ pt }}" data-type-total="{{ hst.get('total', 0) }}" data-type-hits="{{ hst.get('hits', 0) }}">
+          {% set hst = (pa.hist_by_sport_type or {}).get(sp, {}).get(pt) if sp else pa.hist_by_type.get(pt, {}) %}
+          {% set hst = hst or {} %}
+          <tr style="border-top:1px solid var(--border);" data-sport="{{ sp }}" data-prop-type="{{ pt }}" data-type-total="{{ hst.get('total', 0) }}" data-type-hits="{{ hst.get('hits', 0) }}">
             <td style="padding:5px 0;">{{ pt.replace(" Over (1+)", "").replace(" Over", "") }}</td>
             <td style="text-align:right;padding:5px 6px;color:var(--muted);">{{ stats.total }}</td>
             <td style="text-align:right;padding:5px 6px;font-weight:600;color:{% if stats.hit_rate and stats.hit_rate >= 55 %}var(--green){% elif stats.hit_rate and stats.hit_rate >= 45 %}var(--yellow){% else %}var(--red){% endif %};">{{ stats.hit_rate }}%</td>
@@ -1610,11 +1619,12 @@
         {% endfor %}
       </div>
       {% endif %}
-      {% if report.prop_accuracy_by_sport %}
-      <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px;">
+      {# Always rendered: a league with no history yet (NHL/NFL on Dec 1 2026)
+         needs a container for the live updater to add its tile to. #}
+      <div id="pa-by-league" style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px;{% if not report.prop_accuracy_by_sport %}display:none;{% endif %}">
         <div style="font-size:0.72rem;font-weight:600;text-transform:uppercase;color:var(--muted);letter-spacing:0.05em;margin-bottom:10px;">By League</div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          {% for sp, stats in report.prop_accuracy_by_sport.items() %}
+        <div id="pa-sport-tiles" style="display:flex;gap:10px;flex-wrap:wrap;">
+          {% for sp, stats in (report.prop_accuracy_by_sport or {}).items() %}
           {% set hsp = pa.hist_by_sport.get(sp, {}) %}
           <div id="pa-sport-{{ sp }}" style="flex:1;min-width:130px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;"
                data-sport="{{ sp }}" data-hist-sport-total="{{ hsp.get('total', 0) }}" data-hist-sport-hits="{{ hsp.get('hits', 0) }}">
@@ -1625,7 +1635,6 @@
           {% endfor %}
         </div>
       </div>
-      {% endif %}
       {% set pcd = report.prop_chart_data %}
       {% if pcd and pcd.has_data %}
       <details id="sect-prop-hr-chart" style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">

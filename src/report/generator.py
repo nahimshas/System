@@ -58,7 +58,8 @@ def _load_prop_market_panel() -> Dict:
 
     out = {"has_data": False, "n": 0, "min_n": PROP_MARKET_MIN_N,
            "win_rate": None, "mean_price": None, "edge_pp": None,
-           "z": None, "by_sport": [], "graded_total": 0, "priced_total": 0}
+           "z": None, "by_sport": [], "graded_total": 0, "priced_total": 0,
+           "hist": {"n": 0, "wins": 0, "sum_price": 0.0}, "hist_by_sport": {}}
     try:
         fp = _Path("state/prop_history.json")
         if not fp.exists():
@@ -94,6 +95,24 @@ def _load_prop_market_panel() -> Dict:
 
     agg = _stats(priced)
     out.update({k: agg[k] for k in ("n", "win_rate", "mean_price", "edge_pp", "z")})
+
+    # Before-today baseline for the live updater in the PWA, which adds each
+    # prop as its game goes final. Same rule as load_prop_accuracy: anything
+    # already in history for today is excluded so it is never counted twice.
+    from datetime import datetime as _dt, timezone as _tz, timedelta as _tdl
+    _now = _dt.now(_tz.utc)
+    _today = (_now + _tdl(hours=-7 if 3 <= _now.month <= 10 else -8)).date().isoformat()
+    _hist = [r for r in priced if str(r.get("date", "")) < _today]
+    out["hist"] = {"n": len(_hist),
+                   "wins": sum(1 for r in _hist if r.get("hit") is True),
+                   "sum_price": round(sum(float(r["price"]) for r in _hist), 4)}
+    out["hist_by_sport"] = {}
+    for r in _hist:
+        d = out["hist_by_sport"].setdefault(r.get("sport") or "?",
+                                            {"n": 0, "wins": 0, "sum_price": 0.0})
+        d["n"] += 1
+        d["wins"] += 1 if r.get("hit") is True else 0
+        d["sum_price"] = round(d["sum_price"] + float(r["price"]), 4)
     out["has_data"] = agg["n"] >= PROP_MARKET_MIN_N
 
     by_sport = {}

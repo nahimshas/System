@@ -637,7 +637,7 @@ def test_prop_cards_are_refreshed_on_every_poll():
 # The user's own prop list  (Dec 1 2026)
 #   NFL: first td, anytime td, pass td, interceptions, pass yds, rush yds,
 #        rec yds, receptions, rush+rec yds
-#   NBA: points, threes, rebounds, assists, steals, double double
+#   NBA: points, threes, rebounds, assists, steals, blocks, double double
 #   NHL: goals, first goal, assists, points, saves
 # The broker's menu, not Kalshi's, is what the user can place.
 # ---------------------------------------------------------------------------
@@ -646,14 +646,15 @@ _USER_PROP_MENU = {
             "Passing Yards Over", "Rushing Yards Over", "Receiving Yards Over",
             "Receptions Over", "Rush + Rec Yards Over"},
     "NBA": {"Points Over", "Threes Over", "Rebounds Over", "Assists Over",
-            "Steals Over", "Double Double"},
+            "Steals Over", "Blocks Over", "Double Double"},
     "NHL": {"Goals Over", "Assists Over", "Points Over", "Saves Over"},
 }
 
 
 @pytest.mark.parametrize("sport", sorted(_USER_PROP_MENU))
 def test_selector_offers_exactly_the_users_menu(sport):
-    """Nothing the user cannot place (NBA blocks), nothing missing."""
+    """Nothing the user cannot place, nothing missing. (Blocks was briefly
+    removed on a misread of the menu; the user corrected it the same day.)"""
     assert set(PROP_SERIES[sport]) == _USER_PROP_MENU[sport]
 
 
@@ -695,3 +696,138 @@ def test_new_props_settle():
     assert NHL_STAT_KEY["Saves Over"] == "saves"
     assert NFL_STAT_KEY["Rush + Rec Yards Over"] == ("rushingYards", "receivingYards")
     assert "Interceptions Over" in NFL_STAT_KEY
+
+
+# ---------------------------------------------------------------------------
+# Analytics tab, live  (Dec 1 2026)
+#
+# The user asked that the props tiles/data/charts update the moment a prop
+# goes final. "Props vs Market" was server-rendered only; the accuracy table
+# merged NBA and NHL "Points Over" into one row; NHL/NFL had no league tile to
+# update. Tested by running the shipped updaters on a DOM in node.
+# ---------------------------------------------------------------------------
+_ANALYTICS_FIXTURE = """
+<div class="card" id="prop-market-card" data-min-n="50" data-hist-n="10" data-hist-wins="6" data-hist-sum-price="6.5">
+  <div id="pm-empty"></div>
+  <div id="pm-body" style="display:none;">
+    <span id="pm-n"></span><span id="pm-min-n"></span><div id="pm-win-rate"></div>
+    <div id="pm-mean-price"></div><div class="stat-value" id="pm-edge"></div><span id="pm-z"></span>
+    <span id="pm-not-verdict"></span>
+    <table><tbody id="pm-sport-rows">
+      <tr data-pm-sport="NBA" data-hist-n="10" data-hist-wins="6" data-hist-sum-price="6.5"><td>NBA</td><td></td><td></td><td></td><td></td></tr>
+    </tbody></table>
+  </div>
+</div>
+<span id="pm-collecting"></span><span id="pm-live-badge" style="display:none;"></span>
+<div class="card" id="prop-accuracy-card" data-hist-total="10" data-hist-hits="6" data-hist-sum-err="0">
+  <div id="pa-total"></div><div id="pa-hit-rate"></div><div id="pa-avg-err"></div>
+  <table><tbody>
+    <tr data-sport-header="NBA"><td>NBA</td></tr>
+    <tr data-sport="NBA" data-prop-type="Points Over" data-type-total="10" data-type-hits="6"><td>Points</td><td>10</td><td>60%</td></tr>
+  </tbody></table>
+  <div id="pa-by-league"><div id="pa-sport-tiles">
+    <div id="pa-sport-NBA" data-sport="NBA" data-hist-sport-total="10" data-hist-sport-hits="6">
+      <div class="sport-hit-rate"></div><div class="sport-count"></div></div>
+  </div></div>
+</div>
+<div class="card prop-card" data-sport="NBA" data-prop-type="Points Over" data-confidence="HIGH" data-model-line="22" data-prop-result="HIT" data-prop-actual="25" data-prop-price="0.70"></div>
+<div class="card prop-card" data-sport="NHL" data-prop-type="Points Over" data-confidence="HIGH" data-model-line="1" data-prop-result="MISS" data-prop-actual="0" data-prop-price="0.60"></div>
+<div class="card prop-card" data-sport="NBA" data-prop-type="Rebounds Over" data-confidence="HIGH" data-model-line="9" data-prop-price="0.70"></div>
+<div class="card prop-card" data-sport="NHL" data-prop-type="Goals Over" data-confidence="HIGH" data-model-line="1" data-prop-result="DNP" data-prop-price="0.60"></div>
+"""
+
+
+def _dom_json(html):
+    from html.parser import HTMLParser
+
+    class P(HTMLParser):
+        def __init__(s):
+            super().__init__(convert_charrefs=True)
+            s.root = {"tag": "root", "attrs": {}, "kids": []}
+            s.stack = [s.root]
+
+        def handle_starttag(s, t, at):
+            n = {"tag": t, "attrs": {k: (v or "") for k, v in at}, "kids": []}
+            s.stack[-1]["kids"].append(n)
+            s.stack.append(n)
+
+        def handle_endtag(s, t):
+            for i in range(len(s.stack) - 1, 0, -1):
+                if s.stack[i]["tag"] == t:
+                    del s.stack[i:]
+                    break
+
+        def handle_data(s, d):
+            if d.strip():
+                s.stack[-1]["kids"].append({"text": d})
+
+    p = P()
+    p.feed(html)
+    return p.root
+
+
+def _run_analytics(tmp_path, body):
+    node = _shutil.which("node")
+    if not node:
+        pytest.skip("node not installed")
+    src = open(_JS_PATH, encoding="utf-8").read()
+    consts = _re.search(r"var _SVG_W = [^;]+;", src).group(0)
+    parts = ['var TODAY_DATE="2026-12-01";', consts,
+             _re.search(r"var _PLOT_W = [^;]+;", src).group(0),
+             _re.search(r"var _PLOT_H = [^;]+;", src).group(0)]
+    for fn in ("updatePropMarket", "updatePropAccuracy", "updatePropHitRateChart",
+               "_sx", "_sy", "_pts"):
+        parts.append(_js_func(src, fn))
+    dom = tmp_path / "dom.json"
+    dom.write_text(_json.dumps(_dom_json(_ANALYTICS_FIXTURE)))
+    script = (f'require({_json.dumps(str(__import__("pathlib").Path("tests/js/minidom.js").resolve()))});\n'
+              + "\n".join(parts) + "\n" + body)
+    out = _subprocess.run([node, "-e", script], capture_output=True, text=True,
+                          timeout=20, env={**__import__("os").environ, "DOM_JSON": str(dom)})
+    assert out.returncode == 0, out.stderr
+    return _json.loads(out.stdout)
+
+
+_READ = """
+updatePropAccuracy(); updatePropAccuracy();      // twice: must not double count
+var $ = function (id) { return document.getElementById(id); };
+var rows = {};
+__root.querySelectorAll("tr[data-sport]").forEach(function (r) {
+  rows[r.getAttribute("data-sport") + "|" + r.getAttribute("data-prop-type")] =
+    r.querySelectorAll("td").map(function (t) { return t.textContent; });
+});
+var pm = {};
+$("pm-sport-rows").querySelectorAll("tr").forEach(function (r) {
+  pm[r.getAttribute("data-pm-sport")] = r.querySelectorAll("td").map(function (t) { return t.textContent; });
+});
+console.log(JSON.stringify({
+  n: $("pm-n").textContent, win: $("pm-win-rate").textContent, mp: $("pm-mean-price").textContent,
+  edge: $("pm-edge").textContent, body: $("pm-body").style.display, empty: $("pm-empty").style.display,
+  badge: $("pm-live-badge").style.display, total: $("pa-total").textContent,
+  rows: rows, pm: pm,
+  nhl_tile: $("pa-sport-NHL") ? $("pa-sport-NHL").querySelector(".sport-count").textContent : null
+}));
+"""
+
+
+def test_props_vs_market_updates_live_and_never_double_counts(tmp_path):
+    r = _run_analytics(tmp_path, _READ)
+    # 10 in history (6 wins, 6.5 summed price) + today's two priced finals.
+    assert r["n"] == "12"
+    assert r["win"] == "58.3%"                     # 7 / 12
+    assert r["mp"] == "65.0%"                      # (6.5 + 0.7 + 0.6) / 12
+    assert r["body"] == "" and r["empty"] == "none" and r["badge"] == ""
+    assert r["pm"]["NBA"][1] == "11"
+    assert r["pm"]["NHL"][1] == "1"               # league row created on the fly
+
+
+def test_accuracy_rows_are_per_league_not_per_prop_name(tmp_path):
+    r = _run_analytics(tmp_path, _READ)
+    assert r["rows"]["NBA|Points Over"][1] == "11"  # only the NBA result
+    assert r["rows"]["NHL|Points Over"][1] == "1"   # NHL got its own row
+    assert r["total"] == "12"                       # DNP and unsettled excluded
+
+
+def test_a_league_with_no_history_gets_a_live_tile(tmp_path):
+    r = _run_analytics(tmp_path, _READ)
+    assert r["nhl_tile"] == "0H / 1M (1 settled)"

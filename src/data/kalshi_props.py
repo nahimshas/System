@@ -64,8 +64,7 @@ PROP_SERIES: Dict[str, Dict[str, tuple]] = {
         "Rebounds Over": ("KXNBAREB", "rebounds"),
         "Assists Over":  ("KXNBAAST", "assists"),
         "Steals Over":   ("KXNBASTL", "steals"),
-        # Blocks (KXNBABLK) is listed on Kalshi but NOT offered in the user's
-        # broker (their prop list, Dec 1 2026) — removed, like NBA No sides.
+        "Blocks Over":   ("KXNBABLK", "blocks"),   # user-confirmed available
         "Threes Over":   ("KXNBA3PT", "threes"),
         # Bare-name contract ("Brice Sensabaugh") priced as rung 2+ on the
         # count of double-digit categories — see BINARY_RUNGS below.

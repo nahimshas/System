@@ -2464,7 +2464,90 @@
   // Scans all settled prop cards (data-prop-result set by renderPropLive),
   // adds today's results on top of the server-rendered historical baseline,
   // and updates the accuracy table DOM elements in real time.
+  // ── Props vs Market, live ────────────────────────────────────────────────
+  // Mirrors _load_prop_market_panel() in generator.py: win rate minus mean
+  // price paid, binomial z under the mean price. Baseline = before-today
+  // history baked into data-hist-*; today's priced props are added as their
+  // games go final. Recomputed from the baseline on every call, so calling
+  // it on every poll can never double count.
+  function updatePropMarket() {
+    var card = document.getElementById("prop-market-card");
+    if (!card) return;
+    var minN = parseInt(card.getAttribute("data-min-n") || "50", 10);
+    var hN   = parseInt(card.getAttribute("data-hist-n") || "0", 10);
+    var hW   = parseInt(card.getAttribute("data-hist-wins") || "0", 10);
+    var hP   = parseFloat(card.getAttribute("data-hist-sum-price") || "0");
+
+    var tN = 0, tW = 0, tP = 0, bySport = {};
+    document.querySelectorAll(".prop-card[data-prop-result]").forEach(function (c) {
+      var res = c.getAttribute("data-prop-result");
+      if (res !== "HIT" && res !== "MISS") return;          // DNP never counts
+      var price = parseFloat(c.getAttribute("data-prop-price") || "");
+      if (!(price > 0 && price < 1)) return;                  // unpriced legacy card
+      var sp = c.getAttribute("data-sport") || "?";
+      var win = res === "HIT" ? 1 : 0;
+      tN++; tW += win; tP += price;
+      if (!bySport[sp]) bySport[sp] = { n: 0, w: 0, p: 0 };
+      bySport[sp].n++; bySport[sp].w += win; bySport[sp].p += price;
+    });
+    if (tN === 0) return;
+
+    function stats(n, w, p) {
+      var wr = w / n, mp = p / n, edge = wr - mp;
+      var se = Math.sqrt(Math.max(mp * (1 - mp), 1e-9) / n);
+      return { n: n, wr: wr * 100, mp: mp * 100, edge: edge * 100, z: se > 0 ? edge / se : null };
+    }
+    function edgeColor(e) { return e > 0 ? "var(--green)" : e < -2 ? "var(--red)" : "var(--yellow)"; }
+    function setTxt(id, t) { var el = document.getElementById(id); if (el) el.textContent = t; }
+    function show(id, on) { var el = document.getElementById(id); if (el) el.style.display = on ? "" : "none"; }
+
+    var a = stats(hN + tN, hW + tW, hP + tP);
+    show("pm-empty", false); show("pm-body", true);
+    setTxt("pm-n", a.n);
+    show("pm-min-n", a.n < minN); show("pm-not-verdict", a.n < minN);
+    show("pm-collecting", a.n < minN); show("pm-live-badge", true);
+    setTxt("pm-win-rate", a.wr.toFixed(1) + "%");
+    setTxt("pm-mean-price", a.mp.toFixed(1) + "%");
+    var edgeEl = document.getElementById("pm-edge");
+    if (edgeEl) {
+      edgeEl.textContent = (a.edge >= 0 ? "+" : "") + a.edge.toFixed(2) + "pp";
+      edgeEl.className = "stat-value " + (a.edge > 0 ? "green" : a.edge < -2 ? "red" : "yellow");
+    }
+    setTxt("pm-z", a.z === null ? "" : " z = " + (a.z >= 0 ? "+" : "") + a.z.toFixed(2) + ".");
+
+    var tbody = document.getElementById("pm-sport-rows");
+    if (!tbody) return;
+    Object.keys(bySport).forEach(function (sp) {
+      var row = tbody.querySelector('tr[data-pm-sport="' + sp + '"]');
+      if (!row) {
+        row = document.createElement("tr");
+        row.style.borderTop = "1px solid var(--border)";
+        row.setAttribute("data-pm-sport", sp);
+        row.setAttribute("data-hist-n", "0");
+        row.setAttribute("data-hist-wins", "0");
+        row.setAttribute("data-hist-sum-price", "0");
+        row.innerHTML = '<td style="padding:5px 0;font-weight:600;">' + sp + '</td>' +
+          '<td style="text-align:right;padding:5px 6px;color:var(--muted);"></td>' +
+          '<td style="text-align:right;padding:5px 6px;"></td>' +
+          '<td style="text-align:right;padding:5px 6px;color:var(--muted);"></td>' +
+          '<td style="text-align:right;padding:5px 6px;font-weight:600;"></td>';
+        tbody.appendChild(row);
+      }
+      var b = bySport[sp];
+      var r = stats(parseInt(row.getAttribute("data-hist-n") || "0", 10) + b.n,
+                    parseInt(row.getAttribute("data-hist-wins") || "0", 10) + b.w,
+                    parseFloat(row.getAttribute("data-hist-sum-price") || "0") + b.p);
+      var td = row.querySelectorAll("td");
+      td[1].textContent = r.n;
+      td[2].textContent = r.wr.toFixed(1) + "%";
+      td[3].textContent = r.mp.toFixed(1) + "%";
+      td[4].textContent = (r.edge >= 0 ? "+" : "") + r.edge.toFixed(2) + "pp";
+      td[4].style.color = edgeColor(r.edge);
+    });
+  }
+
   function updatePropAccuracy() {
+    updatePropMarket();
     var accCard = document.getElementById("prop-accuracy-card");
     if (!accCard) return;
 
@@ -2492,9 +2575,13 @@
       todaySumErr += (actual - proj);
 
       if (propType) {
-        if (!todayByType[propType]) todayByType[propType] = { hits: 0, total: 0 };
-        todayByType[propType].total++;
-        if (hit) todayByType[propType].hits++;
+        // ⚠️ Keyed by SPORT + type: "Points Over" is an NBA prop AND an NHL
+        // prop, and merging them put hockey results in the basketball row.
+        var _sp = card.getAttribute("data-sport") || "";
+        var _k  = _sp + "|" + propType;
+        if (!todayByType[_k]) todayByType[_k] = { sport: _sp, pt: propType, hits: 0, total: 0 };
+        todayByType[_k].total++;
+        if (hit) todayByType[_k].hits++;
       }
       if (conf) {
         if (!todayByConf[conf]) todayByConf[conf] = { hits: 0, misses: 0 };
@@ -2530,14 +2617,21 @@
 
     // ── Update by_type table rows ──────────────────────────────────────────
     var tbody = accCard.querySelector("tbody");
-    Object.keys(todayByType).forEach(function (pt) {
-      var row = accCard.querySelector('tr[data-prop-type="' + pt + '"]');
+    Object.keys(todayByType).forEach(function (key) {
+      var pt  = todayByType[key].pt;
+      var tsp = todayByType[key].sport;
+      var grouped = !!accCard.querySelector("tr[data-sport-header]");
+      var row = grouped
+        ? accCard.querySelector('tr[data-sport="' + tsp + '"][data-prop-type="' + pt + '"]')
+        : accCard.querySelector('tr[data-prop-type="' + pt + '"]');
 
-      // If no existing row (prop type not yet in history), insert one
+      // If no existing row (prop type not yet in history), insert one —
+      // under its league's header, creating the header if the league is new.
       if (!row && tbody) {
         var label = pt.replace(" Over (1+)", "").replace(" Over", "");
         row = document.createElement("tr");
         row.style.borderTop = "1px solid var(--border)";
+        row.setAttribute("data-sport", tsp);
         row.setAttribute("data-prop-type", pt);
         row.setAttribute("data-type-total", "0");
         row.setAttribute("data-type-hits",  "0");
@@ -2548,13 +2642,26 @@
           '<td style="text-align:right;padding:5px 6px;color:var(--muted);">—</td>' +
           '<td style="text-align:right;padding:5px 6px;color:var(--muted);">—</td>' +
           '<td style="text-align:right;padding:5px 6px;font-weight:600;">—</td>';
-        tbody.appendChild(row);
+        var anchor = null;
+        if (grouped && tsp) {
+          var hdr = tbody.querySelector('tr[data-sport-header="' + tsp + '"]');
+          if (!hdr) {
+            hdr = document.createElement("tr");
+            hdr.setAttribute("data-sport-header", tsp);
+            hdr.innerHTML = '<td colspan="6" style="padding:10px 0 3px;font-weight:700;color:var(--blue);font-size:0.7rem;text-transform:uppercase;letter-spacing:0.04em;">' + tsp + '</td>';
+            tbody.appendChild(hdr);
+          }
+          var sib = tbody.querySelectorAll('tr[data-sport="' + tsp + '"]');
+          anchor = sib.length ? sib[sib.length - 1] : hdr;
+        }
+        if (anchor && anchor.nextSibling) tbody.insertBefore(row, anchor.nextSibling);
+        else tbody.appendChild(row);
       }
 
       if (!row) return;
       var histRowTotal = parseInt(row.getAttribute("data-type-total") || "0", 10);
       var histRowHits  = parseInt(row.getAttribute("data-type-hits")  || "0", 10);
-      var td           = todayByType[pt];
+      var td           = todayByType[key];
       var newRowTotal  = histRowTotal + td.total;
       var newRowHits   = histRowHits  + td.hits;
       var newRowHR     = newRowTotal > 0 ? Math.round(newRowHits / newRowTotal * 1000) / 10 : 0;
@@ -2603,7 +2710,24 @@
 
     Object.keys(todayBySport).forEach(function (sp) {
       var tile = document.getElementById("pa-sport-" + sp);
-      if (!tile) return;
+      if (!tile) {
+        // A league with no settled history (NHL/NFL on Dec 1 2026) had no
+        // tile, so its first results updated nothing. Create one.
+        var wrap = document.getElementById("pa-sport-tiles");
+        if (!wrap) return;
+        var box = document.getElementById("pa-by-league");
+        if (box) box.style.display = "";
+        tile = document.createElement("div");
+        tile.id = "pa-sport-" + sp;
+        tile.setAttribute("data-sport", sp);
+        tile.setAttribute("data-hist-sport-total", "0");
+        tile.setAttribute("data-hist-sport-hits", "0");
+        tile.style.cssText = "flex:1;min-width:130px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;";
+        tile.innerHTML = '<div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:4px;">' + sp + '</div>' +
+          '<div class="sport-hit-rate" style="font-size:1.05rem;font-weight:700;"></div>' +
+          '<div class="sport-count" style="font-size:0.72rem;color:var(--muted);"></div>';
+        wrap.appendChild(tile);
+      }
       var histT = parseInt(tile.getAttribute("data-hist-sport-total") || "0", 10);
       var histH = parseInt(tile.getAttribute("data-hist-sport-hits")  || "0", 10);
       var td    = todayBySport[sp];

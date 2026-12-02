@@ -1331,6 +1331,17 @@ def load_prop_accuracy() -> Dict:
         if nested:
             by_sport_type[sp] = nested
 
+    # ⚠️ Baseline per (sport, type). "Points Over" and "Assists Over" exist in
+    # BOTH NBA and NHL, so a baseline keyed by type alone gave the NHL row the
+    # NBA history, and the live updater then added NHL results into it.
+    hist_by_sport_type: Dict[str, Dict] = {}
+    for sp in seen_sports:
+        nested_h: Dict[str, Dict] = {}
+        for pt in by_sport_type.get(sp, {}):
+            nested_h[pt] = _acc([r for r in hist_records
+                                 if r.get("sport") == sp and r.get("prop_type") == pt])
+        hist_by_sport_type[sp] = nested_h
+
     hist_all = _acc(hist_records)
 
     return {
@@ -1347,6 +1358,7 @@ def load_prop_accuracy() -> Dict:
         "hist_by_type":  hist_by_type,
         "hist_by_conf":  hist_by_conf,
         "hist_by_sport": hist_by_sport,
+        "hist_by_sport_type": hist_by_sport_type,
         "today_total":   len(today_records),
     }
 
