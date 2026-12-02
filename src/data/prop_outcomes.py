@@ -80,23 +80,41 @@ def _is_completed(summary: Dict) -> bool:
 
 
 def _name_match(a: str, b: str) -> bool:
+    """Pairwise fallback: exact canonical key, or same surname + first initial.
+
+    ⚠️ The old version also accepted ANY shared surname or substring, so
+    "Jaylin Williams" could be graded on Jalen Williams' box score (same team).
+    Box-score lookups now go through _box_target(), which resolves against
+    everyone in that box score and refuses ambiguous names.
     """
-    Flexible name match — handles full names, partial first-initial abbreviations,
-    and last-name-only comparisons.  Case-insensitive.
+    from src.data.player_names import same_player
+    return same_player(a, b)
+
+
+def _box_names(summary: Dict) -> list:
+    names = []
+    for team_data in summary.get("boxscore", {}).get("players", []):
+        for stat_group in team_data.get("statistics", []):
+            for athlete_entry in stat_group.get("athletes", []):
+                nm = athlete_entry.get("athlete", {}).get("displayName", "")
+                if nm and nm not in names:
+                    names.append(nm)
+    return names
+
+
+def _box_target(summary: Dict, player_name: str) -> Optional[str]:
+    """The box score's own spelling of `player_name`, or None.
+
+    Matched against EVERYONE who appears in this box score via
+    player_names.resolve (accents, Jr/II, nicknames, transliteration), so an
+    ambiguous name returns None (graded as not found) rather than borrowing a
+    teammate's stats.
     """
-    # Accents folded: Kalshi says "Dončić", ESPN's box score "Doncic".
-    from src.data.player_logs import name_key
-    a, b = name_key(a), name_key(b)
-    if a == b:
-        return True
-    a_parts, b_parts = a.split(), b.split()
-    # Last name match
-    if a_parts and b_parts and a_parts[-1] == b_parts[-1]:
-        return True
-    # Substring: one name is contained in the other
-    if a in b or b in a:
-        return True
-    return False
+    from src.data.player_names import resolve
+    hit, tier = resolve(player_name, _box_names(summary))
+    if hit is not None and tier not in ("exact",):
+        logger.info(f"prop grading: '{player_name}' matched box-score '{hit}' ({tier})")
+    return hit
 
 
 def _find_event_id(events: List[Dict], team: str, opponent: str) -> Optional[str]:
@@ -134,6 +152,9 @@ def _get_nba_player_stat(summary: Dict, player_name: str, stat_key: str) -> Opti
     stat_key: 'points', 'rebounds', 'assists', or the combined
     'threePointFieldGoalsMade-threePointFieldGoalsAttempted' (returns made count).
     """
+    target = _box_target(summary, player_name)
+    if target is None:
+        return None
     for team_data in summary.get("boxscore", {}).get("players", []):
         for stat_group in team_data.get("statistics", []):
             keys = stat_group.get("keys", [])
@@ -142,7 +163,7 @@ def _get_nba_player_stat(summary: Dict, player_name: str, stat_key: str) -> Opti
             idx = keys.index(stat_key)
             for athlete_entry in stat_group.get("athletes", []):
                 name = athlete_entry.get("athlete", {}).get("displayName", "")
-                if _name_match(name, player_name):
+                if name == target:
                     stats = athlete_entry.get("stats", [])
                     if idx < len(stats):
                         try:
@@ -223,6 +244,9 @@ def _get_player_stat_sum(summary: Dict, player_name: str, stat_key) -> Optional[
     the caller treats as a confirmed DNP — distinct from a real 0.
     """
     keys = stat_key if isinstance(stat_key, tuple) else (stat_key,)
+    target = _box_target(summary, player_name)
+    if target is None:
+        return None
     found: Dict[str, float] = {}
     for team_data in summary.get("boxscore", {}).get("players", []):
         for stat_group in team_data.get("statistics", []):
@@ -233,7 +257,7 @@ def _get_player_stat_sum(summary: Dict, player_name: str, stat_key) -> Optional[
                 idx = gkeys.index(want)
                 for athlete_entry in stat_group.get("athletes", []):
                     nm = athlete_entry.get("athlete", {}).get("displayName", "")
-                    if not _name_match(nm, player_name):
+                    if nm != target:
                         continue
                     stats = athlete_entry.get("stats", []) or []
                     if idx >= len(stats):
@@ -271,6 +295,9 @@ def _get_mlb_batter_row(summary: Dict, batter_name: str) -> Optional[Dict]:
     Returns None if the batter is not found.
     """
     BATTING_KEYS = ["hits", "runs", "homeRuns", "rbi", "doubles", "triples", "atBats"]
+    target = _box_target(summary, batter_name)
+    if target is None:
+        return None
     for team_data in summary.get("boxscore", {}).get("players", []):
         for stat_group in team_data.get("statistics", []):
             keys = stat_group.get("keys", [])
@@ -281,7 +308,7 @@ def _get_mlb_batter_row(summary: Dict, batter_name: str) -> Optional[Dict]:
                 continue
             for athlete_entry in stat_group.get("athletes", []):
                 name = athlete_entry.get("athlete", {}).get("displayName", "")
-                if not _name_match(name, batter_name):
+                if name != target:
                     continue
                 stats = athlete_entry.get("stats", [])
                 row: Dict = {}
@@ -329,6 +356,9 @@ def _get_mlb_pitcher_ks(summary: Dict, pitcher_name: str) -> Optional[float]:
     checking whether pitching-specific keys (ERA, fullInnings.partInnings)
     are present rather than relying on the group name.
     """
+    target = _box_target(summary, pitcher_name)
+    if target is None:
+        return None
     for team_data in summary.get("boxscore", {}).get("players", []):
         for stat_group in team_data.get("statistics", []):
             keys = stat_group.get("keys", [])
@@ -341,7 +371,7 @@ def _get_mlb_pitcher_ks(summary: Dict, pitcher_name: str) -> Optional[float]:
             idx = keys.index(k_key)
             for athlete_entry in stat_group.get("athletes", []):
                 name = athlete_entry.get("athlete", {}).get("displayName", "")
-                if _name_match(name, pitcher_name):
+                if name == target:
                     stats = athlete_entry.get("stats", [])
                     if idx < len(stats):
                         try:

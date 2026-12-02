@@ -31,7 +31,7 @@ import logging
 import urllib.request
 import urllib.error
 from datetime import date, datetime, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from src.data.outcome_checker import ESPN_SPORT_PATHS
 
@@ -224,19 +224,29 @@ def slate(sport: str, game_date: str) -> Dict[str, Any]:
     return out
 
 
-def name_key(name: Any) -> str:
-    """The ONE way to key a player by name: lowercased, accents folded.
+from src.data.player_names import name_key, resolve as _resolve_name  # noqa: E402  (one canonical matcher)
 
-    ⚠️ Kalshi writes "Luka Dončić" / "Nikola Jokić"; ESPN's roster writes
-    "Luka Doncic". Keyed on .lower() alone, every accented player was silently
-    dropped from props (found Dec 2 2026: Dončić, Jokić, Dëmin, González,
-    Diabaté, Slafkovský — six on one slate, two of them MVP-level). Same fold
-    as kalshi_pricing._cfb_norm. Use this for EVERY name lookup.
+
+def resolve_player(sport: str, game_date: str, name: Any,
+                   team_ids: Optional[Iterable[str]] = None) -> Tuple[Optional[str], Optional[str], str]:
+    """Kalshi/other-feed player name -> (espn athlete id, espn team id, tier).
+
+    Searches only `team_ids` (the two teams in that game) when given, else the
+    whole slate — a narrower pool is what makes the surname/fuzzy tiers safe.
+    Tier is "exact" / "initial" / "surname" / "fuzzy", or "" when unmatched.
+    See src/data/player_names.py for the rules.
     """
-    import unicodedata
-    s = unicodedata.normalize("NFKD", str(name or ""))
-    s = "".join(c for c in s if not unicodedata.combining(c))
-    return " ".join(s.strip().lower().split())
+    tids = [str(t) for t in (team_ids or [])] or \
+        [str(t) for t in slate(sport, game_date).get("team_ids") or []]
+    pool: Dict[str, Tuple[str, str]] = {}
+    for tid in tids:
+        for nm, aid in roster(sport, tid).items():
+            pool.setdefault(nm, (aid, tid))
+    hit, tier = _resolve_name(name, pool.keys())
+    if hit is None:
+        return None, None, ""
+    aid, tid = pool[hit]
+    return aid, tid, tier
 
 
 def roster(sport: str, team_id: str) -> Dict[str, str]:

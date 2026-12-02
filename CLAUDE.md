@@ -276,7 +276,7 @@ only prices, joined by team within a ±2-day window.
   - ⚠️ **NBA is Yes-only** (`TRADABLE_SIDES` in `kalshi_props.py`): the user's broker refuses No on NBA
     props, and Kalshi still quotes `no_ask_dollars` — **the feed cannot reveal this**. NHL/NFL are
     user-verified two-sided. Unlisted sports default to both; ask the user before adding one.
-  - ⚠️ **Player names: always key with `player_logs.name_key()`** (lowercase + accents folded). Kalshi writes "Luka Dončić", ESPN "Luka Doncic"; a bare `.lower()` silently dropped every accented player (Dončić, Jokić + 4 more on Dec 2 2026).
+  - ⚠️ **PLAYER NAMES: every cross-feed join goes through `src/data/player_names.py`** (`name_key`, `resolve(name, pool)`, `same_player`). Folds accents, case, periods/apostrophes, hyphens, Jr/Sr/II/III/IV/V; then tiers exact → same surname+initial (unique) → unique surname with resembling first name (Egor/Yegor) → clearly-best fuzzy. Ambiguous = None, never a guess (Jalen/Jaylin Williams). Selector resolves against the TWO rosters in that game (`player_logs.resolve_player`) and logs every unmatched name as a WARNING; the grader resolves against the box score (`_box_target`). Dec 2 2026: the bare-`.lower()` join had dropped 9 players on one slate (Dončić, Jokić, Christian Anderson Jr., J.J. Moser, Thomas↔Tommy Novak ...), and the old grader's any-shared-surname match graded Kyshawn George on Paul George's box score.
   - ⚠️ **Rung grading:** Yes wins at `actual >= rung`, No at `actual < rung`. The legacy
     `actual > line` was off by one on every rung and inverted for No.
   - ⚠️ **`_prop_key` in `manager.py` is `player|prop_type|side|rung`.** As `player|prop_type` it let a

@@ -125,8 +125,14 @@ def resolve(name: Any, pool: Iterable[Any]) -> Tuple[Optional[Any], str]:
     if len(cands) > 1:
         return None, ""          # ambiguous (Jalen / Jaylin Williams): never guess
 
-    # 3. same surname, unique in the pool
+    # 3. same surname, unique in the pool, first names at least resemble
+    #    each other (Egor / Yegor) — a lone "Smith" is not enough on its own.
+    def _first_ok(pk: str) -> bool:
+        fb = _parts(pk)[0]
+        return difflib.SequenceMatcher(None, _translit(first), _translit(fb)).ratio() >= 0.5
     cands = [pk for pk in keyed if _parts(pk)[1] == last]
+    if len(cands) == 1 and not _first_ok(cands[0]):
+        cands = []
     if len(cands) == 1:
         return keyed[cands[0]][0], "surname"
     if len(cands) > 1:

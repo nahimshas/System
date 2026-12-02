@@ -523,10 +523,12 @@ def _features(sport, log, row, game, is_home, opp_id, player_team, opponent,
 
     # ── Injuries ──
     inj = injuries(sport)
-    me = player_logs.name_key(row["player"])
     mine = inj.get(_nick(player_team), [])
     theirs = inj.get(_nick(opponent), [])
-    f["player_status"] = next((s for n, s in mine if n == me), None)
+    # Resolved against his own team's injury list (accents, Jr, "Cam"/"Cameron").
+    from src.data.player_names import resolve as _resolve_name
+    me, _ = _resolve_name(row["player"], [n for n, _s in mine])
+    f["player_status"] = next((s for n, s in mine if n == me), None) if me else None
     f["teammates_out"] = sum(1 for n, s in mine if n != me and s.lower() == "out")
     f["teammates_out_names"] = [n for n, s in mine if n != me and s.lower() == "out"][:8]
     f["opponents_out"] = sum(1 for n, s in theirs if s.lower() == "out")

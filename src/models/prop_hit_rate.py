@@ -439,11 +439,51 @@ def select_props(sport: str, games: List[Dict[str, Any]],
     gaps: List[float] = []
     gaps_shrunk: List[float] = []
 
+    # ── Player-name resolution (Dec 2 2026) ──
+    # Kalshi and ESPN spell names differently (accents, Jr/II/III, "Cam" vs
+    # "Cameron", "Egor" vs "Yegor"). Each name is matched ONLY against the two
+    # rosters in its game, through player_names.resolve(); anything still
+    # unmatched is LOGGED, never silently dropped.
+    from src.data.team_names import expand_city
+    from src.data.player_names import name_key as _nk
+    _team_by_name = {_nk(expand_city(n)): tid for tid, n in (team_names or {}).items()}
+    _team_by_nick = {}
+    for tid, n in (team_names or {}).items():
+        _team_by_nick.setdefault(_nk(n).split(" ")[-1] if _nk(n) else "", []).append(tid)
+
+    def _game_tids(r) -> List[str]:
+        out = []
+        for side in ("home_team", "away_team"):
+            k = _nk(expand_city(str(r.get(side) or "")))
+            tid = _team_by_name.get(k)
+            if tid is None and k:
+                nick = _team_by_nick.get(k.split(" ")[-1], [])
+                tid = nick[0] if len(nick) == 1 else None
+            if tid is not None:
+                out.append(tid)
+        return out if len(out) == 2 else []   # unsure -> whole slate
+
+    _resolved: Dict[str, Tuple[Optional[str], Optional[str], str]] = {}
+    unmatched: set = set()
+    fuzzy_hits: Dict[str, str] = {}
+
     for row in ladder:
         seen += 1
-        aid = name_ids.get(player_logs.name_key(row["player"]))
+        _rk = (str(row.get("game") or ""), str(row["player"]))
+        if _rk not in _resolved:
+            try:
+                _resolved[_rk] = player_logs.resolve_player(
+                    sport, game_date or "", row["player"], _game_tids(row))
+            except Exception:
+                _resolved[_rk] = (name_ids.get(_nk(row["player"])), None, "exact")
+        aid, _res_tid, _tier = _resolved[_rk]
         if not aid:
+            unmatched.add(str(row["player"]))
             continue
+        if _tier not in ("exact", ""):
+            fuzzy_hits[str(row["player"])] = _tier
+        if _res_tid:
+            player_team[_nk(row["player"])] = _res_tid
         log = player_logs.game_log(sport, aid)
         if log is None:
             continue
@@ -456,7 +496,7 @@ def select_props(sport: str, games: List[Dict[str, Any]],
 
         # ⚠️ Freshness. A log missing the player's team's latest completed
         # game is how 18/18 gets published when the truth is 18/19.
-        _tid = player_team.get(player_logs.name_key(row["player"]))
+        _tid = player_team.get(_nk(row["player"]))
         if not player_logs.is_fresh(log, team_last.get(_tid)):
             continue
         fresh_ok += 1
@@ -634,6 +674,16 @@ def select_props(sport: str, games: List[Dict[str, Any]],
         if _n_same >= 3:
             _p.note = (f"{_n_same} of today's {len(picks)} {sport} props are from "
                        f"this game — correlated, not independent picks.")
+
+    # ⚠️ Name matching is reported every run: an unmatched player looks
+    # exactly like a player with no market, which is how six accented names
+    # (Dončić, Jokić, ...) went missing without a sound.
+    if fuzzy_hits:
+        logger.info(f"{sport} props: matched {len(fuzzy_hits)} player name(s) by spelling "
+                    f"variant: " + ", ".join(f"{n} ({t})" for n, t in sorted(fuzzy_hits.items())[:12]))
+    if unmatched:
+        logger.warning(f"{sport} props: {len(unmatched)} Kalshi player name(s) matched NO "
+                       f"roster player and were skipped: " + ", ".join(sorted(unmatched)[:15]))
 
     # ⚠️ The mean gap is logged every run on purpose. It is the single number
     # that says whether this method has any business selecting picks: a board
