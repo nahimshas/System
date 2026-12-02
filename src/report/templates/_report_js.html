@@ -2886,6 +2886,86 @@
     // parseFloat("3-5") = 3, parseFloat("0-7") = 0 — correct WON/LOST result.
     "Threes Over":   "threePointFieldGoalsMade-threePointFieldGoalsAttempted",
   };
+  // ⚠️ SPORT-AWARE KEYS (Dec 1 2026). "Points Over" and "Assists Over" exist
+  // in BOTH NBA and NHL, so a map keyed by prop type alone reads an NHL card
+  // with NBA keys, finds nothing (NHL box scores have no "points" key), and
+  // shows "DNP" on every NHL prop at the final whistle. Arrays are SUMMED
+  // across stat groups, each key counted once — mirrors _get_player_stat_sum
+  // in prop_outcomes.py, which settles the same picks. Keys verified on live
+  // ESPN summaries (NHL forwards/defenses groups; NFL receiving/rushing/...).
+  var PROP_STAT_KEY_BY_SPORT = {
+    NHL: {
+      "Goals Over":   ["goals"],
+      "Assists Over": ["assists"],
+      "Points Over":  ["goals", "assists"],
+      "Shots Over":   ["shotsTotal"]
+    },
+    NFL: {
+      "Passing Yards Over":   ["passingYards"],
+      "Receptions Over":      ["receptions"],
+      "Receiving Yards Over": ["receivingYards"],
+      "Rushing Yards Over":   ["rushingYards"],
+      // Kalshi: "If <player> SCORES at least N touchdowns". A passing TD is
+      // scored by the receiver, so it is NOT the passer's touchdown.
+      "Touchdowns Over":      ["receivingTouchdowns", "rushingTouchdowns",
+                               "kickReturnTouchdowns", "puntReturnTouchdowns"]
+    }
+  };
+
+  function getSummedPlayerStat(summary, playerName, wantKeys) {
+    var found = {}, any = false, total = 0;
+    var playerGroups = (summary.boxscore || {}).players || [];
+    for (var t = 0; t < playerGroups.length; t++) {
+      var statGroups = playerGroups[t].statistics || [];
+      for (var s = 0; s < statGroups.length; s++) {
+        var keys = statGroups[s].keys || [];
+        var athletes = statGroups[s].athletes || [];
+        for (var w = 0; w < wantKeys.length; w++) {
+          var want = wantKeys[w];
+          if (found[want]) continue;
+          var idx = keys.indexOf(want);
+          if (idx === -1) continue;
+          for (var a = 0; a < athletes.length; a++) {
+            var name = (athletes[a].athlete || {}).displayName || "";
+            if (!propNameMatch(name, playerName)) continue;
+            var v = parseFloat((athletes[a].stats || [])[idx]);
+            if (!isNaN(v)) { total += v; found[want] = true; any = true; }
+            break;
+          }
+        }
+      }
+    }
+    return any ? total : null;   // null = player not in the box score (DNP)
+  }
+
+  // ⚠️ KALSHI RUNG RULE (Dec 1 2026). A rung "4+" is the line itself: Yes
+  // wins at stat >= 4, No wins at stat < 4. The legacy rule below,
+  // ceil(line + epsilon), was written for sportsbook half-points (Over 3.5 ->
+  // need 4) and on a whole-number rung asks for one MORE than the contract
+  // does — a player finishing on exactly 4 showed a red cross on a winning
+  // bet — and it has no notion of a No side at all, so a No that WON showed
+  // as a loss. Same off-by-one the Python grader had; both now agree.
+  function propOutcome(stat, marketLine, modelLine, side) {
+    var line = (marketLine && marketLine > 0) ? marketLine : modelLine;
+    if (side === "Yes" || side === "No") {
+      var rung = Math.round(line);
+      var cleared = stat >= rung;
+      return {
+        rung: rung,
+        isNo: side === "No",
+        won: side === "No" ? !cleared : cleared,
+        // A No is already lost the moment the stat reaches the rung; a Yes is
+        // already won. Either way the result is settled before the final.
+        decided: cleared,
+        target: rung,
+        label: side === "No" ? ("< " + rung) : (rung + "+")
+      };
+    }
+    var need = Math.ceil(line + 0.0001);   // legacy half-point Over
+    return { rung: need, isNo: false, won: stat >= need, decided: stat >= need,
+             target: need, label: String(need) };
+  }
+
   // ESPN MLB pitching group has no name — detect by pitching-specific keys
   var MLB_PITCHING_MARKERS = ["ERA", "fullInnings.partInnings", "earnedRuns"];
   var MLB_K_KEYS = ["strikeouts", "K", "SO", "Strikeouts"];
@@ -3043,13 +3123,16 @@
     return null;
   }
 
-  function renderPropLive(liveDiv, summary, player, propType, modelLine, isFinal, battingTeam, marketLine) {
+  function renderPropLive(liveDiv, summary, player, propType, modelLine, isFinal, battingTeam, marketLine, sport, side) {
     var BADGE = 'font-size:0.65rem;padding:2px 7px;border-radius:99px;white-space:nowrap;';
 
-    // ── Stat lookup: NBA, MLB pitcher Ks, MLB batter props ──────────────────
+    // ── Stat lookup: NHL/NFL (sport-aware), NBA, MLB pitcher Ks, MLB batters ─
     var stat = null;
     var statLabel = null;  // override display label for composite stats
-    if (PROP_STAT_KEY[propType]) {
+    var _sportKeys = (PROP_STAT_KEY_BY_SPORT[sport] || {})[propType];
+    if (_sportKeys) {
+      stat = getSummedPlayerStat(summary, player, _sportKeys);
+    } else if (PROP_STAT_KEY[propType]) {
       stat = getNbaPlayerStat(summary, player, PROP_STAT_KEY[propType]);
     } else if (propType === "Strikeouts Over") {
       stat = getMlbPitcherKs(summary, player);
@@ -3095,8 +3178,8 @@
     // For Over X.5: need X+1 (e.g. Over 1.5 → need 2; Over 8.5 → need 9).
     // For Over X.0: need X+1 as well (e.g. Over 2 → need 3).
     // Math.ceil handles .5 lines correctly; add tiny epsilon for whole-number lines.
-    var mktLine  = (marketLine && marketLine > 0) ? marketLine : modelLine;
-    var needLine = Math.ceil(mktLine + 0.0001);  // minimum integer to win the Over
+    var oc       = propOutcome(stat, marketLine, modelLine, side);
+    var needLine = oc.target;
     var statDisplayLabel = statLabel || propType.replace(" Over (1+)", "").replace(" Over", "");
 
     // ── Update progress bar ──────────────────────────────────────────────────
@@ -3107,7 +3190,11 @@
       var barCurr = barWrap.querySelector(".prop-bar-current");
       if (barFill && barMax > 0) {
         var fillPct = Math.min(100, (stat / barMax) * 100);
-        var fillCol = stat >= needLine ? "#4ade80"
+        // A No side wants the bar to STAY SHORT: red once it reaches the
+        // rung (lost), green while it is still under.
+        var fillCol = oc.isNo
+                    ? (oc.decided ? "#f87171" : "#4ade80")
+                    : stat >= needLine ? "#4ade80"
                     : stat / needLine >= 0.75 ? "#fb923c"
                     : "#eab308";
         barFill.style.width      = fillPct + "%";
@@ -3116,11 +3203,15 @@
       if (barCurr) barCurr.textContent = stat + " " + statDisplayLabel + " current";
     }
 
-    if (isFinal) {
-      var hit = stat >= needLine;
+    if (isFinal || (oc.isNo && oc.decided)) {
+      // A No that reaches the rung mid-game is already lost — show it then,
+      // not at the final whistle. Do NOT stamp a result before the final,
+      // though: updatePropAccuracy counts stamped cards as settled.
+      var hit = oc.won;
       liveDiv.innerHTML = hit
-        ? '<span style="' + BADGE + 'border:1px solid #166534;background:#052e16;color:#4ade80;">✅ ' + stat + ' / ' + needLine + '</span>'
-        : '<span style="' + BADGE + 'border:1px solid #7f1d1d;background:#2d0a0a;color:#f87171;">❌ ' + stat + ' / ' + needLine + '</span>';
+        ? '<span style="' + BADGE + 'border:1px solid #166534;background:#052e16;color:#4ade80;">✅ ' + stat + ' / ' + oc.label + '</span>'
+        : '<span style="' + BADGE + 'border:1px solid #7f1d1d;background:#2d0a0a;color:#f87171;">❌ ' + stat + ' / ' + oc.label + '</span>';
+      if (!isFinal) return;
       // Stamp result on the card so updatePropAccuracy() can aggregate today's results
       var propCard = liveDiv.closest(".prop-card");
       if (propCard) {
@@ -3130,13 +3221,14 @@
     } else {
       // Game in progress — colour warms as player approaches the win threshold
       var pct = needLine > 0 ? stat / needLine : 0;
-      var col = stat >= needLine ? "#4ade80"
+      var col = oc.isNo ? "#4ade80"            // still under the rung = winning
+              : stat >= needLine ? "#4ade80"
               : pct >= 0.75     ? "#fb923c"
               : pct >= 0.5      ? "#facc15"
               : "#94a3b8";
       liveDiv.innerHTML =
         '<span style="' + BADGE + 'border:1px solid #2d3148;background:#1a1d27;color:' + col + ';">' +
-        '▶ ' + stat + ' ' + statDisplayLabel + ' / ' + needLine + '</span>';
+        '▶ ' + stat + ' ' + statDisplayLabel + ' / ' + oc.label + '</span>';
     }
   }
 
@@ -3176,6 +3268,7 @@
       var propType  = card.getAttribute("data-prop-type")  || "";
       var modelLine  = parseFloat(card.getAttribute("data-model-line")  || "0");
       var marketLine = parseFloat(card.getAttribute("data-market-line") || "0");
+      var propSide   = card.getAttribute("data-prop-side") || "";
       var liveDiv    = card.querySelector(".prop-live-badge");
 
       if (!liveDiv || !player || !propType) return;
@@ -3204,20 +3297,26 @@
       // For final games, use cached summary to avoid repeat fetches
       var cached = propSummaryCache[eventId];
       if (cached && cached.isFinal) {
-        renderPropLive(liveDiv, cached.data, player, propType, modelLine, true, battingTeam, marketLine);
+        renderPropLive(liveDiv, cached.data, player, propType, modelLine, true, battingTeam, marketLine, sport, propSide);
         return;
       }
 
-      var sportPath = sport === "NBA" ? "basketball/nba" : "baseball/mlb";
+      // ⚠️ DERIVED from the ESPN scoreboard map. This was the literal
+      // `sport === "NBA" ? nba : mlb`, so NHL and NFL cards fetched an MLB
+      // box score for a hockey/football event id — found nothing and showed
+      // "DNP" on every card. A hand-written sport list, again.
+      var _sbUrl = ESPN[sport];
+      var _m = (typeof _sbUrl === "string") && _sbUrl.match(/\/sports\/(.+?)\/scoreboard/);
+      if (!_m) return;
       var url = "https://site.api.espn.com/apis/site/v2/sports/" +
-                sportPath + "/summary?event=" + eventId;
+                _m[1] + "/summary?event=" + eventId;
 
       fetch(url)
         .then(function (r) { return r.json(); })
         .then(function (data) {
           propSummaryCache[eventId] = { data: data, isFinal: isFinal };
           var prevHtml = liveDiv.innerHTML;
-          renderPropLive(liveDiv, data, player, propType, modelLine, isFinal, battingTeam, marketLine);
+          renderPropLive(liveDiv, data, player, propType, modelLine, isFinal, battingTeam, marketLine, sport, propSide);
           // Only append game period/inning when renderPropLive actually rendered a badge.
           // If stat was null (player not found in box score) it returns early without
           // touching innerHTML, so we must not append or we accumulate duplicates.

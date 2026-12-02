@@ -70,8 +70,15 @@ STAT_COLUMNS: Dict[str, Dict[str, Any]] = {
         "receptions":       "receptions",
         "receiving_yards":  "receivingYards",
         "rushing_yards":    "rushingYards",
-        "touchdowns":       ("receivingTouchdowns", "rushingTouchdowns",
-                             "passingTouchdowns"),
+        # ⚠️ NOT passingTouchdowns. Kalshi KXNFLTD resolves on whether the
+        # player SCORES ("If <player> scores at least 1+ touchdowns"); a
+        # passing TD is scored by the receiver. Counting it made a QB's
+        # "1+ TD" history read ~90% when his scoring rate is a fraction of
+        # that — and QBs ARE listed (Mahomes, Allen, Goff, ... on Dec 1 2026).
+        # Return TDs count on Kalshi but ESPN's game log has no column for
+        # them; they are rare enough that the history omits them, while the
+        # grader (box score) includes them.
+        "touchdowns":       ("receivingTouchdowns", "rushingTouchdowns"),
         "interceptions":    "interceptions",
     },
     # ⚠️ MLB columns are NOT live-verified: every MLB prop series returned zero

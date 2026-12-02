@@ -184,8 +184,10 @@ NFL_STAT_KEY = {
     "Receptions Over":      "receptions",
     "Receiving Yards Over": "receivingYards",
     "Rushing Yards Over":   "rushingYards",
+    # Kalshi pays on touchdowns the player SCORES — a passing TD belongs to
+    # the receiver, so it is excluded; return TDs are scored and included.
     "Touchdowns Over":      ("receivingTouchdowns", "rushingTouchdowns",
-                             "passingTouchdowns"),
+                             "kickReturnTouchdowns", "puntReturnTouchdowns"),
     "Interceptions Over":   "interceptions",
 }
 

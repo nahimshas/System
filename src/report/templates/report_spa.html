@@ -103,11 +103,11 @@
        data-market-line="{{ prop.market_line }}">
     <div class="prop-bar-header">
       <span class="prop-bar-current">—</span>
-      <span class="prop-bar-line-label">Line: {{ prop.market_line }} <span style="color:var(--muted);font-size:0.85em;">{{ prop.odds_display }}</span></span>
+      <span class="prop-bar-line-label">Line: {% if prop.side == 'No' %}under {{ prop.market_line | round | int }}{% elif prop.side %}{{ prop.market_line | round | int }}+{% else %}{{ prop.market_line }}{% endif %} <span style="color:var(--muted);font-size:0.85em;">{{ prop.odds_display }}</span></span>
     </div>
     <div class="prop-bar-track">
       <div class="prop-bar-fill"></div>
-      <div class="prop-bar-marker" style="left:{{ line_pct }}%" data-line="{{ prop.market_line }}"></div>
+      <div class="prop-bar-marker" style="left:{{ line_pct }}%" data-line="{% if prop.side %}{{ prop.market_line | round | int }}{% else %}{{ prop.market_line }}{% endif %}"></div>
     </div>
     <div class="prop-bar-scale"><span>0</span><span>{{ bar_max }}</span></div>
   </div>

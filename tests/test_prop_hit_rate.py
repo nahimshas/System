@@ -492,3 +492,109 @@ def test_card_puts_the_players_team_first():
     assert _orient_teams(row, "Los Angeles Clippers") == ("Los Angeles Clippers", "Phoenix Suns")
     # Unknown team: fall back to home/away, never drop a name.
     assert _orient_teams(row, "") == ("Los Angeles Clippers", "Phoenix Suns")
+
+
+# ---------------------------------------------------------------------------
+# Live card badge (the ✅ 8 / 4 pill and the stat bar)  (Dec 1 2026)
+#
+# Three bugs here, all invisible until a game ends: the PWA asked for one
+# MORE than a Kalshi rung (ceil(4 + eps) = 5), ignored the No side (a No that
+# won showed ❌), and fetched an MLB box score for every non-NBA card (every
+# NHL/NFL prop would have read "DNP"). Tested by RUNNING the shipped JS.
+# ---------------------------------------------------------------------------
+import json as _json
+import re as _re
+import shutil as _shutil
+import subprocess as _subprocess
+
+_JS_PATH = "src/report/templates/_report_js.html"
+
+
+def _js_func(src, name):
+    i = src.index("function " + name + "(")
+    j = src.index("{", i)
+    depth = 0
+    for k in range(j, len(src)):
+        if src[k] == "{":
+            depth += 1
+        elif src[k] == "}":
+            depth -= 1
+            if depth == 0:
+                return src[i:k + 1]
+    raise AssertionError(name)
+
+
+def _run_js(body):
+    node = _shutil.which("node")
+    if not node:
+        pytest.skip("node not installed")
+    src = open(_JS_PATH, encoding="utf-8").read()
+    keys = _re.search(r"var PROP_STAT_KEY_BY_SPORT = \{.*?\n  \};", src, _re.S).group(0)
+    parts = [keys]
+    for fn in ("propNameMatch", "getSummedPlayerStat", "propOutcome"):
+        parts.append(_js_func(src, fn))
+    for dep in set(_re.findall(r"(\w+)\(", _js_func(src, "propNameMatch"))):
+        if "function " + dep + "(" in src and dep != "propNameMatch":
+            parts.insert(0, _js_func(src, dep))
+    out = _subprocess.run([node, "-e", "\n".join(parts) + "\n" + body],
+                          capture_output=True, text=True, timeout=20)
+    assert out.returncode == 0, out.stderr
+    return _json.loads(out.stdout)
+
+
+@pytest.mark.parametrize("stat,rung,side,won", [
+    (4, 4, "Yes", True),    # exactly on the rung WINS — the old rule said ❌
+    (3, 4, "Yes", False),
+    (0, 1, "No",  True),    # stayed under — the old rule said ❌
+    (1, 1, "No",  False),
+    (8, 3.5, "",  True),    # legacy half-point card unchanged
+    (3, 3.5, "",  False),
+])
+def test_live_badge_grades_the_rung_like_the_settler(stat, rung, side, won):
+    r = _run_js(f"console.log(JSON.stringify(propOutcome({stat},{rung},0,'{side}')))")
+    assert r["won"] is won
+
+
+def test_live_badge_sums_nhl_points_across_keys():
+    summary = {"boxscore": {"players": [{"statistics": [
+        {"keys": ["goals", "assists"], "athletes": [
+            {"athlete": {"displayName": "Steven Stamkos"}, "stats": ["1", "1"]}]}]}]}}
+    r = _run_js("var s=" + _json.dumps(summary) + ";"
+                "console.log(JSON.stringify(getSummedPlayerStat(s,'Steven Stamkos',"
+                "PROP_STAT_KEY_BY_SPORT.NHL['Points Over'])))")
+    assert r == 2
+
+
+def test_live_badge_absent_player_is_null_not_zero():
+    """null renders DNP; 0 would render a loss on a Yes and a WIN on a No."""
+    r = _run_js("console.log(JSON.stringify(getSummedPlayerStat({boxscore:{players:[]}},"
+                "'Nobody',['goals'])))")
+    assert r is None
+
+
+def test_every_nhl_nfl_prop_has_live_badge_keys():
+    """Derived wiring check: a prop the board can show must be readable live."""
+    src = open(_JS_PATH, encoding="utf-8").read()
+    block = _re.search(r"var PROP_STAT_KEY_BY_SPORT = \{.*?\n  \};", src, _re.S).group(0)
+    for sport in ("NHL", "NFL"):
+        for label in PROP_SERIES.get(sport, {}):
+            assert f'"{label}"' in block, f"{sport} {label} has no live-badge key"
+
+
+def test_live_badge_summary_url_is_not_a_hardcoded_sport_pair():
+    src = open(_JS_PATH, encoding="utf-8").read()
+    body = src[src.index("function applyPropCards("):]
+    body = body[:body.index("// ── Main refresh loop")]
+    assert 'sport === "NBA" ? "basketball/nba" : "baseball/mlb"' not in body
+    assert "ESPN[sport]" in body
+
+
+def test_nfl_touchdowns_never_count_passing_tds():
+    """Kalshi pays on TDs the player SCORES; a passing TD is the receiver's."""
+    from src.data.player_logs import STAT_COLUMNS
+    from src.data.prop_outcomes import NFL_STAT_KEY
+    assert "passingTouchdowns" not in STAT_COLUMNS["NFL"]["touchdowns"]
+    assert "passingTouchdowns" not in NFL_STAT_KEY["Touchdowns Over"]
+    src = open(_JS_PATH, encoding="utf-8").read()
+    nfl_td = _re.search(r'"Touchdowns Over":\s*\[(.*?)\]', src, _re.S).group(1)
+    assert "passingTouchdowns" not in nfl_td
