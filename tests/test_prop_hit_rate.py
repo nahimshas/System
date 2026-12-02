@@ -351,3 +351,84 @@ class TestTradableSides(unittest.TestCase):
             rows = kp.fetch_prop_ladder("NHL", games)
         self.assertEqual({r["side"] for r in rows}, {"No"},
                          "only the No side is inside the 55-97c price band here")
+
+
+# ---------------------------------------------------------------------------
+# Re-run merge identity  (Dec 1 2026)
+#
+# _prop_key used to be `player|prop_type`. On Kalshi's ladder that names a
+# player-stat, not a bet, so a subsequent run refreshed one bet INTO another:
+# side "No" kept, rung/probability/edge/signal taken from a "Yes" row. Every
+# number on the card came from a different bet, and nothing warned.
+# ---------------------------------------------------------------------------
+def _morning_prop(**kw):
+    base = {"player": "Mats Zuccarello", "prop_type": "Assists Over",
+            "sport": "NHL", "side": "No", "market_line": 1.0, "price": 0.66,
+            "model_prob": 0.875, "hit_count": 14, "games_played": 15,
+            "edge": 0.215, "edge_pct": 21.5, "confidence": "MEDIUM",
+            "commence_time": "2099-01-01T00:00:00Z",
+            "signals": ["Stayed under 1 in 14 of 15 games"]}
+    base.update(kw)
+    return base
+
+
+def _merge(morning, fresh, allow_replace=False):
+    from src.state.manager import merge_picks
+    state = {"singles": [], "parlays": [], "props": [dict(m) for m in morning],
+             "singles_display": []}
+    _, _, out, _ = merge_picks(state, [], [], fresh, all_fresh_singles=[],
+                               allow_replace=allow_replace)
+    return out
+
+
+def test_prop_key_includes_side_and_rung():
+    from src.state.manager import _prop_key
+    a = _morning_prop()
+    b = _morning_prop(side="Yes", market_line=2.0)
+    assert _prop_key(a) != _prop_key(b)
+
+
+def test_legacy_rows_without_side_still_match_each_other():
+    from src.state.manager import _prop_key
+    a = {"player": "X", "prop_type": "Points Over"}
+    assert _prop_key(a) == _prop_key(dict(a))
+
+
+def test_refresh_never_mixes_two_bets():
+    fresh = _morning_prop(side="Yes", market_line=2.0, price=0.58,
+                          model_prob=0.70, hit_count=7, games_played=9,
+                          edge=0.12, signals=["Hit 2+ in 7 of 9 games"])
+    out = _merge([_morning_prop()], [fresh])
+    assert len(out) == 1
+    p = out[0]
+    # Every field from the SAME bet — the morning one.
+    assert (p["side"], p["market_line"], p["price"], p["hit_count"],
+            p["model_prob"]) == ("No", 1.0, 0.66, 14, 0.875)
+    assert p["signals"][0].startswith("Stayed under")
+
+
+def test_refresh_of_same_bet_updates_price_and_record_together():
+    fresh = _morning_prop(price=0.62, edge=0.255, edge_pct=25.5,
+                          hit_count=15, games_played=16)
+    p = _merge([_morning_prop()], [fresh])[0]
+    assert (p["price"], p["hit_count"], p["games_played"]) == (0.62, 15, 16)
+
+
+def test_merge_fill_never_puts_one_player_on_the_card_twice():
+    morning = [_morning_prop()]
+    other_rung = _morning_prop(side="Yes", market_line=2.0, price=0.58)
+    new_player = _morning_prop(player="Evan Bouchard", side="Yes")
+    out = _merge(morning, [other_rung, new_player])
+    players = [p["player"] for p in out]
+    assert players.count("Mats Zuccarello") == 1
+    assert "Evan Bouchard" in players
+
+
+def test_replacement_never_picks_a_player_already_on_the_card():
+    morning = [_morning_prop(),
+               _morning_prop(player="Evan Bouchard", side="Yes", edge=0.05)]
+    # A much better Zuccarello rung must not replace Bouchard's slot.
+    better_zucc = _morning_prop(side="Yes", market_line=2.0, edge=0.40,
+                                confidence="HIGH")
+    out = _merge(morning, [better_zucc], allow_replace=True)
+    assert [p["player"] for p in out].count("Mats Zuccarello") == 1

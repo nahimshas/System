@@ -296,9 +296,32 @@ def _parlay_label(d) -> str:
 
 
 def _prop_key(d) -> str:
-    player = d["player"] if isinstance(d, dict) else d.player
+    """Identity of one prop BET, for refresh/replacement matching.
+
+    ⚠️ SIDE AND RUNG ARE PART OF THE IDENTITY. This key used to be
+    `player|prop_type` alone, which was correct while props came from a
+    sportsbook (one line per player-stat, so player+stat named a unique bet).
+    On Kalshi's ladder it is not: "Zuccarello: 1+ assists, No" and
+    "Zuccarello: 2+ assists, Yes" share player and prop_type but are opposite
+    bets at different thresholds.
+
+    With the old key, a subsequent run REFRESHED one into the other in place.
+    Measured on a reproduction: side stayed "No" while market_line, model_prob,
+    edge and the signal line all came from the Yes row, leaving a card that
+    read "No 2+ assists" at the old 66c price with the old 14/15 record and the
+    new 70% probability — every number from a different bet. Nothing warned,
+    because to the merge it was the same pick being updated.
+
+    Legacy rows predating the side field key as `player|prop_type||`, so they
+    still match each other and nothing stored before this change is orphaned.
+    """
+    get = (lambda k: d.get(k)) if isinstance(d, dict) else (lambda k: getattr(d, k, None))
+    player    = d["player"]    if isinstance(d, dict) else d.player
     prop_type = d["prop_type"] if isinstance(d, dict) else d.prop_type
-    return f"{player}|{prop_type}"
+    side = get("side") or ""
+    line = get("market_line")
+    line_s = f"{float(line):g}" if line is not None else ""
+    return f"{player}|{prop_type}|{side}|{line_s}"
 
 
 def _dedup_cached_singles(singles: List[Dict]) -> List[Dict]:
@@ -686,9 +709,14 @@ def merge_picks(
         # Replacement criteria (only when allow_replace=True):
         #   1. Confidence upgrade (MEDIUM → HIGH), OR
         #   2. Same confidence but meaningfully better edge (≥ 0.5 pp, same as singles)
+        # Players already holding a slot, other than the one being replaced.
+        _taken = {q.get("player") for q in locked_props if q is not prop} | {
+            (q.get("player") if isinstance(q, dict) else getattr(q, "player", None))
+            for q in final_props}
         best_new = next(
             (d for d in truly_new_props
              if id(d) not in used_new_props
+             and (d.get("player") if isinstance(d, dict) else getattr(d, "player", None)) not in _taken
              and (
                  _CONF_RANK.get(d["confidence"] if isinstance(d, dict) else d.confidence, 0) > prop_conf
                  or (d["edge"] if isinstance(d, dict) else getattr(d, "edge", 0.0)) > prop_edge + 0.005
@@ -734,6 +762,17 @@ def merge_picks(
                     "odds_display": fresh_d.get("odds_display", prop.get("odds_display", "")),
                     "confidence":   fresh_d.get("confidence",   prop.get("confidence")),
                 }
+                # Hit-rate selector fields. These MUST refresh alongside the
+                # numbers above: a card showing a new price against the old
+                # record is a bet nobody placed. `side` and `market_line` are
+                # part of _prop_key now, so a match here is the same bet and
+                # these can only have moved by a re-measure, never by a flip.
+                for _k in ("side", "price", "mid_price", "hit_count",
+                           "games_played", "hit_rate", "conservative_prob",
+                           "growth", "last_game_counted", "seasons_blended",
+                           "depth", "volume", "open_interest"):
+                    if _k in fresh_d:
+                        prop[_k] = fresh_d[_k]
             final_props.append(prop)
 
     # Fill remaining prop slots — only up to MAX_PROPS_PER_SPORT per sport.
@@ -742,15 +781,29 @@ def merge_picks(
     sport_counts = Counter(
         p.get("sport", "NBA") for p in final_props
     )
+    # ⚠️ One bet per PLAYER on the card. The selector enforces this when it
+    # builds a slate, but merge fills slots from a different pool and knew
+    # nothing about it — and now that _prop_key carries side and rung, two
+    # rungs of the same player-stat are distinct keys and would both be
+    # eligible. Five slots filled by two players is not five reads.
+    _players_on_card = {
+        (p.get("player") if isinstance(p, dict) else getattr(p, "player", None))
+        for p in final_props
+    }
     for d in truly_new_props:
         if id(d) not in used_new_props:
             sport = d.get("sport", "NBA") if isinstance(d, dict) else getattr(d, "sport", "NBA")
             if sport_counts[sport] >= MAX_PROPS_PER_SPORT:
                 continue
+            _who = d.get("player") if isinstance(d, dict) else getattr(d, "player", None)
+            if _who and _who in _players_on_card:
+                continue
             new_d = d if isinstance(d, dict) else prop_to_dict(d)
             final_props.append(new_d)
             sport_counts[sport] += 1
             used_new_props.add(id(d))
+            if _who:
+                _players_on_card.add(_who)
 
     if warnings:
         logger.info(f"State merge: {len(warnings)} substitution(s) / warning(s)")
