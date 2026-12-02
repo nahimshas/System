@@ -268,6 +268,11 @@ def fetch_props_for_games(sport: str, games: List[Dict[str, Any]],
 #: this is a venue limitation and not a modelling one. It still has to be
 #: honoured here: three of the five NBA props on the Dec 1 card were No sides.
 #:
+#: NHL and NFL were checked in the app the same day and ARE two-sided, so the
+#: restriction is NBA-specific and not a Kalshi-wide prop rule. That matters:
+#: 550 of NHL's 584 candidate rungs are No sides, so banning the side outright
+#: would have emptied the NHL card rather than halved it.
+#:
 #: Defaults to BOTH sides for any sport not listed, so adding a sport can
 #: never silently lose half its ladder. Keyed by sport as a PROPERTY map (like
 #: the three-way market map), not as a "which sports do we handle" list.
