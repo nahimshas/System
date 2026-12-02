@@ -276,6 +276,7 @@ only prices, joined by team within a ±2-day window.
   - ⚠️ **NBA is Yes-only** (`TRADABLE_SIDES` in `kalshi_props.py`): the user's broker refuses No on NBA
     props, and Kalshi still quotes `no_ask_dollars` — **the feed cannot reveal this**. NHL/NFL are
     user-verified two-sided. Unlisted sports default to both; ask the user before adding one.
+  - ⚠️ **Player names: always key with `player_logs.name_key()`** (lowercase + accents folded). Kalshi writes "Luka Dončić", ESPN "Luka Doncic"; a bare `.lower()` silently dropped every accented player (Dončić, Jokić + 4 more on Dec 2 2026).
   - ⚠️ **Rung grading:** Yes wins at `actual >= rung`, No at `actual < rung`. The legacy
     `actual > line` was off by one on every rung and inverted for No.
   - ⚠️ **`_prop_key` in `manager.py` is `player|prop_type|side|rung`.** As `player|prop_type` it let a
