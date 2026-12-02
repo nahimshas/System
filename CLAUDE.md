@@ -289,6 +289,10 @@ only prices, joined by team within a ±2-day window.
     (2027-01-20). The PWA prop card SHOWS both as information (`prop-matchup` row: 🟢/⚪/🔴 chip +
     "Matchup-adjusted N%"; reasons + multiplier parts in the dropdown) since Dec 2. When adding a prop input, add it to `prop_matchup._features` — same maintenance rule
     as the decision log. `PlayerLog.games` carries per-game opponent/venue/score/minutes/`date_et`.
+    Opponent factors come from **league-wide, current-season** logs (`player_logs.league_logs`, parallel,
+    ~35s/sport) and are split by **position group** (`POSITION_GROUPS`); the position factor drives
+    Option A + the flag (`opp_factor_used`), the general one is still logged. ⚠️ Slate-only factors
+    were noise (STL read −31% points slate-only vs +7% league-wide) — never go back to them.
   - Measured: edges are consistent with noise (sd ~9pp, ~20% clear +3pp by chance). Verdict from the
     Props vs Market tile — checkpoint `props_hit_rate_selection`, 2027-02-15. Don't retune before then.
   - Full wiring + "how to add props to a sport": project memory "🎯 PROPS v2".

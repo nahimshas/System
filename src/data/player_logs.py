@@ -126,6 +126,10 @@ DERIVED_STATS: Dict[str, Dict[str, Any]] = {
 _roster_cache: Dict[Tuple[str, str], Dict[str, str]] = {}
 _log_cache: Dict[Tuple[str, str], Optional["PlayerLog"]] = {}
 _slate_cache: Dict[Tuple[str, str], Dict[str, Any]] = {}
+#: (sport, athlete_id) -> ESPN position abbreviation / team id, filled by roster().
+_pos_cache: Dict[Tuple[str, str], str] = {}
+_team_of: Dict[Tuple[str, str], str] = {}
+_league_logs_cache: Dict[str, List["PlayerLog"]] = {}
 
 
 class PlayerLog:
@@ -239,6 +243,9 @@ def roster(sport: str, team_id: str) -> Dict[str, str]:
                 aid = a.get("id")
                 if nm and aid:
                     out[nm] = str(aid)
+                    _pos_cache[(sport.upper(), str(aid))] = str(
+                        (a.get("position") or {}).get("abbreviation") or "")
+                    _team_of[(sport.upper(), str(aid))] = str(team_id)
     _roster_cache[key] = out
     return out
 
@@ -405,7 +412,9 @@ def game_log(sport: str, athlete_id: str,
                         vals[stat] = v
                 if vals:
                     rows.append((day, vals))
-                    game_meta.append(_game_meta(meta, stats, idx, day, vals))
+                    _gm = _game_meta(meta, stats, idx, day, vals)
+                    _gm["season_idx"] = seasons_taken   # 1 = current season
+                    game_meta.append(_gm)
 
     if not rows:
         _log_cache[key] = None
@@ -467,8 +476,96 @@ def is_fresh(log: PlayerLog, team_last_game: Optional[str]) -> bool:
     return last >= team_last_game
 
 
+# ---------------------------------------------------------------------------
+# Positions + league-wide logs (Dec 2 2026, for position-specific opponent
+# factors in src/models/prop_matchup.py)
+# ---------------------------------------------------------------------------
+
+#: ESPN position abbreviation -> the group an opponent factor is measured for.
+#: A PROPERTY map per league. Positions mapped to None are never fetched for
+#: the league-wide sample (no prop is ever written on an offensive lineman).
+POSITION_GROUPS: Dict[str, Dict[str, Optional[str]]] = {
+    "NBA": {"G": "G", "PG": "G", "SG": "G", "F": "F", "SF": "F", "PF": "F", "C": "C"},
+    "NHL": {"C": "F", "LW": "F", "RW": "F", "F": "F", "D": "D", "G": "G"},
+    "NFL": {"QB": "QB", "RB": "RB", "FB": "RB", "WR": "WR", "TE": "TE"},
+    "MLB": {"SP": "P", "RP": "P", "P": "P", "C": "H", "1B": "H", "2B": "H",
+            "3B": "H", "SS": "H", "LF": "H", "CF": "H", "RF": "H", "DH": "H",
+            "OF": "H", "IF": "H"},
+}
+
+
+def position(sport: str, athlete_id: str) -> Optional[str]:
+    """ESPN position abbreviation, once that player's roster has been read."""
+    return _pos_cache.get((sport.upper(), str(athlete_id))) or None
+
+
+def position_group(sport: str, athlete_id: str) -> Optional[str]:
+    pos = position(sport, athlete_id)
+    return (POSITION_GROUPS.get(sport.upper()) or {}).get(pos or "")
+
+
+def league_team_ids(sport: str) -> List[str]:
+    path = espn_path(sport)
+    if not path:
+        return []
+    d = _get_json(f"https://site.api.espn.com/apis/site/v2/sports/{path}/teams")
+    out: List[str] = []
+    try:
+        for t in d["sports"][0]["leagues"][0]["teams"]:
+            tid = (t.get("team") or {}).get("id")
+            if tid:
+                out.append(str(tid))
+    except Exception:
+        pass
+    return out
+
+
+def league_logs(sport: str, workers: int = 8) -> List[Tuple["PlayerLog", Optional[str]]]:
+    """(log, position group) for every relevant player in the league, cached per run.
+
+    ⚠️ WHY LEAGUE-WIDE. Opponent factors were first built from tonight's
+    slate only (~130 NBA players). Split by position that leaves ~15
+    center-games per opponent — too few to read. The whole league roughly
+    triples it. Fetched in parallel; ~450 NBA / ~700 NHL / ~500 NFL logs.
+    Fails open to whatever was fetched — a partial sample is still a sample,
+    and the caller falls back to tonight's logs if this returns nothing.
+    """
+    sp = sport.upper()
+    if sp in _league_logs_cache:
+        return _league_logs_cache[sp]
+    groups = POSITION_GROUPS.get(sp) or {}
+    ids: List[Tuple[str, Optional[str]]] = []
+    try:
+        for tid in league_team_ids(sp):
+            for _nm, aid in roster(sp, tid).items():
+                g = groups.get(position(sp, aid) or "")
+                if g is not None:
+                    ids.append((aid, g))
+    except Exception as e:
+        logger.warning(f"{sp} league rosters failed: {e}")
+    out: List[Tuple[PlayerLog, Optional[str]]] = []
+    if ids:
+        from concurrent.futures import ThreadPoolExecutor
+        def _one(item):
+            aid, g = item
+            try:
+                return game_log(sp, aid), g
+            except Exception:
+                return None, g
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            for log, g in ex.map(_one, ids):
+                if log is not None:
+                    out.append((log, g))
+    logger.info(f"{sp} league-wide logs: {len(out)} of {len(ids)} players")
+    _league_logs_cache[sp] = out
+    return out
+
+
 def clear_caches() -> None:
     """Drop per-run caches (tests, or a long-lived process)."""
     _roster_cache.clear()
     _log_cache.clear()
+    _pos_cache.clear()
+    _team_of.clear()
+    _league_logs_cache.clear()
     _slate_cache.clear()

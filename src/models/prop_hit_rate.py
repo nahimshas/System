@@ -317,8 +317,21 @@ def _stamp_and_log(sport: str, games: List[Dict[str, Any]], game_date: Optional[
     by_game = {str(g.get("game") or g.get("game_id")): g for g in games}
     nick_to_tid = {str(n or "").strip().split(" ")[-1].lower(): tid
                    for tid, n in (team_names or {}).items()}
-    logs = {id(c["log"]): c["log"] for c in candidates}
-    opp_f = prop_matchup.opponent_factors(logs.values(), min_games=MIN_GAMES)
+    # League-wide logs (every relevant player, not just tonight's) so that the
+    # opponent factor — and its position split — rest on enough games. Falls
+    # back to tonight's candidates' logs if the league fetch yields nothing.
+    try:
+        league = player_logs.league_logs(sport)
+    except Exception as e:
+        logger.warning(f"{sport} league-wide logs failed, using tonight's only: {e}")
+        league = []
+    if league:
+        opp_f = prop_matchup.opponent_factors([lg for lg, _ in league], min_games=MIN_GAMES)
+        opp_f_pos = prop_matchup.opponent_factors_by_position(league, opp_f, min_games=MIN_GAMES)
+    else:
+        logs = {id(c["log"]): c["log"] for c in candidates}
+        opp_f = prop_matchup.opponent_factors(logs.values(), min_games=MIN_GAMES)
+        opp_f_pos = {}
 
     shown = {(p.player, p.prop_type, p.side, float(p.market_line)): i + 1
              for i, p in enumerate(picks)}
@@ -336,7 +349,9 @@ def _stamp_and_log(sport: str, games: List[Dict[str, Any]], game_date: Optional[
             opp_id = None
         feats = prop_matchup.candidate_features(
             sport, c["log"], row, by_game.get(str(row.get("game"))), is_home,
-            opp_id, team, opp, game_date, opp_f)
+            opp_id, team, opp, game_date, opp_f, opp_f_pos,
+            position=player_logs.position(sport, c.get("aid") or ""),
+            position_group=player_logs.position_group(sport, c.get("aid") or ""))
         # Option A re-applies both gates to the adjusted estimate.
         if "adj_model_prob" in feats:
             q_adj = feats["adj_model_prob"]
@@ -450,7 +465,7 @@ def select_props(sport: str, games: List[Dict[str, Any]],
         price = float(row["price"])
         ev = evaluate(h, n, price)
         _cand = {"row": row, "log": log, "h": h, "n": n, "ev": ev, "price": price,
-                 "tid": _tid, "passed_edge": False, "passed_pay": False}
+                 "tid": _tid, "aid": aid, "passed_edge": False, "passed_pay": False}
         candidates.append(_cand)
         # Both estimators against the mid. Logging only one of these flipped
         # the sign of the headline number between two runs of the same

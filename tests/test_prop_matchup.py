@@ -150,3 +150,48 @@ def test_selector_logs_every_candidate_without_changing_the_card():
 def test_main_grades_the_candidate_log():
     import src.main as m
     assert "_settle_prop_log(today)" in inspect.getsource(m)
+
+
+class TestPositionFactors:
+    def _games(self, opp, v, n, start=1):
+        return [_g(f"2026-11-{i:02d}", v, opp=opp) for i in range(start, start + n)]
+
+    def test_thin_split_stays_near_the_team_number(self):
+        # Centers score 50% more vs A over just 2 games; the team overall is 1.10.
+        center = _Log(self._games("A", 15, 2) + self._games("B", 10, 10, 3))
+        general = {"points": {"A": (1.10, 200)}}
+        f = pm.opponent_factors_by_position([(center, "C")], general, min_games=8)
+        val, n = f["points"][("A", "C")]
+        assert n == 2
+        assert 1.10 < val < 1.15          # pulled to 1.10, not to 1.0, not to 1.4
+
+    def test_last_season_is_excluded(self):
+        games = self._games("A", 30, 10)
+        for g in games:
+            g["season_idx"] = 2
+        games += self._games("B", 10, 10, 11)
+        f = pm.opponent_factors([_Log(games)], min_games=8)
+        assert "A" not in f.get("points", {})
+
+    def test_flag_uses_position_factor_when_present(self, monkeypatch):
+        monkeypatch.setattr(pm, "injuries", lambda s: {})
+        games = [_g(f"2026-11-{i:02d}", 12) for i in range(1, 15)]
+        row = {"player": "X Y", "stat": "points", "threshold": 10, "side": "Yes"}
+        general = {"points": {"1": (1.00, 300)}}
+        pos = {"points": {("1", "C"): (1.20, 60)}}
+        f = pm.candidate_features("NBA", _Log(games), row, None, None, "1", "A", "B",
+                                  "2026-12-01", general, pos, position="C", position_group="C")
+        assert f["opp_factor"] == 1.00 and f["opp_factor_pos"] == 1.20
+        assert f["opp_factor_used"] == 1.20 and f["opp_factor_source"] == "position"
+        assert any("to centers" in r for r in f["flag_reasons"])
+        assert f["adj_parts"]["opp"] == 1.15          # clamped part
+        # no split -> general drives it
+        f2 = pm.candidate_features("NBA", _Log(games), row, None, None, "1", "A", "B",
+                                   "2026-12-01", general, {}, position="C", position_group="C")
+        assert f2["opp_factor_source"] == "general" and f2["opp_factor_used"] == 1.00
+
+
+def test_position_groups_cover_every_prop_league():
+    from src.data.player_logs import POSITION_GROUPS
+    from src.data.kalshi_props import PROP_SERIES
+    assert set(PROP_SERIES) <= set(POSITION_GROUPS)

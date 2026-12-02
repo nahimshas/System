@@ -59,6 +59,14 @@ FLAG_PACE = 0.04       # pace ratio beyond 1 +- this counts
 FLAG_ROLE = 0.10       # last-5 minutes vs season beyond 1 +- this counts
 
 _UA = {"User-Agent": "Mozilla/5.0"}
+
+#: Wording for the position group in the flag reasons.
+_GROUP_WORDS = {
+    ("NBA", "G"): "guards", ("NBA", "F"): "forwards", ("NBA", "C"): "centers",
+    ("NHL", "F"): "forwards", ("NHL", "D"): "defensemen", ("NHL", "G"): "goalies",
+    ("NFL", "QB"): "QBs", ("NFL", "RB"): "running backs", ("NFL", "WR"): "receivers",
+    ("NFL", "TE"): "tight ends", ("MLB", "P"): "pitchers", ("MLB", "H"): "hitters",
+}
 _injury_cache: Dict[str, Dict[str, List[Tuple[str, str]]]] = {}
 
 # Stats where a proportional multiplier is meaningless (binary/derived counts).
@@ -108,6 +116,12 @@ def injuries(sport: str) -> Dict[str, List[Tuple[str, str]]]:
 
 # ── Opponent factors ─────────────────────────────────────────────────────────
 
+def _current_season(games: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Opponent factors use THIS season only: last season's opponents had
+    different rosters. Rows without a season tag (older callers) are kept."""
+    return [g for g in games if g.get("season_idx", 1) == 1]
+
+
 def opponent_factors(logs: Iterable[Any], min_games: int = 8
                      ) -> Dict[str, Dict[str, Tuple[float, int]]]:
     """{stat: {opp_id: (factor, n_games)}} from every log fetched this run.
@@ -121,7 +135,7 @@ def opponent_factors(logs: Iterable[Any], min_games: int = 8
     """
     acc: Dict[str, Dict[str, List[float]]] = {}
     for log in logs:
-        games = getattr(log, "games", None) or []
+        games = _current_season(getattr(log, "games", None) or [])
         if len(games) < min_games:
             continue
         stats = set()
@@ -151,6 +165,57 @@ def opponent_factors(logs: Iterable[Any], min_games: int = 8
             raw = sv / smu
             w = n / (n + OPP_PRIOR_GAMES)
             out.setdefault(st, {})[opp] = (round(1.0 + (raw - 1.0) * w, 4), n)
+    return out
+
+
+def opponent_factors_by_position(
+        pairs: Iterable[Tuple[Any, Optional[str]]],
+        general: Dict[str, Dict[str, Tuple[float, int]]],
+        min_games: int = 8,
+) -> Dict[str, Dict[Tuple[str, str], Tuple[float, int]]]:
+    """{stat: {(opp_id, group): (factor, n_games)}} — e.g. how CENTERS do vs NOP.
+
+    Same ratio-of-sums as opponent_factors, split by the player's position
+    group, but shrunk toward that opponent's GENERAL factor rather than 1.0:
+    a thin split (a few center-games) stays near the team's overall number
+    and only moves away as games accumulate. Built from league-wide logs
+    (player_logs.league_logs) so each split has enough games to say anything.
+    """
+    acc: Dict[str, Dict[Tuple[str, str], List[float]]] = {}
+    for log, grp in pairs:
+        if not grp:
+            continue
+        games = _current_season(getattr(log, "games", None) or [])
+        if len(games) < min_games:
+            continue
+        stats = set()
+        for g in games:
+            stats.update((g.get("vals") or {}).keys())
+        for st in stats:
+            vals = [g["vals"][st] for g in games if st in (g.get("vals") or {})]
+            if len(vals) < min_games:
+                continue
+            mu = statistics.mean(vals)
+            if mu <= 0:
+                continue
+            for g in games:
+                v = (g.get("vals") or {}).get(st)
+                opp = g.get("opp_id")
+                if v is None or not opp:
+                    continue
+                a = acc.setdefault(st, {}).setdefault((opp, grp), [0.0, 0.0, 0])
+                a[0] += v
+                a[1] += mu
+                a[2] += 1
+    out: Dict[str, Dict[Tuple[str, str], Tuple[float, int]]] = {}
+    for st, by in acc.items():
+        for (opp, grp), (sv, smu, n) in by.items():
+            if smu <= 0:
+                continue
+            raw = sv / smu
+            prior = ((general.get(st) or {}).get(opp) or (1.0, 0))[0]
+            f = (n * raw + OPP_PRIOR_GAMES * prior) / (n + OPP_PRIOR_GAMES)
+            out.setdefault(st, {})[(opp, grp)] = (round(f, 4), n)
     return out
 
 
@@ -233,18 +298,27 @@ def candidate_features(sport: str, log: Any, row: Dict[str, Any],
                        opp_id: Optional[str], player_team: str, opponent: str,
                        game_date: Optional[str],
                        opp_factors: Dict[str, Dict[str, Tuple[float, int]]],
+                       opp_factors_pos: Optional[Dict[str, Dict[Tuple[str, str], Tuple[float, int]]]] = None,
+                       position: Optional[str] = None,
+                       position_group: Optional[str] = None,
                        ) -> Dict[str, Any]:
     """Every matchup number for one candidate. Fails open to {}."""
     try:
-        return _features(sport, log, row, game, is_home, opp_id, player_team,
-                         opponent, game_date, opp_factors)
+        pf = None
+        if opp_factors_pos and position_group and opp_id:
+            pf = (opp_factors_pos.get(row.get("stat")) or {}).get((opp_id, position_group))
+        f = _features(sport, log, row, game, is_home, opp_id, player_team,
+                      opponent, game_date, opp_factors, pf, position_group)
+        f["position"] = position
+        f["position_group"] = position_group
+        return f
     except Exception as e:
         logger.debug(f"matchup features failed for {row.get('player')}: {e}")
         return {}
 
 
 def _features(sport, log, row, game, is_home, opp_id, player_team, opponent,
-              game_date, opp_factors):
+              game_date, opp_factors, pos_factor=None, group=None):
     sport = sport.upper()
     stat = row["stat"]
     rung = float(row["threshold"])
@@ -295,6 +369,17 @@ def _features(sport, log, row, game, is_home, opp_id, player_team, opponent,
     of = (opp_factors.get(stat) or {}).get(opp_id or "")
     if of:
         f["opp_factor"], f["opp_factor_games"] = of
+    # ⚠️ The factor that DRIVES Option A and the flag (user's call, Dec 2
+    # 2026): the POSITION-specific one ("how do centers do vs NOP") when it
+    # exists, else the general one. Both are recorded so the checkpoint can
+    # still compare them. The position split is already shrunk toward the
+    # team's general factor, so a thin split cannot swing the flag alone.
+    if pos_factor:
+        f["opp_factor_pos"], f["opp_factor_pos_games"] = pos_factor
+    eff = pos_factor or of
+    if eff:
+        f["opp_factor_used"] = eff[0]
+        f["opp_factor_source"] = "position" if pos_factor else "general"
 
     # ── Split records at THIS line ──
     def _put(name, hn):
@@ -329,7 +414,7 @@ def _features(sport, log, row, game, is_home, opp_id, player_team, opponent,
     f["opponents_out"] = sum(1 for n, s in theirs if s.lower() == "out")
 
     # ── Option A: matchup-adjusted record ──
-    opp_part = _clamp(f.get("opp_factor", 1.0), PART_CLAMP)
+    opp_part = _clamp(f.get("opp_factor_used", 1.0), PART_CLAMP)
     pace_part = _clamp(f.get("pace_ratio", 1.0), PART_CLAMP)
     role_part = _clamp(f.get("minutes_trend", 1.0), PART_CLAMP)
     m = 1.0 if stat in _NO_SCALE_STATS else _clamp(opp_part * pace_part * role_part, TOTAL_CLAMP)
@@ -369,11 +454,17 @@ def _features(sport, log, row, game, is_home, opp_id, player_team, opponent,
             _vote(False, True, "", f"{txt} — starters may sit late")
     if f.get("back_to_back") and sport in ("NBA", "NHL"):
         _vote(False, True, "", "second night of a back-to-back")
-    if "opp_factor" in f:
-        of_ = f["opp_factor"]
+    if "opp_factor_used" in f:
+        of_ = f["opp_factor_used"]
+        _st = stat.replace('_', ' ')
+        _grp = (_GROUP_WORDS.get((sport, group), "his position")
+                if f.get("opp_factor_source") == "position" else None)
+        _pct = f"{(of_ - 1) * 100:+.0f}%"
         _vote(of_ >= 1 + FLAG_OPP, of_ <= 1 - FLAG_OPP,
-              f"opponent gives up {(of_ - 1) * 100:+.0f}% {stat.replace('_', ' ')}",
-              f"opponent holds {stat.replace('_', ' ')} to {(of_ - 1) * 100:+.0f}%")
+              (f"opponent gives up {_pct} {_st} to {_grp}" if _grp
+               else f"opponent gives up {_pct} {_st}"),
+              (f"opponent holds {_grp}' {_st} to {_pct}" if _grp
+               else f"opponent holds {_st} to {_pct}"))
     if "pace_ratio" in f:
         pr = f["pace_ratio"]
         _vote(pr >= 1 + FLAG_PACE, pr <= 1 - FLAG_PACE,
