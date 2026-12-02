@@ -13,8 +13,9 @@ natural comparison is how often that player has actually cleared 25 this
 season.
 
   h / n            raw hit rate at that exact rung (logged, not used)
-  h / (n + 1)      the probability we bet on — "add one miss" — and the GATE
-  Kelly growth G   what RANKS the card
+  h / (n + 1)      the probability we bet on — "add one miss" — the GATE
+                   (vs price) AND the primary RANK key (Dec 2 2026)
+  Kelly growth G   tie-breaker rank key (was the sole rank key Dec 1-2)
   Wilson LB(z=1)   logged as a diagnostic only — NOT a filter, NOT a rank key
 
 Adding one miss is the user's own formulation and lands within 0.002 of the
@@ -42,6 +43,11 @@ worse evidence by any reading. On the first live board this put FOUR perfect
 streaks on the five-slot NBA card, every one of them pinned at 0.950. The
 bound is still computed and persisted, because it is a useful diagnostic for
 later analysis — it just does not decide anything.
+
+⚠️ DEC 2 2026 — USER'S SPEC: RANK BY h/(n+1) FIRST, GROWTH SECOND.
+The section below explains why growth beat edge; the user then chose the
+one-miss-added probability itself as the primary key, growth breaking ties.
+Do not revert to growth-only or edge — use rank_key().
 
 ⚠️ WHY KELLY GROWTH RANKS AND NOT EDGE (changed Dec 1 2026).
 Edge is EV per CONTRACT, so it treats "+17pp at 78%" and "+17pp at 60%" as
@@ -174,6 +180,34 @@ def kelly_growth(q: float, price: float) -> float:
         return float("-inf")
 
 
+def _rank_tuple(model_prob, growth) -> Tuple[float, float]:
+    try:
+        q = float(model_prob)
+    except (TypeError, ValueError):
+        q = 0.0
+    try:
+        g = float(growth)
+    except (TypeError, ValueError):
+        g = float("-inf")
+    # Rounded so two equal records (15/16 vs 15/16) tie exactly and fall
+    # through to growth instead of differing in the 15th decimal place.
+    return (round(q, 6), g)
+
+
+def rank_key(prop) -> Tuple[float, float]:
+    """THE props ordering — higher is better. Sort with reverse=True.
+
+    User's spec (Dec 2 2026): order by the "add one miss" probability
+    h/(n+1) (stored as `model_prob`), then by Kelly growth. This replaced
+    growth-only ranking. Every place that orders props — the selector's top 5,
+    the re-run merge in manager.py and the page in generator.py — goes through
+    this one function; the page previously sorted by HIGH/MEDIUM then edge, a
+    leftover from the projection model, and silently reordered the card.
+    """
+    get = prop.get if isinstance(prop, dict) else (lambda k, d=None: getattr(prop, k, d))
+    return _rank_tuple(get("model_prob", 0.0), get("growth", None))
+
+
 def evaluate(h: int, n: int, price: float) -> Dict[str, float]:
     """The three estimates plus the edges, for one (h, n, price)."""
     hit_rate = (h / n) if n else 0.0
@@ -186,10 +220,11 @@ def evaluate(h: int, n: int, price: float) -> Dict[str, float]:
         "conservative_prob": q,
         "edge":              p_bet - price,
         "growth":            g,
-        # The RANK key. `edge` remains the GATE, so the two have different
-        # jobs and are both named for what they do — the previous bug was a
-        # `score` whose relationship to `edge` was undocumented.
-        "score":             g,
+        # The RANK key (user's spec, Dec 2 2026): the "add one miss"
+        # probability first, Kelly growth only to break ties. `edge` remains
+        # the GATE, so the two have different jobs. Built by rank_key() so the
+        # selector, the re-run merge and the page can never disagree.
+        "score":             _rank_tuple(p_bet, g),
     }
 
 
@@ -371,8 +406,8 @@ def select_props(sport: str, games: List[Dict[str, Any]],
             f"({price*100:.0f}% implied)",
             f"With one miss added: {h} of {n + 1} = {ev['model_prob']*100:.0f}% "
             f"vs {price*100:.0f}% price",
-            f"Ranked on growth score {ev['growth']:.4f} "
-            f"(favours high-probability picks over bigger but shakier edges)",
+            f"Ranked by the one-miss-added chance, then growth score "
+            f"{ev['growth']:.4f}",
         ]
         if blended == 2:
             pick.signals.append("Sample includes last season (thin this year)")
@@ -413,7 +448,7 @@ def select_props(sport: str, games: List[Dict[str, Any]],
             f"Last {len(_recent)} games: {', '.join(_recent)} {_stat_lbl} "
             f"({_recent_hits} of {len(_recent)} {'under' if row['side'] == 'No' else 'hit'})",
             f"Average: {avg:g} {_stat_lbl} per game",
-            f"Growth score {ev['growth']:.3f} — how the top 5 is ranked",
+            f"Growth score {ev['growth']:.3f} — tie-breaker after the one-miss-added chance",
         ]
         if log.last_game_date:
             pick.context.append(f"Includes games through {log.last_game_date}")
@@ -432,7 +467,7 @@ def select_props(sport: str, games: List[Dict[str, Any]],
     # rotation surprise moves all three together. This mirrors the house rule
     # already applied to games (MAX_BUDGET_BETS_PER_GAME = 1, and one pick per
     # game on the watchlist tiles).
-    ranked = sorted(best.values(), key=lambda t: -t[0])
+    ranked = sorted(best.values(), key=lambda t: t[0], reverse=True)
     picks: List[PropPick] = []
     used_players: set = set()
     for _score, pick in ranked:

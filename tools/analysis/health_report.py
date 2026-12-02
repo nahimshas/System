@@ -61,9 +61,8 @@ def check_bankroll():
         bj = _load("state/bankroll.json")
         br = bj["bankroll"]
         hist = _load("state/history.json")
-        pnl = sum(float(e.get("actual_pnl", 0) or 0)
-                  for e in hist if e.get("result") in ("WON", "LOST", "PUSH"))
-        correct = max(10.0, round(100.0 + pnl, 2))
+        from src.state.bankroll import ledger_bankroll
+        correct, _pnl = ledger_bankroll(hist)
         drift = round(br - correct, 2)
         in_transit = False
         m = re.search(r"After (\d{4}-\d{2}-\d{2})", bj.get("note", ""))

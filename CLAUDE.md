@@ -263,9 +263,11 @@ only prices, joined by team within a ±2-day window.
   NBA/MLB/NFL/NHL `fetch_props()` all return `prop_hit_rate.select_props(...)`: every Kalshi rung and
   side (`kalshi_props.fetch_prop_ladder`) is scored against the player's ESPN game log
   (`player_logs.py`). Estimate `h/(n+1)` (the user's "add one game, one miss"); gate estimate − price
-  ≥ 3pp, ≥ 8 games, log must include the player's **team's** last completed game; **rank by Kelly
-  growth** (the user's spec — NOT edge, NOT the Wilson bound; both were tried and both inverted the
-  order, pinned by tests); one pick per player; top 5 per tab.
+  ≥ 3pp, ≥ 8 games, log must include the player's **team's** last completed game; **rank by
+  `h/(n+1)` first, Kelly growth as tie-breaker** (user's spec Dec 2 2026; was growth-only Dec 1) via
+  `prop_hit_rate.rank_key()` — the ONE ordering used by the selector, the re-run merge and the page
+  (the page used to re-sort by HIGH/MEDIUM then edge). Never edge, never the Wilson bound; one pick
+  per player; top 5 per tab.
   - **User decisions, do not reverse:** hit rate IS the selector; depth/volume are logged, never
     selecting; no "experimental" labels or new tabs; Analytics tile "Props vs Market".
   - ⚠️ **NBA is Yes-only** (`TRADABLE_SIDES` in `kalshi_props.py`): the user's broker refuses No on NBA
@@ -352,6 +354,7 @@ Captures, for EVERY analyzed game, BOTH sides of EVERY market (made **and reject
 
 - **⚠️ HARDCODED SPORT LISTS ARE THE #1 RECURRING BUG.** Five broke in one week (Sep 2026): the `ESPN` map and `SCOREBOARD_SOURCES` in `_report_js.html`, the per-sport settle blocks and `load_watchlist_performance` tuple in `outcome_checker.py`, and `MAIN_SPORTS` in `shadow_log.py`. **Every one failed silently** — a sport that is never polled, settled, or counted looks exactly like a sport with no games. All five are now DERIVED; keep them that way. **Treat any literal set/tuple of sport names as a bug until proven otherwise, and grep for CONSUMERS, not just maps** — adding a key that nothing reads fixes nothing.
 - **⚠️ VERIFY ON LIVE DATA, NOT BY READING CODE.** Three fixes in Sep 2026 looked correct in the diff and were wrong in production. The CFB logo fix was caught only by loading the page and counting `<img>` elements; the NFL settlement gap only by querying the shadow log. A passing diff is not evidence — check the artefact. (Corollary from Aug 26: verifying a module in isolation does not verify its call site.)
+- **Bankroll = `BANKROLL_RESET_AMOUNT` + P&L since `BANKROLL_RESET_DATE`** (`src/config/base.py`; user reset it to $100 on Dec 2 2026 after it had sat at the $10 floor, where no stake bought a contract and the card was empty). `bankroll.ledger_bankroll()` is the one formula (morning reconcile + health drift check). A reset = change those two constants — editing `state/bankroll.json` alone is undone next morning.
 - **Parlays size off the rolling bankroll** (`main._rolling_bankroll()`); `build_parlays(singles, bankroll)` and `parlay_kelly(..., budget)` have NO default on purpose — the old `DAILY_BUDGET` default sized every parlay as if the bankroll were $100 (fixed Dec 1 2026).
 - **Spreads must be HALF-POINT** — Kalshi/Robinhood contracts are binary, so no whole-number line exists. `half_point_line()` in `edge_finder.py` snaps and **reprices both sides**. ⚠️ A half point is not necessarily a *listed* point: NFL has no 8.5/12.5/15.5 rung, so an unbuyable line can still reach the card (it warns). Grading uses our stored line, so an unbuyable line can log a result that does not match what the user actually bet.
 - `report.html` is ~3100 lines. Always use `offset` and `limit` when reading it — never read the whole file.

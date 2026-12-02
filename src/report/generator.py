@@ -650,13 +650,19 @@ def build_report(
         remaining = MAX_PROPS_PER_SPORT - len(locked)
         if remaining <= 0:
             return locked[:MAX_PROPS_PER_SPORT]
+        # ⚠️ ONE ordering for props: prop_hit_rate.rank_key ("add one miss"
+        # probability, then growth). This used to sort HIGH/MEDIUM then edge —
+        # a projection-model leftover that silently reordered the card the
+        # selector had ranked (Dec 2 2026: a MEDIUM label sent the #2 pick to
+        # the bottom). Locked props are ranked by the same key, not pinned on top.
+        from src.models.prop_hit_rate import rank_key as _prop_rank
         fresh = sorted(
             [p for p in _props_pool
              if p.get("sport") == sport
              and f"{p.get('player')}|{p.get('prop_type')}" not in _locked_prop_keys],
-            key=lambda p: (0 if p.get("confidence") == "HIGH" else 1, -p.get("edge_pct", 0)),
+            key=_prop_rank, reverse=True,
         )[:remaining]
-        return locked + fresh
+        return sorted(locked + fresh, key=_prop_rank, reverse=True)
 
     # ⚠️ DERIVED from the registry, not a hand-written list of sports with
     # props. A literal tuple here is the exact shape that has broken five

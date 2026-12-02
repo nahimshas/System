@@ -295,6 +295,21 @@ def _parlay_label(d) -> str:
     return d["label"] if isinstance(d, dict) else d.label
 
 
+def _prop_beats(new_key, old_key, margin: float = 0.005) -> bool:
+    """Does a fresh prop earn an existing pregame prop's slot on a re-run?
+
+    Keys come from prop_hit_rate.rank_key: (one-miss-added prob, growth).
+    A higher probability must clear `margin` (0.5pp, the same hysteresis the
+    singles use) so a re-run does not churn the card over rounding; at an
+    equal probability the higher growth wins.
+    """
+    nq, ng = new_key
+    oq, og = old_key
+    if nq > oq + margin:
+        return True
+    return abs(nq - oq) < 1e-9 and ng > og
+
+
 def _prop_key(d) -> str:
     """Identity of one prop BET, for refresh/replacement matching.
 
@@ -669,11 +684,9 @@ def merge_picks(
     # from a previous bug.  Priority: locked > confidence > edge.
     _sport_tally = Counter(p.get("sport", "NBA") for p in locked_props)
     if any(v > MAX_PROPS_PER_SPORT for v in _sport_tally.values()):
-        locked_props.sort(key=lambda p: (
-            0 if p.get("locked") else 1,
-            -_CONF_RANK.get(p.get("confidence", "MEDIUM"), 1),
-            -p.get("edge", 0.0),
-        ))
+        from src.models.prop_hit_rate import rank_key as _prop_rank
+        locked_props.sort(key=_prop_rank, reverse=True)
+        locked_props.sort(key=lambda p: 0 if p.get("locked") else 1)  # stable
         _seen_sports: Counter = Counter()
         _trimmed: List[Dict] = []
         for p in locked_props:
@@ -692,19 +705,16 @@ def merge_picks(
     new_prop_map = {_prop_key(d): d for d in new_props}
 
     truly_new_props = [d for d in new_props if _prop_key(d) not in locked_prop_keys]
-    truly_new_props.sort(
-        key=lambda d: (
-            -_CONF_RANK.get(d["confidence"] if isinstance(d, dict) else d.confidence, 0),
-            -(d["edge"] if isinstance(d, dict) else getattr(d, "edge", 0.0)),
-        ),
-    )
+    # ⚠️ Props order by prop_hit_rate.rank_key ("add one miss" probability,
+    # then growth) — the user's spec since Dec 2 2026. The HIGH/MEDIUM-then-
+    # edge ordering that used to live here was a projection-model leftover.
+    from src.models.prop_hit_rate import rank_key as _prop_rank
+    truly_new_props.sort(key=_prop_rank, reverse=True)
 
     final_props: List[Dict] = list(started_pr)
     used_new_props: set = set()
 
     for prop in pregame_pr:
-        prop_conf = _CONF_RANK.get(prop.get("confidence", "MEDIUM"), 1)
-        prop_edge = prop.get("edge", 0.0)
 
         # Replacement criteria (only when allow_replace=True):
         #   1. Confidence upgrade (MEDIUM → HIGH), OR
@@ -717,21 +727,16 @@ def merge_picks(
             (d for d in truly_new_props
              if id(d) not in used_new_props
              and (d.get("player") if isinstance(d, dict) else getattr(d, "player", None)) not in _taken
-             and (
-                 _CONF_RANK.get(d["confidence"] if isinstance(d, dict) else d.confidence, 0) > prop_conf
-                 or (d["edge"] if isinstance(d, dict) else getattr(d, "edge", 0.0)) > prop_edge + 0.005
-             )),
+             and _prop_beats(_prop_rank(d), _prop_rank(prop))),
             None,
         ) if allow_replace else None
 
         if best_new:
             new_d = best_new if isinstance(best_new, dict) else prop_to_dict(best_new)
-            new_conf = new_d["confidence"]
-            new_edge = new_d.get("edge", 0.0)
+            _nq, _oq = _prop_rank(new_d)[0], _prop_rank(prop)[0]
             reason = (
-                "Confidence upgrade to HIGH"
-                if _CONF_RANK.get(new_conf, 0) > prop_conf
-                else f"Better edge: {new_edge*100:.1f}% vs {prop_edge*100:.1f}%"
+                f"Higher chance with one miss added: {_nq*100:.1f}% vs {_oq*100:.1f}%"
+                if _nq > _oq else "Same chance, higher growth score"
             )
             warnings.append({
                 "type": "prop_replaced",

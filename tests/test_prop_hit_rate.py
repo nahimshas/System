@@ -61,13 +61,70 @@ class TestEstimator:
         assert better["score"] > shorter["score"], \
             "a 19/20 record must outrank an 8-game perfect streak"
 
-    def test_rank_key_is_kelly_growth_not_edge(self):
-        """Edge GATES, growth RANKS. They are different numbers with different
-        jobs; the earlier bug was a `score` whose relation to `edge` was
-        undocumented, so the ranking could contradict the estimator unseen."""
+    def test_rank_key_is_one_miss_prob_then_growth(self):
+        """User's spec (Dec 2 2026): rank by h/(n+1) first, Kelly growth only
+        to break ties. Edge still GATES and never ranks."""
         ev = evaluate(19, 19, 0.76)
-        assert ev["score"] == pytest.approx(ev["growth"])
-        assert ev["score"] != pytest.approx(ev["edge"])
+        assert ev["score"] == (pytest.approx(19 / 20), pytest.approx(ev["growth"]))
+        # Higher one-miss-added probability wins even on a lower growth score.
+        a = evaluate(20, 20, 0.79)   # 0.952, smaller edge
+        b = evaluate(15, 15, 0.73)   # 0.9375, bigger growth
+        assert b["growth"] > a["growth"]
+        assert a["score"] > b["score"]
+        # Equal probability -> growth decides.
+        cheap, dear = evaluate(15, 15, 0.70), evaluate(15, 15, 0.80)
+        assert cheap["score"][0] == dear["score"][0]
+        assert cheap["score"] > dear["score"]
+
+    def test_rank_key_reads_dicts_and_objects_alike(self):
+        from src.models.prop_hit_rate import rank_key
+        from types import SimpleNamespace
+        d = {"model_prob": 0.9, "growth": 0.05}
+        o = SimpleNamespace(model_prob=0.9, growth=0.05)
+        assert rank_key(d) == rank_key(o) == (0.9, 0.05)
+        assert rank_key({"model_prob": 0.9}) < rank_key(d)   # missing growth ranks last
+
+
+class TestPropDisplayOrder:
+    """The page must show props in rank_key order. It used to re-sort by
+    HIGH/MEDIUM then edge — Dec 2 2026 that sent Duncan Robinson (#2 by
+    growth, MEDIUM label) to the bottom of the NBA tab."""
+
+    def _props(self):
+        mk = lambda name, q, g, conf, edge: {
+            "sport": "NBA", "player": name, "prop_type": "Points Over",
+            "model_prob": q, "growth": g, "confidence": conf,
+            "edge": edge, "edge_pct": edge * 100, "locked": False}
+        return [mk("Wolf", 0.9375, 0.143, "HIGH", 0.208),
+                mk("Johnson", 0.8696, 0.106, "HIGH", 0.200),
+                mk("NAW", 0.9524, 0.107, "HIGH", 0.162),
+                mk("Robinson", 0.9286, 0.139, "MEDIUM", 0.209),
+                mk("KAT", 0.9524, 0.110, "HIGH", 0.162)]
+
+    def test_generator_orders_by_rank_key(self):
+        import inspect
+        from src.report import generator
+        src = inspect.getsource(generator)
+        assert "rank_key as _prop_rank" in src
+        assert 'p.get("confidence") == "HIGH" else 1, -p.get("edge_pct"' not in src
+
+    def test_expected_order(self):
+        from src.models.prop_hit_rate import rank_key
+        order = [p["player"] for p in sorted(self._props(), key=rank_key, reverse=True)]
+        assert order == ["KAT", "NAW", "Wolf", "Robinson", "Johnson"]
+
+    def test_merge_fills_slots_in_rank_order(self):
+        from src.state import manager
+        _s, _p, props, _w = manager.merge_picks(
+            {"props": []}, [], [], self._props(), allow_replace=True)
+        assert [p["player"] for p in props] == ["KAT", "NAW", "Wolf", "Robinson", "Johnson"]
+
+    def test_merge_replacement_rule(self):
+        from src.state.manager import _prop_beats
+        assert _prop_beats((0.95, 0.01), (0.94, 0.20))        # +1pp beats growth
+        assert not _prop_beats((0.943, 0.50), (0.94, 0.01))   # under 0.5pp: keep
+        assert _prop_beats((0.94, 0.20), (0.94, 0.10))        # tie -> growth
+        assert not _prop_beats((0.94, 0.10), (0.94, 0.10))
 
     def test_growth_prefers_high_probability_over_bigger_shakier_edge(self):
         """The property the spec asked for and ranking-by-edge destroyed:

@@ -52,6 +52,16 @@ SPORT_ACTIVE_MONTHS = {
 
 # --- Betting parameters ---
 DAILY_BUDGET: float = float(os.environ.get("DAILY_BUDGET", "100"))
+# ⚠️ BANKROLL RESET (user's decision, Dec 2 2026). The morning reconcile
+# recomputes the bankroll from the ledger, so writing $100 into
+# state/bankroll.json alone is undone next morning. The bankroll is instead
+# BANKROLL_RESET_AMOUNT + P&L of every settled record dated on/after
+# BANKROLL_RESET_DATE. history.json keeps every record — all-time P&L and
+# every results panel are unchanged; only the sizing base moved. Before the
+# reset the bankroll sat at the $10 floor (all-time P&L -$122.13), where no
+# Kelly stake bought one contract and the card was empty.
+BANKROLL_RESET_DATE: str = "2026-12-02"
+BANKROLL_RESET_AMOUNT: float = 100.0
 ROBINHOOD_COMMISSION: float = 0.02   # $0.02 per contract bought
 # ⚠️ QUARTER Kelly since Nov 27 2026 (was 0.50 = half Kelly).
 # Kelly sizes a bet off a KNOWN edge. Measured over 261 budget picks since
