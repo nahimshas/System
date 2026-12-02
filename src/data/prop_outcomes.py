@@ -84,7 +84,9 @@ def _name_match(a: str, b: str) -> bool:
     Flexible name match — handles full names, partial first-initial abbreviations,
     and last-name-only comparisons.  Case-insensitive.
     """
-    a, b = a.lower().strip(), b.lower().strip()
+    # Accents folded: Kalshi says "Dončić", ESPN's box score "Doncic".
+    from src.data.player_logs import name_key
+    a, b = name_key(a), name_key(b)
     if a == b:
         return True
     a_parts, b_parts = a.split(), b.split()

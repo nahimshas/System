@@ -224,6 +224,21 @@ def slate(sport: str, game_date: str) -> Dict[str, Any]:
     return out
 
 
+def name_key(name: Any) -> str:
+    """The ONE way to key a player by name: lowercased, accents folded.
+
+    ⚠️ Kalshi writes "Luka Dončić" / "Nikola Jokić"; ESPN's roster writes
+    "Luka Doncic". Keyed on .lower() alone, every accented player was silently
+    dropped from props (found Dec 2 2026: Dončić, Jokić, Dëmin, González,
+    Diabaté, Slafkovský — six on one slate, two of them MVP-level). Same fold
+    as kalshi_pricing._cfb_norm. Use this for EVERY name lookup.
+    """
+    import unicodedata
+    s = unicodedata.normalize("NFKD", str(name or ""))
+    s = "".join(c for c in s if not unicodedata.combining(c))
+    return " ".join(s.strip().lower().split())
+
+
 def roster(sport: str, team_id: str) -> Dict[str, str]:
     """{lowercased full name: espn athlete id} for one team."""
     key = (sport.upper(), str(team_id))
@@ -239,7 +254,7 @@ def roster(sport: str, team_id: str) -> Dict[str, str]:
             for a in items or []:
                 if not isinstance(a, dict):
                     continue
-                nm = (a.get("fullName") or a.get("displayName") or "").strip().lower()
+                nm = name_key(a.get("fullName") or a.get("displayName") or "")
                 aid = a.get("id")
                 if nm and aid:
                     out[nm] = str(aid)

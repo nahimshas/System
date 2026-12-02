@@ -441,7 +441,7 @@ def select_props(sport: str, games: List[Dict[str, Any]],
 
     for row in ladder:
         seen += 1
-        aid = name_ids.get(str(row["player"]).strip().lower())
+        aid = name_ids.get(player_logs.name_key(row["player"]))
         if not aid:
             continue
         log = player_logs.game_log(sport, aid)
@@ -456,7 +456,7 @@ def select_props(sport: str, games: List[Dict[str, Any]],
 
         # ⚠️ Freshness. A log missing the player's team's latest completed
         # game is how 18/18 gets published when the truth is 18/19.
-        _tid = player_team.get(str(row["player"]).strip().lower())
+        _tid = player_team.get(player_logs.name_key(row["player"]))
         if not player_logs.is_fresh(log, team_last.get(_tid)):
             continue
         fresh_ok += 1
@@ -602,7 +602,7 @@ def select_props(sport: str, games: List[Dict[str, Any]],
     picks: List[PropPick] = []
     used_players: set = set()
     for _score, pick in ranked:
-        who = str(pick.player).strip().lower()
+        who = player_logs.name_key(pick.player)
         if who in used_players:
             continue
         used_players.add(who)

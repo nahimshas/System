@@ -35,6 +35,8 @@ import urllib.request
 from datetime import date
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from src.data import player_logs
+
 logger = logging.getLogger(__name__)
 
 # ── Tunables (all LOG-ONLY until a checkpoint says otherwise) ────────────────
@@ -114,8 +116,8 @@ def injuries(sport: str) -> Dict[str, List[Tuple[str, str]]]:
                 rows = []
                 for inj in team.get("injuries") or []:
                     a = inj.get("athlete") or {}
-                    nm = (a.get("displayName")
-                          or f"{a.get('firstName', '')} {a.get('lastName', '')}").strip().lower()
+                    nm = player_logs.name_key(a.get("displayName")
+                          or f"{a.get('firstName', '')} {a.get('lastName', '')}")
                     rows.append((nm, str(inj.get("status") or "")))
                 if nick:
                     out[nick] = rows
@@ -521,7 +523,7 @@ def _features(sport, log, row, game, is_home, opp_id, player_team, opponent,
 
     # ── Injuries ──
     inj = injuries(sport)
-    me = str(row["player"]).strip().lower()
+    me = player_logs.name_key(row["player"])
     mine = inj.get(_nick(player_team), [])
     theirs = inj.get(_nick(opponent), [])
     f["player_status"] = next((s for n, s in mine if n == me), None)

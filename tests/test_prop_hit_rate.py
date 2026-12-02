@@ -1003,3 +1003,27 @@ def test_margin_hidden_for_under_one():
               on_line_wins=21, wins_n=21, last10_vals=[0, 0, 1])
     html = _render_prop_card(_hit_rate_prop(side="No", market_line=1.0, matchup=mu))
     assert "Margin over the line" not in html
+
+
+class TestAccentedNames:
+    """Dec 2 2026: Kalshi writes 'Luka Dončić', ESPN 'Luka Doncic'. Keyed on
+    .lower() alone, every accented player was silently dropped from props."""
+
+    def test_name_key_folds_accents(self):
+        from src.data.player_logs import name_key
+        assert name_key("Luka Dončić") == name_key("Luka Doncic") == "luka doncic"
+        assert name_key("Nikola Jokić") == "nikola jokic"
+        assert name_key("Egor Dëmin") == "egor demin"
+        assert name_key("  Juraj  Slafkovský ") == "juraj slafkovsky"
+
+    def test_grader_matches_accented_names(self):
+        from src.data.prop_outcomes import _name_match
+        assert _name_match("Luka Doncic", "Luka Dončić")
+
+    def test_no_raw_lower_name_lookups_left(self):
+        import inspect
+        from src.models import prop_hit_rate, prop_matchup
+        for mod in (prop_hit_rate, prop_matchup):
+            src = inspect.getsource(mod)
+            assert '["player"]).strip().lower()' not in src
+            assert "pick.player).strip().lower()" not in src
