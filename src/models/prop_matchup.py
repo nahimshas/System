@@ -1,0 +1,345 @@
+"""Matchup features for prop candidates — RECORDED, not yet used to select.
+
+Added Dec 2 2026 at the user's request ("record all these things so we can
+fine tune things later"). Every prop candidate that reaches the hit-rate
+scorer gets these numbers stamped on it and written to the prop candidate log
+(src/state/prop_log.py), whether or not it is shown.
+
+⚠️ WHY THEY ARE LOG-ONLY FOR NOW. The Kalshi price already contains the
+matchup: traders know the opponent, the pace and the blowout risk. Our
+hit-rate estimate does not. So matchup data is most likely to REMOVE false
+edges (cases where the market knew something we did not) rather than create
+new ones. Whether it helps is an empirical question with one honest test:
+among props at the SAME price, do favourable matchups hit more often than
+tough ones? That needs weeks of graded candidates, made AND rejected, which
+is exactly what the log collects. Until then the two candidate uses below are
+computed and logged side by side, and the card is unchanged.
+
+    Option A  `adjusted_*`  — scale each past game by a matchup multiplier
+                              m = opponent x pace x role, recount the record
+                              at the same line, re-apply both gates.
+    Option B  `flag`        — favourable / neutral / tough, with reasons.
+
+Every input comes from data already fetched each morning: Kalshi's own game
+spread and total, the ESPN player game logs (which carry opponent, venue,
+final score and minutes per game), and one ESPN injuries call per league.
+Nothing here may raise into the selector: every entry point fails open to {}.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import math
+import statistics
+import urllib.request
+from datetime import date
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+logger = logging.getLogger(__name__)
+
+# ── Tunables (all LOG-ONLY until a checkpoint says otherwise) ────────────────
+
+#: |spread| at which a game counts as blowout risk (starters' minutes cut).
+BLOWOUT_SPREAD = {"NBA": 10.0, "NFL": 10.0, "NHL": None, "MLB": None}
+#: For leagues whose spread is a fixed puck/run line, use the win probability.
+BLOWOUT_WIN_PROB = {"NHL": 0.70, "MLB": 0.70}
+#: |final margin| that made a PAST game a blowout, for the split record.
+PAST_BLOWOUT_MARGIN = {"NBA": 15.0, "NFL": 17.0, "NHL": 3.0, "MLB": 5.0}
+#: Shrink an opponent factor toward 1.0 with this many pseudo-games.
+OPP_PRIOR_GAMES = 30.0
+#: Clamps on the Option A multiplier and its parts.
+PART_CLAMP = (0.85, 1.15)
+TOTAL_CLAMP = (0.75, 1.30)
+#: Option B thresholds.
+FLAG_OPP = 0.06        # opponent factor beyond 1 +- this counts
+FLAG_PACE = 0.04       # pace ratio beyond 1 +- this counts
+FLAG_ROLE = 0.10       # last-5 minutes vs season beyond 1 +- this counts
+FLAG_TEAMMATES_OUT = 2  # this many teammates out -> more usage (NBA)
+
+_UA = {"User-Agent": "Mozilla/5.0"}
+_injury_cache: Dict[str, Dict[str, List[Tuple[str, str]]]] = {}
+
+# Stats where a proportional multiplier is meaningless (binary/derived counts).
+_NO_SCALE_STATS = {"dd_categories"}
+
+
+def _clamp(x: float, lo_hi: Tuple[float, float]) -> float:
+    return max(lo_hi[0], min(lo_hi[1], x))
+
+
+def _nick(name: str) -> str:
+    return (name or "").strip().split(" ")[-1].lower()
+
+
+# ── Injuries ─────────────────────────────────────────────────────────────────
+
+def injuries(sport: str) -> Dict[str, List[Tuple[str, str]]]:
+    """{team nickname: [(player name lower, status)]} from ESPN, cached per run."""
+    sport = sport.upper()
+    if sport in _injury_cache:
+        return _injury_cache[sport]
+    out: Dict[str, List[Tuple[str, str]]] = {}
+    try:
+        from src.data.player_logs import espn_path
+        path = espn_path(sport)
+        if path:
+            req = urllib.request.Request(
+                f"https://site.api.espn.com/apis/site/v2/sports/{path}/injuries",
+                headers=_UA)
+            with urllib.request.urlopen(req, timeout=15) as r:
+                d = json.loads(r.read())
+            for team in d.get("injuries") or []:
+                nick = _nick(team.get("displayName") or "")
+                rows = []
+                for inj in team.get("injuries") or []:
+                    a = inj.get("athlete") or {}
+                    nm = (a.get("displayName")
+                          or f"{a.get('firstName', '')} {a.get('lastName', '')}").strip().lower()
+                    rows.append((nm, str(inj.get("status") or "")))
+                if nick:
+                    out[nick] = rows
+    except Exception as e:
+        logger.debug(f"{sport} injuries unavailable: {e}")
+    _injury_cache[sport] = out
+    return out
+
+
+# ── Opponent factors ─────────────────────────────────────────────────────────
+
+def opponent_factors(logs: Iterable[Any], min_games: int = 8
+                     ) -> Dict[str, Dict[str, Tuple[float, int]]]:
+    """{stat: {opp_id: (factor, n_games)}} from every log fetched this run.
+
+    For each opponent: (sum of what players did against them) / (sum of those
+    same players' own season averages), over every logged game. A ratio of
+    SUMS, so a 0-goal night for a 0.3-goal player does not count as -100%.
+    Shrunk toward 1.0 with OPP_PRIOR_GAMES pseudo-games. The players are
+    whoever is on today's slate (~130 NBA), their past opponents cover the
+    league, so every team gets a few hundred player-games behind it.
+    """
+    acc: Dict[str, Dict[str, List[float]]] = {}
+    for log in logs:
+        games = getattr(log, "games", None) or []
+        if len(games) < min_games:
+            continue
+        stats = set()
+        for g in games:
+            stats.update((g.get("vals") or {}).keys())
+        for st in stats:
+            vals = [g["vals"][st] for g in games if st in (g.get("vals") or {})]
+            if len(vals) < min_games:
+                continue
+            mu = statistics.mean(vals)
+            if mu <= 0:
+                continue
+            for g in games:
+                v = (g.get("vals") or {}).get(st)
+                opp = g.get("opp_id")
+                if v is None or not opp:
+                    continue
+                a = acc.setdefault(st, {}).setdefault(opp, [0.0, 0.0, 0])
+                a[0] += v
+                a[1] += mu
+                a[2] += 1
+    out: Dict[str, Dict[str, Tuple[float, int]]] = {}
+    for st, by_opp in acc.items():
+        for opp, (sv, smu, n) in by_opp.items():
+            if smu <= 0:
+                continue
+            raw = sv / smu
+            w = n / (n + OPP_PRIOR_GAMES)
+            out.setdefault(st, {})[opp] = (round(1.0 + (raw - 1.0) * w, 4), n)
+    return out
+
+
+# ── Per-candidate features ───────────────────────────────────────────────────
+
+def _team_lines(game: Dict[str, Any], is_home: bool) -> Dict[str, Any]:
+    out: Dict[str, Any] = {}
+    sp = (game.get("spread") or {})
+    tot = (game.get("total") or {})
+    ml = (game.get("moneyline") or {})
+    hs = sp.get("home_spread")
+    if hs is not None:
+        team_spread = float(hs) if is_home else -float(hs)
+        out["team_spread"] = team_spread
+    if tot.get("line") is not None:
+        out["game_total"] = float(tot["line"])
+    if out.get("game_total") is not None and out.get("team_spread") is not None:
+        # spread is negative for the favourite: team total = (T - s) / 2
+        out["team_implied_total"] = round((out["game_total"] - out["team_spread"]) / 2.0, 2)
+    p = ml.get("home_prob") if is_home else ml.get("away_prob")
+    if p is not None:
+        out["team_win_prob"] = float(p)
+    return out
+
+
+def _record(games: List[Dict[str, Any]], stat: str, rung: float, side: str,
+            pred=None, scale: float = 1.0) -> Tuple[int, int]:
+    h = n = 0
+    for g in games:
+        v = (g.get("vals") or {}).get(stat)
+        if v is None or (pred is not None and not pred(g)):
+            continue
+        n += 1
+        x = v * scale
+        h += (x < rung) if side == "no" else (x >= rung)
+    return h, n
+
+
+def candidate_features(sport: str, log: Any, row: Dict[str, Any],
+                       game: Optional[Dict[str, Any]], is_home: Optional[bool],
+                       opp_id: Optional[str], player_team: str, opponent: str,
+                       game_date: Optional[str],
+                       opp_factors: Dict[str, Dict[str, Tuple[float, int]]],
+                       ) -> Dict[str, Any]:
+    """Every matchup number for one candidate. Fails open to {}."""
+    try:
+        return _features(sport, log, row, game, is_home, opp_id, player_team,
+                         opponent, game_date, opp_factors)
+    except Exception as e:
+        logger.debug(f"matchup features failed for {row.get('player')}: {e}")
+        return {}
+
+
+def _features(sport, log, row, game, is_home, opp_id, player_team, opponent,
+              game_date, opp_factors):
+    sport = sport.upper()
+    stat = row["stat"]
+    rung = float(row["threshold"])
+    side = str(row["side"]).lower()
+    games: List[Dict[str, Any]] = list(getattr(log, "games", None) or [])
+    f: Dict[str, Any] = {"is_home": is_home, "opp_id": opp_id}
+
+    # ── Game lines (Kalshi, already priced this morning) ──
+    if game and is_home is not None:
+        f.update(_team_lines(game, is_home))
+    bs = BLOWOUT_SPREAD.get(sport)
+    if bs is not None and f.get("team_spread") is not None:
+        f["blowout_risk"] = abs(f["team_spread"]) >= bs
+    elif BLOWOUT_WIN_PROB.get(sport) and f.get("team_win_prob") is not None:
+        wp = f["team_win_prob"]
+        f["blowout_risk"] = max(wp, 1 - wp) >= BLOWOUT_WIN_PROB[sport]
+
+    # ── Schedule / rest ──
+    if game_date and log.last_game_date:
+        try:
+            rest = (date.fromisoformat(game_date) - date.fromisoformat(log.last_game_date)).days
+            f["rest_days"] = rest
+            f["back_to_back"] = rest <= 1
+        except ValueError:
+            pass
+
+    # ── Role: minutes ──
+    mins = [g["minutes"] for g in games if g.get("minutes")]
+    if len(mins) >= 5:
+        season = statistics.mean(mins)
+        last5 = statistics.mean(mins[:5])
+        f["minutes_season"] = round(season, 1)
+        f["minutes_last5"] = round(last5, 1)
+        if season > 0:
+            f["minutes_trend"] = round(last5 / season, 3)
+
+    # ── Pace: tonight's expected total vs the totals of his past games ──
+    totals = [g["team_score"] + g["opp_score"] for g in games
+              if g.get("team_score") is not None and g.get("opp_score") is not None]
+    if totals and f.get("game_total"):
+        past = statistics.mean(totals)
+        f["past_game_total_avg"] = round(past, 2)
+        if past > 0:
+            f["pace_ratio"] = round(f["game_total"] / past, 4)
+
+    # ── Opponent: how much players beat/miss their own average vs them ──
+    of = (opp_factors.get(stat) or {}).get(opp_id or "")
+    if of:
+        f["opp_factor"], f["opp_factor_games"] = of
+
+    # ── Split records at THIS line ──
+    def _put(name, hn):
+        h, n = hn
+        if n:
+            f[f"{name}_h"], f[f"{name}_n"] = h, n
+    if opp_id:
+        _put("rec_vs_opp", _record(games, stat, rung, side, lambda g: g.get("opp_id") == opp_id))
+    if is_home is not None:
+        _put("rec_same_venue", _record(games, stat, rung, side, lambda g: g.get("home") == is_home))
+    pbm = PAST_BLOWOUT_MARGIN.get(sport)
+    if pbm:
+        def _margin(g):
+            if g.get("team_score") is None or g.get("opp_score") is None:
+                return None
+            return abs(g["team_score"] - g["opp_score"])
+        _put("rec_blowouts", _record(games, stat, rung, side,
+                                     lambda g: (_margin(g) or 0) >= pbm))
+        _put("rec_close", _record(games, stat, rung, side,
+                                  lambda g: _margin(g) is not None and _margin(g) < pbm))
+    _put("rec_last5", _record(games[:5], stat, rung, side))
+    _put("rec_last10", _record(games[:10], stat, rung, side))
+
+    # ── Injuries ──
+    inj = injuries(sport)
+    me = str(row["player"]).strip().lower()
+    mine = inj.get(_nick(player_team), [])
+    theirs = inj.get(_nick(opponent), [])
+    f["player_status"] = next((s for n, s in mine if n == me), None)
+    f["teammates_out"] = sum(1 for n, s in mine if n != me and s.lower() == "out")
+    f["teammates_out_names"] = [n for n, s in mine if n != me and s.lower() == "out"][:8]
+    f["opponents_out"] = sum(1 for n, s in theirs if s.lower() == "out")
+
+    # ── Option A: matchup-adjusted record ──
+    opp_part = _clamp(f.get("opp_factor", 1.0), PART_CLAMP)
+    pace_part = _clamp(f.get("pace_ratio", 1.0), PART_CLAMP)
+    role_part = _clamp(f.get("minutes_trend", 1.0), PART_CLAMP)
+    m = 1.0 if stat in _NO_SCALE_STATS else _clamp(opp_part * pace_part * role_part, TOTAL_CLAMP)
+    f["adj_parts"] = {"opp": round(opp_part, 3), "pace": round(pace_part, 3),
+                      "role": round(role_part, 3)}
+    f["adj_multiplier"] = round(m, 4)
+    # The record uses the same rows the hit-rate path counts (the log's series),
+    # so an unadjusted recount reproduces h/n exactly.
+    h_adj, n_adj = _record(games, stat, rung, side, scale=m)
+    if n_adj:
+        f["adj_h"], f["adj_n"] = h_adj, n_adj
+        f["adj_model_prob"] = round(h_adj / (n_adj + 1), 4)
+
+    # ── Option B: flag ──
+    score, reasons = 0, []
+    yes = side != "no"
+    sgn = 1 if yes else -1
+
+    def _vote(cond_up, cond_down, up_txt, down_txt):
+        nonlocal score
+        if cond_up:
+            score += sgn
+            reasons.append(up_txt if yes else f"{up_txt} (bad for an Under/No)")
+        elif cond_down:
+            score -= sgn
+            reasons.append(down_txt if yes else f"{down_txt} (good for an Under/No)")
+
+    if f.get("blowout_risk") and sport in ("NBA", "NFL"):
+        _vote(False, True, "", f"blowout risk (spread {f.get('team_spread'):+g}) — starters may sit")
+    if f.get("back_to_back") and sport in ("NBA", "NHL"):
+        _vote(False, True, "", "second night of a back-to-back")
+    if "opp_factor" in f:
+        of_ = f["opp_factor"]
+        _vote(of_ >= 1 + FLAG_OPP, of_ <= 1 - FLAG_OPP,
+              f"opponent gives up {(of_ - 1) * 100:+.0f}% {stat.replace('_', ' ')}",
+              f"opponent holds {stat.replace('_', ' ')} to {(of_ - 1) * 100:+.0f}%")
+    if "pace_ratio" in f:
+        pr = f["pace_ratio"]
+        _vote(pr >= 1 + FLAG_PACE, pr <= 1 - FLAG_PACE,
+              f"faster/higher-scoring game than his usual ({(pr - 1) * 100:+.0f}%)",
+              f"slower/lower-scoring game than his usual ({(pr - 1) * 100:+.0f}%)")
+    if "minutes_trend" in f:
+        mt = f["minutes_trend"]
+        _vote(mt >= 1 + FLAG_ROLE, mt <= 1 - FLAG_ROLE,
+              f"minutes up lately ({f['minutes_last5']:g} vs {f['minutes_season']:g})",
+              f"minutes down lately ({f['minutes_last5']:g} vs {f['minutes_season']:g})")
+    if sport == "NBA" and f.get("teammates_out", 0) >= FLAG_TEAMMATES_OUT:
+        _vote(True, False, f"{f['teammates_out']} teammates out — more usage", "")
+    if f.get("player_status") and f["player_status"].lower() in ("out", "doubtful"):
+        score -= 3
+        reasons.append(f"player listed {f['player_status']}")
+    f["flag_score"] = score
+    f["flag"] = "favourable" if score >= 1 else ("tough" if score <= -1 else "neutral")
+    f["flag_reasons"] = reasons
+    return f

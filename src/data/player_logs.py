@@ -131,14 +131,21 @@ _slate_cache: Dict[Tuple[str, str], Dict[str, Any]] = {}
 class PlayerLog:
     """One player's game-by-game values, newest first, with dates."""
 
-    __slots__ = ("athlete_id", "sport", "values", "dates")
+    __slots__ = ("athlete_id", "sport", "values", "dates", "games")
 
     def __init__(self, athlete_id: str, sport: str,
-                 values: Dict[str, List[float]], dates: List[str]):
+                 values: Dict[str, List[float]], dates: List[str],
+                 games: Optional[List[Dict[str, Any]]] = None):
         self.athlete_id = athlete_id
         self.sport = sport
         self.values = values
         self.dates = dates
+        # Per-game context, newest first, one dict per game row: date,
+        # opp_id, home, team_score, opp_score, minutes, and that game's stat
+        # values under "vals". Added Dec 2 2026 for the matchup features
+        # (src/models/prop_matchup.py). `values`/`dates` are unchanged so the
+        # hit-rate path reads exactly what it read before.
+        self.games = games or []
 
     @property
     def games_played(self) -> int:
@@ -265,6 +272,47 @@ def slate_player_teams(sport: str, game_date: str) -> Dict[str, str]:
 # Game logs
 # ---------------------------------------------------------------------------
 
+#: Playing-time column per league, read by name like every other column.
+#: NBA "minutes" is a number; NHL "timeOnIcePerGame" is "mm:ss". NFL has none.
+_MINUTES_COLUMNS = ("minutes", "timeOnIcePerGame", "timeOnIce")
+
+
+def _parse_minutes(raw: Any) -> Optional[float]:
+    s = str(raw or "").strip()
+    if not s or s in ("-", "--"):
+        return None
+    try:
+        if ":" in s:
+            mm, ss = s.split(":", 1)
+            return round(int(mm) + int(ss) / 60.0, 2)
+        return float(s)
+    except ValueError:
+        return None
+
+
+def _game_meta(meta: Dict[str, Any], stats: List[Any], idx: Dict[str, int],
+               day: str, vals: Dict[str, float]) -> Dict[str, Any]:
+    """Context for one logged game. Never raises — missing fields stay None."""
+    out: Dict[str, Any] = {"date": day, "vals": dict(vals)}
+    try:
+        at_vs = str(meta.get("atVs") or "")
+        home = None if not at_vs else (at_vs != "@")
+        out["home"] = home
+        out["opp_id"] = str(((meta.get("opponent") or {}).get("id")) or "") or None
+        hs, as_ = meta.get("homeTeamScore"), meta.get("awayTeamScore")
+        if hs not in (None, "") and as_ not in (None, "") and home is not None:
+            hs, as_ = float(hs), float(as_)
+            out["team_score"], out["opp_score"] = (hs, as_) if home else (as_, hs)
+        for c in _MINUTES_COLUMNS:
+            i = idx.get(c)
+            if i is not None and i < len(stats):
+                out["minutes"] = _parse_minutes(stats[i])
+                break
+    except Exception:
+        pass
+    return out
+
+
 def game_log(sport: str, athlete_id: str,
              include_last_season: bool = True) -> Optional[PlayerLog]:
     """This player's per-game values for every stat we know how to read.
@@ -314,6 +362,7 @@ def game_log(sport: str, athlete_id: str,
     # Newest season first in ESPN's payload; we keep that order and only take
     # regular season (postseason hit rates are a different population).
     rows: List[Tuple[str, Dict[str, float]]] = []
+    game_meta: List[Dict[str, Any]] = []
     seasons_taken = 0
     for st in d.get("seasonTypes") or []:
         label = str(st.get("displayName", ""))
@@ -341,6 +390,7 @@ def game_log(sport: str, athlete_id: str,
                         vals[stat] = v
                 if vals:
                     rows.append((day, vals))
+                    game_meta.append(_game_meta(meta, stats, idx, day, vals))
 
     if not rows:
         _log_cache[key] = None
@@ -353,7 +403,8 @@ def game_log(sport: str, athlete_id: str,
         for stat, v in vals.items():
             values.setdefault(stat, []).append(v)
 
-    log = PlayerLog(str(athlete_id), sport.upper(), values, [d_ for d_ in dates if d_])
+    log = PlayerLog(str(athlete_id), sport.upper(), values,
+                    [d_ for d_ in dates if d_], game_meta)
     _log_cache[key] = log
     return log
 
