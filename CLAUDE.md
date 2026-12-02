@@ -293,6 +293,8 @@ only prices, joined by team within a ±2-day window.
     ~35s/sport) and are split by **position group** (`POSITION_GROUPS`); the position factor drives
     Option A + the flag (`opp_factor_used`), the general one is still logged. ⚠️ Slate-only factors
     were noise (STL read −31% points slate-only vs +7% league-wide) — never go back to them.
+    Shrinkage is in **events × stat dispersion** (not games) and the opponent votes only when
+    |z| ≥ 2; the position split drives only when its own z clears 2, else the team number does.
   - Measured: edges are consistent with noise (sd ~9pp, ~20% clear +3pp by chance). Verdict from the
     Props vs Market tile — checkpoint `props_hit_rate_selection`, 2027-02-15. Don't retune before then.
   - Full wiring + "how to add props to a sport": project memory "🎯 PROPS v2".

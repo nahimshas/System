@@ -49,8 +49,8 @@ class TestOpponentFactors:
         games = ([_g(f"2026-10-{i:02d}", 15, opp="A") for i in range(1, 11)]
                  + [_g(f"2026-11-{i:02d}", 5, opp="B") for i in range(1, 11)])
         f = pm.opponent_factors([_Log(games)], min_games=8)["points"]
-        a, na = f["A"]
-        b, nb = f["B"]
+        a, na = f["A"][:2]
+        b, nb = f["B"][:2]
         assert na == nb == 10
         assert 1.0 < a < 1.5 and 0.5 < b < 1.0      # shrunk toward 1
         assert a - 1 == pytest.approx(1 - b)
@@ -161,9 +161,14 @@ class TestPositionFactors:
         center = _Log(self._games("A", 15, 2) + self._games("B", 10, 10, 3))
         general = {"points": {"A": (1.10, 200)}}
         f = pm.opponent_factors_by_position([(center, "C")], general, min_games=8)
-        val, n = f["points"][("A", "C")]
+        val, n = f["points"][("A", "C")][:2]
         assert n == 2
-        assert 1.10 < val < 1.15          # pulled to 1.10, not to 1.0, not to 1.4
+        # raw is 30/21.7 = 1.38 on ~22 points; with points' lumpiness the
+        # pseudo-events (30 x dispersion) dominate, so it stays near 1.10
+        disp = {"points": 4.0}
+        val4 = pm.opponent_factors_by_position([(center, "C")], general, 8, disp)["points"][("A", "C")][0]
+        assert 1.10 < val4 < 1.15
+        assert val4 < val                 # lumpier stat -> stronger pull
 
     def test_last_season_is_excluded(self):
         games = self._games("A", 30, 10)
@@ -178,7 +183,7 @@ class TestPositionFactors:
         games = [_g(f"2026-11-{i:02d}", 12) for i in range(1, 15)]
         row = {"player": "X Y", "stat": "points", "threshold": 10, "side": "Yes"}
         general = {"points": {"1": (1.00, 300)}}
-        pos = {"points": {("1", "C"): (1.20, 60)}}
+        pos = {"points": {("1", "C"): (1.20, 60, 700.0, 840.0, 3.1)}}
         f = pm.candidate_features("NBA", _Log(games), row, None, None, "1", "A", "B",
                                   "2026-12-01", general, pos, position="C", position_group="C")
         assert f["opp_factor"] == 1.00 and f["opp_factor_pos"] == 1.20
@@ -195,3 +200,61 @@ def test_position_groups_cover_every_prop_league():
     from src.data.player_logs import POSITION_GROUPS
     from src.data.kalshi_props import PROP_SERIES
     assert set(PROP_SERIES) <= set(POSITION_GROUPS)
+
+
+class TestEventShrinkAndLuck:
+    """Dec 2 2026: centers vs MIN read -16% threes off a 5-three gap (noise
+    alone +-21%). Shrinkage is now in events (scaled by each stat's
+    lumpiness) and the opponent only votes when the gap is beyond luck."""
+
+    def _centers_vs_min(self):
+        # 35 center-games vs MIN, expected ~22.8 threes, made 18.
+        logs = []
+        for i in range(35):
+            g_min = _g("2026-11-01", 0 if i >= 18 else 1, opp="MIN", stat="threes")
+            rest = [_g(f"2026-11-{d:02d}", 1 if (d + i) % 3 else 0, opp="X", stat="threes")
+                    for d in range(2, 14)]
+            logs.append(_Log([g_min] + rest))
+        return logs
+
+    def test_rare_stat_gap_is_not_significant(self):
+        logs = self._centers_vs_min()
+        disp = pm.stat_dispersion(logs)
+        f = pm.opponent_factors(logs, 8, disp)["threes"]["MIN"]
+        factor, n, exp_, act, z = f
+        assert n == 35 and act == 18
+        assert abs(z) < pm.FLAG_OPP_MIN_Z
+
+    def test_no_vote_without_significance(self, monkeypatch):
+        monkeypatch.setattr(pm, "injuries", lambda s: {})
+        games = [_g(f"2026-11-{i:02d}", 1, stat="threes") for i in range(1, 15)]
+        row = {"player": "B L", "stat": "threes", "threshold": 1, "side": "Yes"}
+        noisy = {"threes": {"MIN": (0.84, 35, 22.8, 18.0, -1.0)}}
+        f = pm.candidate_features("NBA", _Log(games), row, None, None, "MIN", "A", "B",
+                                  "2026-12-01", noisy)
+        assert f["opp_factor_significant"] is False
+        assert not any("opponent" in r for r in f["flag_reasons"])
+        loud = {"threes": {"MIN": (0.84, 300, 230.0, 190.0, -2.6)}}
+        f2 = pm.candidate_features("NBA", _Log(games), row, None, None, "MIN", "A", "B",
+                                   "2026-12-01", loud)
+        assert any("opponent holds threes" in r for r in f2["flag_reasons"])
+
+    def test_dispersion_floors_at_one_and_sees_lumpy_stats(self):
+        pts = [_g(f"2026-11-{i:02d}", v) for i, v in enumerate([4, 22, 9, 30, 12, 2, 25, 14, 8, 19], 1)]
+        d = pm.stat_dispersion([_Log(pts)])
+        assert d["points"] > 2
+
+
+def test_weak_position_split_falls_back_to_the_team_number(monkeypatch):
+    """Centers vs MIN threes: split z -1.0 (luck), team z -2.2 (real). The
+    flag must quote the team's -11%, not '-16% to centers'."""
+    monkeypatch.setattr(pm, "injuries", lambda s: {})
+    games = [_g(f"2026-11-{i:02d}", 1, stat="threes") for i in range(1, 15)]
+    row = {"player": "B L", "stat": "threes", "threshold": 1, "side": "Yes"}
+    general = {"threes": {"MIN": (0.886, 242, 314.3, 275.0, -2.21)}}
+    pos = {"threes": {("MIN", "C"): (0.845, 35, 22.8, 18.0, -1.0)}}
+    f = pm.candidate_features("NBA", _Log(games), row, None, None, "MIN", "A", "B",
+                              "2026-12-01", general, pos, position="C", position_group="C")
+    assert f["opp_factor_source"] == "general" and f["opp_factor_used"] == 0.886
+    assert f["opp_factor_pos"] == 0.845                 # still recorded
+    assert any(r == "opponent holds threes to -11%" for r in f["flag_reasons"])

@@ -326,11 +326,15 @@ def _stamp_and_log(sport: str, games: List[Dict[str, Any]], game_date: Optional[
         logger.warning(f"{sport} league-wide logs failed, using tonight's only: {e}")
         league = []
     if league:
-        opp_f = prop_matchup.opponent_factors([lg for lg, _ in league], min_games=MIN_GAMES)
-        opp_f_pos = prop_matchup.opponent_factors_by_position(league, opp_f, min_games=MIN_GAMES)
+        _all = [lg for lg, _ in league]
+        disp = prop_matchup.stat_dispersion(_all, min_games=MIN_GAMES)
+        opp_f = prop_matchup.opponent_factors(_all, min_games=MIN_GAMES, dispersion=disp)
+        opp_f_pos = prop_matchup.opponent_factors_by_position(
+            league, opp_f, min_games=MIN_GAMES, dispersion=disp)
     else:
-        logs = {id(c["log"]): c["log"] for c in candidates}
-        opp_f = prop_matchup.opponent_factors(logs.values(), min_games=MIN_GAMES)
+        logs = list({id(c["log"]): c["log"] for c in candidates}.values())
+        disp = prop_matchup.stat_dispersion(logs, min_games=MIN_GAMES)
+        opp_f = prop_matchup.opponent_factors(logs, min_games=MIN_GAMES, dispersion=disp)
         opp_f_pos = {}
 
     shown = {(p.player, p.prop_type, p.side, float(p.market_line)): i + 1

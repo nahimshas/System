@@ -49,7 +49,18 @@ BENCH_MINUTES = 20.0
 #: |final margin| that made a PAST game a blowout, for the split record.
 PAST_BLOWOUT_MARGIN = {"NBA": 15.0, "NFL": 17.0, "NHL": 3.0, "MLB": 5.0}
 #: Shrink an opponent factor toward 1.0 with this many pseudo-games.
-OPP_PRIOR_GAMES = 30.0
+OPP_PRIOR_GAMES = 30.0   # legacy, no longer used — see OPP_PRIOR_EVENTS
+#: ⚠️ Shrinkage is measured in EVENTS (threes, goals, points), not games
+#: (changed Dec 2 2026). 35 center-games of threes is ~23 threes and was
+#: shrunk as if it were as solid as 35 games of points (hundreds), so rare
+#: stats read loud: centers vs MIN showed -16% threes off a 5-three gap
+#: whose noise alone is +-21%. Adding this many pseudo-events at the prior
+#: factor is the Poisson-gamma shrink — small totals pull hard, big ones
+#: barely move.
+OPP_PRIOR_EVENTS = 30.0
+#: A factor only VOTES in the flag when it is beyond luck: |z| >= this, with
+#: z = (actual - expected) / sqrt(expected) on the factor's own events.
+FLAG_OPP_MIN_Z = 2.0
 #: Clamps on the Option A multiplier and its parts.
 PART_CLAMP = (0.85, 1.15)
 TOTAL_CLAMP = (0.75, 1.30)
@@ -116,20 +127,58 @@ def injuries(sport: str) -> Dict[str, List[Tuple[str, str]]]:
 
 # ── Opponent factors ─────────────────────────────────────────────────────────
 
+def _fac(f: float, n: int, expected: float, actual: float,
+         dispersion: float = 1.0) -> Tuple[float, int, float, float, float]:
+    """(factor, games, expected, actual, z). z says whether the RAW gap is
+    beyond luck — what the flag requires before the opponent may vote. The
+    variance is dispersion x expected (Poisson scaled for lumpy stats)."""
+    var = max(1e-9, dispersion * expected)
+    z = (actual - expected) / math.sqrt(var) if expected > 0 else 0.0
+    return (round(f, 4), n, round(expected, 2), round(actual, 2), round(z, 2))
+
+
 def _current_season(games: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Opponent factors use THIS season only: last season's opponents had
     different rosters. Rows without a season tag (older callers) are kept."""
     return [g for g in games if g.get("season_idx", 1) == 1]
 
 
-def opponent_factors(logs: Iterable[Any], min_games: int = 8
-                     ) -> Dict[str, Dict[str, Tuple[float, int]]]:
+def stat_dispersion(logs: Iterable[Any], min_games: int = 8) -> Dict[str, float]:
+    """{stat: variance / mean} per player-game, the median across players.
+
+    Threes and goals arrive one at a time (~1.0, Poisson-like); points arrive
+    in 2s and 3s and swing far more (~3-5). The event-based shrink and the
+    beyond-luck z are both scaled by this, so "30 pseudo-events" means the
+    same amount of evidence for every stat. Floored at 1.
+    """
+    per: Dict[str, List[float]] = {}
+    for log in logs:
+        games = _current_season(getattr(log, "games", None) or [])
+        if len(games) < min_games:
+            continue
+        stats = set()
+        for g in games:
+            stats.update((g.get("vals") or {}).keys())
+        for st in stats:
+            vals = [g["vals"][st] for g in games if st in (g.get("vals") or {})]
+            if len(vals) < min_games:
+                continue
+            mu = statistics.mean(vals)
+            if mu <= 0:
+                continue
+            per.setdefault(st, []).append(statistics.pvariance(vals) / mu)
+    return {st: round(max(1.0, statistics.median(v)), 3) for st, v in per.items() if v}
+
+
+def opponent_factors(logs: Iterable[Any], min_games: int = 8,
+                     dispersion: Optional[Dict[str, float]] = None,
+                     ) -> Dict[str, Dict[str, Tuple]]:
     """{stat: {opp_id: (factor, n_games)}} from every log fetched this run.
 
     For each opponent: (sum of what players did against them) / (sum of those
     same players' own season averages), over every logged game. A ratio of
     SUMS, so a 0-goal night for a 0.3-goal player does not count as -100%.
-    Shrunk toward 1.0 with OPP_PRIOR_GAMES pseudo-games. The players are
+    Shrunk toward 1.0 with OPP_PRIOR_EVENTS pseudo-events. The players are
     whoever is on today's slate (~130 NBA), their past opponents cover the
     league, so every team gets a few hundred player-games behind it.
     """
@@ -162,17 +211,18 @@ def opponent_factors(logs: Iterable[Any], min_games: int = 8
         for opp, (sv, smu, n) in by_opp.items():
             if smu <= 0:
                 continue
-            raw = sv / smu
-            w = n / (n + OPP_PRIOR_GAMES)
-            out.setdefault(st, {})[opp] = (round(1.0 + (raw - 1.0) * w, 4), n)
+            k = OPP_PRIOR_EVENTS * (dispersion or {}).get(st, 1.0)
+            f = (sv + k) / (smu + k)
+            out.setdefault(st, {})[opp] = _fac(f, n, smu, sv, (dispersion or {}).get(st, 1.0))
     return out
 
 
 def opponent_factors_by_position(
         pairs: Iterable[Tuple[Any, Optional[str]]],
-        general: Dict[str, Dict[str, Tuple[float, int]]],
+        general: Dict[str, Dict[str, Tuple]],
         min_games: int = 8,
-) -> Dict[str, Dict[Tuple[str, str], Tuple[float, int]]]:
+        dispersion: Optional[Dict[str, float]] = None,
+) -> Dict[str, Dict[Tuple[str, str], Tuple]]:
     """{stat: {(opp_id, group): (factor, n_games)}} — e.g. how CENTERS do vs NOP.
 
     Same ratio-of-sums as opponent_factors, split by the player's position
@@ -212,10 +262,11 @@ def opponent_factors_by_position(
         for (opp, grp), (sv, smu, n) in by.items():
             if smu <= 0:
                 continue
-            raw = sv / smu
-            prior = ((general.get(st) or {}).get(opp) or (1.0, 0))[0]
-            f = (n * raw + OPP_PRIOR_GAMES * prior) / (n + OPP_PRIOR_GAMES)
-            out.setdefault(st, {})[(opp, grp)] = (round(f, 4), n)
+            prior = ((general.get(st) or {}).get(opp) or (1.0,))[0]
+            d = (dispersion or {}).get(st, 1.0)
+            k = OPP_PRIOR_EVENTS * d
+            f = (sv + k * prior) / (smu + k)
+            out.setdefault(st, {})[(opp, grp)] = _fac(f, n, smu, sv, d)
     return out
 
 
@@ -368,18 +419,42 @@ def _features(sport, log, row, game, is_home, opp_id, player_team, opponent,
     # ── Opponent: how much players beat/miss their own average vs them ──
     of = (opp_factors.get(stat) or {}).get(opp_id or "")
     if of:
-        f["opp_factor"], f["opp_factor_games"] = of
+        f["opp_factor"], f["opp_factor_games"] = of[0], of[1]
+        if len(of) >= 5:
+            f["opp_factor_expected"], f["opp_factor_actual"], f["opp_factor_z"] = of[2:5]
     # ⚠️ The factor that DRIVES Option A and the flag (user's call, Dec 2
     # 2026): the POSITION-specific one ("how do centers do vs NOP") when it
     # exists, else the general one. Both are recorded so the checkpoint can
     # still compare them. The position split is already shrunk toward the
     # team's general factor, so a thin split cannot swing the flag alone.
     if pos_factor:
-        f["opp_factor_pos"], f["opp_factor_pos_games"] = pos_factor
-    eff = pos_factor or of
+        f["opp_factor_pos"], f["opp_factor_pos_games"] = pos_factor[0], pos_factor[1]
+        if len(pos_factor) >= 5:
+            (f["opp_factor_pos_expected"], f["opp_factor_pos_actual"],
+             f["opp_factor_pos_z"]) = pos_factor[2:5]
+    # Which number drives Option A and the flag:
+    #   1. the POSITION split, when its OWN events are beyond luck;
+    #   2. otherwise the team's GENERAL number (the position split is shrunk
+    #      toward it anyway, and quoting "-16% to centers" when only the
+    #      team-wide -11% is real overstates what we know — Dec 2 2026,
+    #      centers vs MIN threes: centers z -1.0, team z -2.2).
+    # The opponent only VOTES in the flag if the chosen number is beyond luck.
+    def _sig(x):
+        if not x:
+            return False
+        if len(x) < 5:
+            return True                      # legacy tuple: no z recorded
+        return abs(x[4]) >= FLAG_OPP_MIN_Z and (x[4] > 0) == (x[0] >= 1)
+    if pos_factor and _sig(pos_factor):
+        eff, src = pos_factor, "position"
+    elif of:
+        eff, src = of, "general"
+    else:
+        eff, src = pos_factor, "position"
     if eff:
         f["opp_factor_used"] = eff[0]
-        f["opp_factor_source"] = "position" if pos_factor else "general"
+        f["opp_factor_source"] = src
+        f["opp_factor_significant"] = _sig(eff)
 
     # ── Split records at THIS line ──
     def _put(name, hn):
@@ -454,7 +529,7 @@ def _features(sport, log, row, game, is_home, opp_id, player_team, opponent,
             _vote(False, True, "", f"{txt} — starters may sit late")
     if f.get("back_to_back") and sport in ("NBA", "NHL"):
         _vote(False, True, "", "second night of a back-to-back")
-    if "opp_factor_used" in f:
+    if "opp_factor_used" in f and f.get("opp_factor_significant", True):
         of_ = f["opp_factor_used"]
         _st = stat.replace('_', ' ')
         _grp = (_GROUP_WORDS.get((sport, group), "his position")
