@@ -995,3 +995,11 @@ class TestCardMargin:
     def test_no_margin_without_data(self):
         html = _render_prop_card(_hit_rate_prop(matchup=TestCardMatchup._MU))
         assert "Margin over the line" not in html
+
+
+def test_margin_hidden_for_under_one():
+    """'No 1+ goals' can only win at 0 — every win is on the line by construction."""
+    mu = dict(TestCardMatchup._MU, margin_median=0, margin_median_last5=0,
+              on_line_wins=21, wins_n=21, last10_vals=[0, 0, 1])
+    html = _render_prop_card(_hit_rate_prop(side="No", market_line=1.0, matchup=mu))
+    assert "Margin over the line" not in html

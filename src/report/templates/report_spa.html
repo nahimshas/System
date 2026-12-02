@@ -132,7 +132,8 @@
   {% endif %}
   {#- Margin over the line (Dec 2 2026): how much room the record's wins had.
       0 = right on the line. Information only, like the matchup row. -#}
-  {% if mu and prop.prop_type != 'Double Double' and mu.margin_median is defined and mu.margin_median is not none %}
+  {#- "under 1" can only win with 0, so every win is "on the line" by construction: hide it. -#}
+  {% if mu and prop.prop_type != 'Double Double' and not (prop.side == 'No' and prop.market_line <= 1) and mu.margin_median is defined and mu.margin_median is not none %}
   <div class="prop-margin" style="margin-top:4px;font-size:0.78rem;color:var(--muted);">Margin over the line: median <b style="color:var(--text)">{{ '%+g'|format(mu.margin_median) }}</b>{% if mu.margin_median_last5 is defined and mu.margin_median_last5 is not none %} · last 5 <b style="color:{% if mu.margin_median_last5 <= 0 %}var(--yellow){% else %}var(--text){% endif %}">{{ '%+g'|format(mu.margin_median_last5) }}</b>{% endif %}{% if mu.wins_n %} · right on the line in {{ mu.on_line_wins }} of {{ mu.wins_n }} wins{% endif %}</div>
   {% endif %}
   {% if last %}
