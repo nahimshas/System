@@ -42,9 +42,22 @@ logger = logging.getLogger(__name__)
 #: series whose stat key is None is priced but has no hit-rate sample, so the
 #: hit-rate selector skips it rather than guessing.
 #:
-#: NHL/NFL series verified live Dec 1 2026. NFL lists only these four (no
-#: KXNFLPASSTD, KXNFLRUSHYDS, KXNFLINT or KXNFLSACK events were open), which
-#: matters because "QB 1+ passing TD" has no market to trade.
+#: NHL/NFL series verified live Dec 1 2026.
+#:
+#: ⚠️ NFL HAS TWO TOUCHDOWN PROPS, AND THEY COUNT DIFFERENT THINGS (confirmed
+#: by the user, matches Kalshi's rules text):
+#:   - KXNFLTD      "Touchdowns" = ANYTIME TD: the player SCORES it, rushing
+#:                  or receiving (or on a return). A passing TD is NOT the
+#:                  passer's — it belongs to whoever caught it.
+#:   - KXNFLPASSTDS "Passing Touchdowns": the player THREW it (normally the QB).
+#: Mixing them was a live bug: passing TDs were summed into "touchdowns", so a
+#: QB's anytime-TD history read like a lock.
+#:
+#: ⚠️ Earlier I wrote that no passing-TD market existed. Wrong — I guessed the
+#: ticker (KXNFLPASSTD) instead of listing the series; the real one has an S.
+#: Kalshi's ticker names are not guessable, so LIST them
+#: (GET /series?category=Sports) before claiming a market is absent. Same
+#: trap: rushing yards is KXNFLRSHYDS, not KXNFLRUSHYDS (live, not wired yet).
 PROP_SERIES: Dict[str, Dict[str, tuple]] = {
     "NBA": {
         "Points Over":   ("KXNBAPTS", "points"),
@@ -70,7 +83,8 @@ PROP_SERIES: Dict[str, Dict[str, tuple]] = {
         "Passing Yards Over":   ("KXNFLPASSYDS", "passing_yards"),
         "Receptions Over":      ("KXNFLREC",     "receptions"),
         "Receiving Yards Over": ("KXNFLRECYDS",  "receiving_yards"),
-        "Touchdowns Over":      ("KXNFLTD",      "touchdowns"),
+        "Touchdowns Over":      ("KXNFLTD",      "touchdowns"),   # anytime TD (scored)
+        "Passing TDs Over":     ("KXNFLPASSTDS", "passing_tds"),  # thrown
     },
 }
 
