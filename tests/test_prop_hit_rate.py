@@ -598,3 +598,35 @@ def test_nfl_touchdowns_never_count_passing_tds():
     src = open(_JS_PATH, encoding="utf-8").read()
     nfl_td = _re.search(r'"Touchdowns Over":\s*\[(.*?)\]', src, _re.S).group(1)
     assert "passingTouchdowns" not in nfl_td
+
+
+@pytest.mark.parametrize("sport,period,clock,expected", [
+    ("NBA", 3, 304, "Q3 5:04"),
+    ("NFL", 2, 61,  "Q2 1:01"),     # NFL props exist since Dec 1 2026
+    ("NHL", 2, 730, "P2 12:10"),
+    ("NHL", 4, 89,  "OT 1:29"),
+    ("NHL", 5, 0,   "SO"),
+])
+def test_prop_card_game_clock_for_every_prop_sport(sport, period, clock, expected):
+    """The clock under a live prop badge. NHL and NFL showed nothing."""
+    node = _shutil.which("node")
+    if not node:
+        pytest.skip("node not installed")
+    src = open(_JS_PATH, encoding="utf-8").read()
+    fn = _js_func(src, "gameStatusLine")
+    ev = {"stateId": "2", "detail": "", "sport": sport, "period": period,
+          "clockSec": clock, "isBottom": 0}
+    out = _subprocess.run([node, "-e", fn + f"\nconsole.log(gameStatusLine({_json.dumps(ev)}))"],
+                          capture_output=True, text=True, timeout=20)
+    assert expected in out.stdout, out.stdout + out.stderr
+
+
+def test_prop_cards_are_refreshed_on_every_poll():
+    """Live movement depends on applyPropCards running each tick and on the
+    box score being re-fetched until the game is final (only FINAL summaries
+    are cached). Pin both, plus a poll interval short enough to feel live."""
+    src = open(_JS_PATH, encoding="utf-8").read()
+    assert "applyPropCards(allEvents);" in src
+    assert "setInterval(refresh, 15000)" in src
+    body = src[src.index("function applyPropCards("):]
+    assert "if (cached && cached.isFinal)" in body

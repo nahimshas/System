@@ -3235,7 +3235,7 @@
   }
 
   // ── Game status line shown below the prop stat badge ─────────────────────
-  // Returns a small HTML string: "Q3 4:32" (NBA), "Top 7th" (MLB),
+  // Returns a small HTML string: "Q3 4:32" (NBA/NFL), "P2 12:10" (NHL), "Top 7th" (MLB),
   // or "⏸ Rain Delay" for suspended games.
   // Returns "" for final or normal pre-game.
   function gameStatusLine(ev) {
@@ -3246,12 +3246,18 @@
       return '<div style="font-size:0.63rem;color:#eab308;text-align:right;margin-top:2px;">⏸ ' + (ev.detail || "Delay") + '</div>';
     }
     var txt = "";
-    if (ev.sport === "NBA") {
-      var mins = Math.floor(ev.clockSec / 60);
-      var secs = ev.clockSec % 60;
-      var clock = mins + ":" + (secs < 10 ? "0" : "") + secs;
+    var mins = Math.floor(ev.clockSec / 60);
+    var secs = ev.clockSec % 60;
+    var clock = mins + ":" + (secs < 10 ? "0" : "") + secs;
+    if (ev.sport === "NBA" || ev.sport === "NFL") {
+      // Both play four quarters. Prop cards exist for NFL since Dec 1 2026;
+      // without this branch an in-progress NFL prop showed no game clock.
       var qtr   = ev.period <= 4 ? "Q" + ev.period : "OT" + (ev.period - 4);
       txt = qtr + " " + clock;
+    } else if (ev.sport === "NHL") {
+      // Three periods, then OT. A shootout reports period 5.
+      txt = ev.period <= 3 ? ("P" + ev.period + " " + clock)
+          : ev.period === 4 ? ("OT " + clock) : "SO";
     } else if (ev.sport === "MLB") {
       var n   = ev.period;
       var sfx = n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th";
