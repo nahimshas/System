@@ -117,6 +117,19 @@
     <div class="edge-bar-wrap"><div class="edge-bar" style="width:{{ [prop.edge_pct * 6, 95] | min | int }}%;{% if prop.edge_pct < 7 %}background:var(--yellow);{% endif %}"></div></div>
     <span class="edge-pct{% if prop.edge_pct < 7 %} yellow{% endif %}">+{{ prop.edge_pct }}%</span>
   </div>
+  {#- Matchup (Dec 2 2026): Option B flag + Option A adjusted chance.
+      INFORMATION ONLY — neither changes which props are picked until the
+      prop_matchup_features checkpoint (Jan 20 2027) passes. -#}
+  {%- set mu = prop.matchup if prop.matchup is defined and prop.matchup else none %}
+  {% if mu and mu.flag %}
+  {%- set mu_col = 'var(--green)' if mu.flag == 'favourable' else ('var(--red)' if mu.flag == 'tough' else 'var(--muted)') %}
+  <div class="prop-matchup" data-matchup-flag="{{ mu.flag }}" style="margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:0.78rem;">
+    <span style="padding:2px 8px;border-radius:10px;border:1px solid {{ mu_col }};color:{{ mu_col }};font-weight:600;">{% if mu.flag == 'favourable' %}🟢 Good matchup{% elif mu.flag == 'tough' %}🔴 Tough matchup{% else %}⚪ Neutral matchup{% endif %}</span>
+    {% if mu.adj_model_prob is defined and mu.adj_model_prob is not none %}
+    <span class="prop-adj" style="color:var(--muted);">Matchup-adjusted <b style="color:var(--text)">{{ (mu.adj_model_prob * 100)|round|int }}%</b>{% if (mu.adj_model_prob * 100)|round|int != (prop.model_prob * 100)|round|int %} (vs {{ (prop.model_prob * 100)|round|int }}%){% endif %}</span>
+    {% endif %}
+  </div>
+  {% endif %}
   {% if last %}
   <div style="margin-top:8px;font-size:0.78rem;padding:6px 10px;border-radius:6px;background:{% if last.result == 'HIT' %}rgba(34,197,94,0.1){% else %}rgba(239,68,68,0.1){% endif %};color:{% if last.result == 'HIT' %}var(--green){% else %}var(--red){% endif %};">
     Last: {{ last.result }} (actual {{ last.actual }}, proj {{ last.projected }}) — {{ last.date }}
@@ -127,6 +140,11 @@
     {% if prop.note %}<div class="context-item" style="color:var(--yellow);border-left-color:var(--yellow);">{{ prop.note }}</div>{% endif %}
     {% if prop.narrative %}<div class="context-item" style="color:var(--text);border-left-color:var(--blue);">{{ prop.narrative }}</div>{% endif %}
     {% if prop.context %}{% for item in prop.context %}<div class="context-item">{{ item }}</div>{% endfor %}{% endif %}
+    {% if mu and mu.flag %}
+    <div class="context-item" style="border-left-color:var(--teal);">Matchup: {% if mu.flag_reasons %}{{ mu.flag_reasons | join('; ') }}{% else %}nothing stands out{% endif %}</div>
+    {% if mu.adj_parts is defined and mu.adj_parts %}<div class="context-item" style="border-left-color:var(--teal);">Adjustment ×{{ '%.2f'|format(mu.adj_multiplier) }} = opponent ×{{ '%.2f'|format(mu.adj_parts.opp) }} · pace ×{{ '%.2f'|format(mu.adj_parts.pace) }} · minutes ×{{ '%.2f'|format(mu.adj_parts.role) }}{% if mu.adj_h is defined %} → {{ mu.adj_h }} of {{ mu.adj_n }} games, with one miss added {{ (mu.adj_model_prob * 100)|round|int }}%{% endif %}</div>{% endif %}
+    <div class="context-item" style="color:var(--muted);border-left-color:var(--teal);">Matchup is shown for information — it does not pick props yet (review Jan 20).</div>
+    {% endif %}
   </div>
   {% endif %}
 </div>

@@ -923,3 +923,46 @@ class TestUserPropRules:
         from src.data import kalshi_props as kp
         src = inspect.getsource(kp.fetch_prop_ladder)
         assert "BROKER_MIN_RUNG.get(ticker" in src
+
+
+class TestCardMatchup:
+    """Dec 2 2026: the card shows the Option B flag and the Option A adjusted
+    chance — information only, the pick is unchanged."""
+
+    _MU = {"flag": "tough", "flag_score": -3,
+           "flag_reasons": ["second night of a back-to-back",
+                            "opponent holds threes to -9%"],
+           "adj_model_prob": 0.793, "adj_multiplier": 0.8018,
+           "adj_parts": {"opp": 0.911, "pace": 0.958, "role": 0.919},
+           "adj_h": 15.86, "adj_n": 20}
+
+    def test_flag_and_adjusted_chance_render(self):
+        html = _render_prop_card(_hit_rate_prop(matchup=self._MU))
+        assert "🔴 Tough matchup" in html
+        assert 'data-matchup-flag="tough"' in html
+        assert "Matchup-adjusted <b" in html and ">79%</b> (vs 80%)" in html
+        assert "second night of a back-to-back; opponent holds threes to -9%" in html
+        assert "opponent ×0.91 · pace ×0.96 · minutes ×0.92" in html
+        assert "does not pick props yet" in html
+
+    def test_equal_adjusted_chance_shows_no_comparison(self):
+        mu = dict(self._MU, flag="favourable", adj_model_prob=0.80, flag_reasons=[])
+        html = _render_prop_card(_hit_rate_prop(matchup=mu))
+        assert "🟢 Good matchup" in html
+        assert "(vs 80%)" not in html
+        assert "nothing stands out" in html
+        # 78.4% vs 77.8% both display as 78%: no "(vs 78%)" next to "78%"
+        html = _render_prop_card(_hit_rate_prop(model_prob=0.7778,
+                                                matchup=dict(mu, adj_model_prob=0.7837)))
+        assert "(vs 78%)" not in html
+
+    def test_card_without_matchup_is_unchanged(self):
+        for p in (_hit_rate_prop(), _hit_rate_prop(matchup={})):
+            html = _render_prop_card(p)
+            assert "prop-matchup" not in html and "Matchup:" not in html
+
+    def test_matchup_survives_the_state_round_trip(self):
+        import inspect
+        from src.state import manager
+        assert '"matchup":' in inspect.getsource(manager.prop_to_dict)
+        assert '"matchup",' in inspect.getsource(manager.merge_picks)
