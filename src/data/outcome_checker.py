@@ -1387,7 +1387,11 @@ def build_prop_chart_data() -> Dict:
         return (now_utc + _td(hours=offset)).date().isoformat()
 
     today_str    = _pac_today()
-    hist_records = [r for r in records if r.get("date", "") < today_str]
+    # ⚠️ DNP rows (hit=None, dnp=True) are NOT misses — a scratched player's
+    # prop has no result. Before Dec 2 2026 they entered the rolling window and
+    # bool(None) serialised them to the page as misses.
+    hist_records = [r for r in records if r.get("date", "") < today_str
+                    and not r.get("dnp") and isinstance(r.get("hit"), bool)]
 
     empty = {"has_data": False, "hist_records_json": "[]"}
     if len(hist_records) < 3:

@@ -2366,14 +2366,14 @@ window._reportDate = "{{ report.run_date_iso }}";
       html += '<div class="sec-label">PROPS <span style="font-weight:400;text-transform:none;">· display only, not in the budget</span></div>';
       entry.props.forEach(function(p) {
         var clv = (p.clv_pct != null) ? '<span style="font-size:0.7rem;font-weight:700;margin-left:6px;color:' + (p.clv_pct > 0 ? 'var(--green)' : (p.clv_pct <= -1 ? 'var(--red)' : 'var(--muted)')) + ';">CLV ' + (p.clv_pct > 0 ? '+' : '') + p.clv_pct.toFixed(1) + '%</span>' : '';
-        var actual = p.result === 'VOID' ? 'Did not play — void' : ((p.actual != null) ? 'Actual: ' + p.actual : '');
+        var actual = p.result === 'DNP' ? 'Did not play — not counted as a win or a loss' : ((p.actual != null) ? 'Actual: ' + p.actual : '');
         var tail = [actual, p.stake_line || ''].filter(function(x) { return x; }).join(' · ');
         var sub = [p.sport || '', p.team || '', (p.price != null ? Math.round(p.price * 100) + '¢' : ''), (p.record ? 'record ' + p.record : '')].filter(function(x) { return x; }).join(' · ');
         html +=
           '<div class="card" data-debrief-prop="1" style="border-left:3px solid ' + rCol(p.result) + ';padding:10px 14px;margin-bottom:8px;">' +
             '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
               '<div style="font-weight:600;font-size:0.85rem;">' + (p.player || '') + ' — ' + (p.label || '') + '</div>' +
-              '<div style="flex-shrink:0;">' + rIcon(p.result) + clv + '</div>' +
+              '<div style="flex-shrink:0;">' + (p.result === 'DNP' ? '⚫ DNP' : rIcon(p.result)) + clv + '</div>' +
             '</div>' +
             '<div style="font-size:0.7rem;color:var(--muted);margin-top:3px;">' + sub + '</div>' +
             (tail ? '<div style="font-size:0.74rem;margin-top:4px;">' + tail + '</div>' : '') +

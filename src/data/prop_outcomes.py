@@ -96,6 +96,11 @@ def _box_names(summary: Dict) -> list:
     for team_data in summary.get("boxscore", {}).get("players", []):
         for stat_group in team_data.get("statistics", []):
             for athlete_entry in stat_group.get("athletes", []):
+                # ESPN lists scratched / coach's-decision players in the box
+                # with didNotPlay=True and no stats. They must grade as DNP,
+                # never as a 0 — and must not be in the pool at all.
+                if athlete_entry.get("didNotPlay"):
+                    continue
                 nm = athlete_entry.get("athlete", {}).get("displayName", "")
                 if nm and nm not in names:
                     names.append(nm)

@@ -588,11 +588,14 @@ def _run_js(body):
         pytest.skip("node not installed")
     src = open(_JS_PATH, encoding="utf-8").read()
     keys = _re.search(r"var PROP_STAT_KEY_BY_SPORT = \{.*?\n  \};", src, _re.S).group(0)
-    parts = [keys]
-    for fn in ("propNameMatch", "getSummedPlayerStat", "propOutcome"):
+    sfx = _re.search(r"var PROP_NAME_SUFFIX = \{.*?\};", src).group(0)
+    parts = [keys, sfx]
+    for fn in ("stripAccents", "propNameKey", "propTranslit", "propResolveName",
+               "propBoxTarget", "propNameMatch", "getSummedPlayerStat", "propOutcome"):
         parts.append(_js_func(src, fn))
     for dep in set(_re.findall(r"(\w+)\(", _js_func(src, "propNameMatch"))):
-        if "function " + dep + "(" in src and dep != "propNameMatch":
+        if ("function " + dep + "(" in src and dep != "propNameMatch"
+                and dep != "stripAccents"):
             parts.insert(0, _js_func(src, dep))
     out = _subprocess.run([node, "-e", "\n".join(parts) + "\n" + body],
                           capture_output=True, text=True, timeout=20)

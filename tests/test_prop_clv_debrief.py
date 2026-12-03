@@ -85,12 +85,12 @@ class TestDebriefProps:
              "price": 0.80, "sport": "NBA"},
         ]}
         out = db._props_for("2026-12-02", state)
-        assert [p["result"] for p in out] == ["WON", "VOID", "LOST", "PENDING"]
+        assert [p["result"] for p in out] == ["WON", "DNP", "LOST", "PENDING"]
         assert out[0]["label"] == "Yes 1+ threes" and out[0]["clv_pct"] == 1.2
         assert out[0]["stake_line"] == "$25 bet: +$6.51"
         assert out[2]["stake_line"] == "$25 bet: -$25.00"
         html = db._prop_card(out[1])
-        assert "Did not play — void" in html
+        assert "Did not play — not counted" in html
 
     def test_props_never_enter_budget_numbers(self):
         from src.report import debrief_builder as db

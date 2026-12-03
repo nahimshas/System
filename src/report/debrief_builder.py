@@ -207,7 +207,7 @@ def _props_for(date, state):
             continue
         e = by_bet.get(k, {})
         if e.get("outcome_graded"):
-            result = "VOID" if e.get("dnp") else ("WON" if e.get("hit") else "LOST")
+            result = "DNP" if e.get("dnp") else ("WON" if e.get("hit") else "LOST")
         else:
             result = "PENDING"
         clv = e.get("kalshi_clv")
@@ -476,7 +476,7 @@ def build(today=None):
 
 # ── HTML rendering ────────────────────────────────────────────────────────────
 _RESULT_COLOR = {"WON": "#22c55e", "LOST": "#ef4444", "PENDING": "#f59e0b",
-                 "PUSH": "#94a3b8", "VOID": "#94a3b8"}
+                 "PUSH": "#94a3b8", "VOID": "#94a3b8", "DNP": "#6b7280"}
 
 
 def _clv_color(c):
@@ -541,8 +541,8 @@ def _prop_card(p):
         (f'{round(float(p["price"]) * 100)}¢' if p.get("price") is not None else ""),
         (f'record {p["record"]}' if p.get("record") else "")) if x)
     actual = (f'Actual: {p["actual"]:g}' if isinstance(p.get("actual"), (int, float)) else "")
-    if p["result"] == "VOID":
-        actual = "Did not play — void"
+    if p["result"] == "DNP":
+        actual = "Did not play — not counted as a win or a loss"
     tail = " · ".join(x for x in (actual, p.get("stake_line", "")) if x)
     return (f'<div style="background:#1a1d27;border-left:3px solid {col};border-radius:10px;'
             f'padding:10px 14px;margin-bottom:8px;">'

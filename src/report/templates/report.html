@@ -3565,6 +3565,64 @@
 
   // Flexible name comparison: handles full names, last-name-only, abbreviations,
   // and accented vs unaccented spellings (ESPN often strips accents).
+  // ── Player-name resolution (Dec 2 2026) — mirrors src/data/player_names.py ──
+  // The old propNameMatch accepted ANY shared surname, so a scratched player's
+  // prop could be graded on a same-surname player in the same box score
+  // (Scottie / Harrison Barnes, Dec 2; Kyshawn / Paul George, Nov 24) and show
+  // a HIT/MISS instead of DNP. Resolve once per box score, refuse ambiguity.
+  var PROP_NAME_SUFFIX = {"jr": 1, "sr": 1, "ii": 1, "iii": 1, "iv": 1, "v": 1};
+  function propNameKey(s) {
+    s = stripAccents(String(s || "")).toLowerCase();
+    s = s.replace(/[.'’`]/g, "").replace(/[-_,\/]/g, " ").replace(/[^a-z0-9 ]/g, "");
+    var t = s.split(/\s+/).filter(function(x) { return x; });
+    while (t.length > 1 && PROP_NAME_SUFFIX[t[t.length - 1]]) t.pop();
+    return t.join(" ");
+  }
+  function propTranslit(s) {
+    var pairs = [["yeg", "eg"], ["iy", "i"], ["ii", "i"], ["yi", "i"], ["ks", "x"],
+                 ["kh", "h"], ["tch", "ch"], ["ck", "k"], ["y", "i"], ["w", "v"]];
+    for (var i = 0; i < pairs.length; i++) s = s.split(pairs[i][0]).join(pairs[i][1]);
+    return s;
+  }
+  function propResolveName(name, pool) {
+    var k = propNameKey(name);
+    if (!k) return null;
+    var keyed = {}, keys = [];
+    for (var i = 0; i < pool.length; i++) {
+      var pk = propNameKey(pool[i]);
+      if (!pk) continue;
+      if (!keyed[pk]) { keyed[pk] = pool[i]; keys.push(pk); }
+    }
+    if (keyed[k]) return keyed[k];
+    var kp = k.split(" "), first = kp[0], last = kp[kp.length - 1];
+    function parts(x) { var p = x.split(" "); return [p[0], p[p.length - 1]]; }
+    var c = keys.filter(function(pk) { var p = parts(pk); return p[1] === last && p[0][0] === first[0]; });
+    if (c.length === 1) return keyed[c[0]];
+    if (c.length > 1) return null;
+    c = keys.filter(function(pk) { return parts(pk)[1] === last; });
+    if (c.length === 1) {
+      var fb = parts(c[0])[0], ta = propTranslit(first), tb = propTranslit(fb);
+      if (ta === tb || ta.indexOf(tb) === 0 || tb.indexOf(ta) === 0) return keyed[c[0]];
+    }
+    return null;
+  }
+  function propBoxTarget(summary, playerName) {
+    var pool = [];
+    var groups = (summary.boxscore || {}).players || [];
+    for (var t = 0; t < groups.length; t++) {
+      var sg = groups[t].statistics || [];
+      for (var s = 0; s < sg.length; s++) {
+        var ath = sg[s].athletes || [];
+        for (var a = 0; a < ath.length; a++) {
+          if (ath[a].didNotPlay) continue;   // scratched: DNP, never a 0
+          var nm = (ath[a].athlete || {}).displayName || "";
+          if (nm && pool.indexOf(nm) === -1) pool.push(nm);
+        }
+      }
+    }
+    return propResolveName(playerName, pool);
+  }
+
   function propNameMatch(a, b) {
     a = stripAccents((a || "").toLowerCase().trim());
     b = stripAccents((b || "").toLowerCase().trim());
@@ -3577,6 +3635,8 @@
   }
 
   function getNbaPlayerStat(summary, playerName, statKey) {
+    var target = propBoxTarget(summary, playerName);
+    if (target === null) return null;
     var playerGroups = (summary.boxscore || {}).players || [];
     for (var t = 0; t < playerGroups.length; t++) {
       var statGroups = playerGroups[t].statistics || [];
@@ -3587,7 +3647,7 @@
         var athletes = statGroups[s].athletes || [];
         for (var a = 0; a < athletes.length; a++) {
           var name = (athletes[a].athlete || {}).displayName || "";
-          if (propNameMatch(name, playerName)) {
+          if (name === target) {
             var val = parseFloat((athletes[a].stats || [])[idx]);
             if (!isNaN(val)) return val;
           }
@@ -3598,6 +3658,8 @@
   }
 
   function getMlbBatterHits(summary, batterName) {
+    var target = propBoxTarget(summary, batterName);
+    if (target === null) return null;
     var playerGroups = (summary.boxscore || {}).players || [];
     for (var t = 0; t < playerGroups.length; t++) {
       var statGroups = playerGroups[t].statistics || [];
@@ -3611,7 +3673,7 @@
         var athletes = statGroups[s].athletes || [];
         for (var a = 0; a < athletes.length; a++) {
           var name = (athletes[a].athlete || {}).displayName || "";
-          if (propNameMatch(name, batterName)) {
+          if (name === target) {
             var val = parseFloat((athletes[a].stats || [])[hIdx]);
             if (!isNaN(val)) return val;
           }
@@ -3624,6 +3686,8 @@
   // Returns a dict of batting stats for a named batter from the boxscore.
   // Keys: hits, runs, homeRuns, rbi, doubles, triples, atBats
   function getMlbBatterAllStats(summary, batterName) {
+    var target = propBoxTarget(summary, batterName);
+    if (target === null) return null;
     var playerGroups = (summary.boxscore || {}).players || [];
     for (var t = 0; t < playerGroups.length; t++) {
       var statGroups = playerGroups[t].statistics || [];
@@ -3635,7 +3699,7 @@
         var athletes = statGroups[s].athletes || [];
         for (var a = 0; a < athletes.length; a++) {
           var name = (athletes[a].athlete || {}).displayName || "";
-          if (!propNameMatch(name, batterName)) continue;
+          if (name !== target) continue;
           var stats = athletes[a].stats || [];
           var result = {};
           ["hits", "runs", "homeRuns", "rbi", "doubles", "triples", "atBats"].forEach(function(k) {
@@ -3653,6 +3717,8 @@
   }
 
   function getMlbPitcherKs(summary, pitcherName) {
+    var target = propBoxTarget(summary, pitcherName);
+    if (target === null) return null;
     var playerGroups = (summary.boxscore || {}).players || [];
     for (var t = 0; t < playerGroups.length; t++) {
       var statGroups = playerGroups[t].statistics || [];
@@ -3670,7 +3736,7 @@
         var athletes = statGroups[s].athletes || [];
         for (var a = 0; a < athletes.length; a++) {
           var name = (athletes[a].athlete || {}).displayName || "";
-          if (propNameMatch(name, pitcherName)) {
+          if (name === target) {
             var val = parseFloat((athletes[a].stats || [])[idx]);
             if (!isNaN(val)) return val;
           }
