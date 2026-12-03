@@ -3477,9 +3477,16 @@
   // Prop cards (Dec 2 2026): the score + clock as a readable line of its own,
   // "TOR 98 – SA 104 · Q3 5:12", or "Final". Shown even when the player is
   // DNP, so a card always says where its game is.
-  function propGameLine(ev) {
-    if (!ev || (ev.stateId !== "2" && ev.stateId !== "3")) return "";
+  // Before tip-off: "IND @ ATL · 🕐 4:00 PM PST" — the opponent lives here,
+  // not in the subtitle (which names only the player's own team).
+  function propGameLine(ev, iso) {
+    if (!ev) return "";
     var a = ev.awayAbbr || ev.away || "", h = ev.homeAbbr || ev.home || "";
+    if (ev.stateId === "1") {
+      var t = iso ? formatLocalTime(iso) : "";
+      return a + " @ " + h + (t ? '<span class="pgl-clock">' + t + '</span>' : "");
+    }
+    if (ev.stateId !== "2" && ev.stateId !== "3") return "";
     var score = a + " " + (ev.awayScore != null ? ev.awayScore : "") + " – " +
                 h + " " + (ev.homeScore != null ? ev.homeScore : "");
     if (ev.stateId === "3") return score + '<span class="pgl-final">Final</span>';
@@ -3506,6 +3513,17 @@
       var ev = findEvent(allEvents, homeTeam, awayTeam, card.getAttribute("data-commence-time") || "");
       if (!ev) return;
 
+      // One game line: matchup + time before tip-off, score + clock after.
+      var gameLineDiv = card.querySelector(".prop-game-line");
+      if (gameLineDiv) {
+        var _gl = propGameLine(ev, card.getAttribute("data-commence-time") || "");
+        if (_gl) {
+          gameLineDiv.innerHTML = _gl;
+          var _ct = card.querySelector(".card-time");
+          if (_ct) _ct.style.display = "none";   // the time is in the game line now
+        }
+      }
+
       // Pre-game delay / postponement — show ⏸ badge even though game hasn't started
       if (ev.stateId === "1") {
         var preDetailLower = (ev.detail || "").toLowerCase();
@@ -3520,8 +3538,6 @@
       var eventId  = ev.id;
       if (!eventId) return;
       var isFinal  = ev.stateId === "3";
-      var gameLineDiv = card.querySelector(".prop-game-line");
-      if (gameLineDiv) gameLineDiv.innerHTML = propGameLine(ev);
 
       // For "Hits Over (1+)", battingTeam is homeTeam (prop.team = batting team)
       var battingTeam = homeTeam;

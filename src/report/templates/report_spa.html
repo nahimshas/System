@@ -84,7 +84,7 @@
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick">{% if prop.display_rank %}<span class="prop-rank" title="Rank among today's {{ prop.sport }} props">#{{ prop.display_rank }}</span>{% endif %}{{ prop.player }}</div>
-      <div class="card-game short-team">{% if prop.side and prop.prop_type == 'Double Double' %}{{ prop.side }} double-double{% elif prop.side %}{{ prop.side }} {{ prop.market_line | round | int }}+ {{ prop.prop_type.replace(' Over','')|lower }}{% if prop.team %} · {{ prop.team }}{% if prop.opponent %} vs {{ prop.opponent }}{% endif %}{% endif %}{% else %}{{ prop.team }}{% if prop.opponent %} vs {{ prop.opponent }}{% endif %} · {{ prop.prop_type }}{% endif %}</div>
+      <div class="card-game short-team">{% if prop.side and prop.prop_type == 'Double Double' %}{{ prop.side }} double-double{% elif prop.side %}{{ prop.side }} {{ prop.market_line | round | int }}+ {{ prop.prop_type.replace(' Over','')|lower }}{% if prop.team %} · {{ prop.team }}{% endif %}{% else %}{{ prop.team }}{% if prop.opponent %} vs {{ prop.opponent }}{% endif %} · {{ prop.prop_type }}{% endif %}</div>
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
