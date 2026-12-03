@@ -2301,6 +2301,7 @@ window._reportDate = "{{ report.run_date_iso }}";
       '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
         '<span style="font-size:0.72rem;background:var(--card2);border:1px solid var(--border);border-radius:99px;padding:3px 10px;">📋 Budget ' + (entry.budget_record || '?') + '</span>' +
         '<span style="font-size:0.72rem;background:var(--card2);border:1px solid var(--border);border-radius:99px;padding:3px 10px;">🔭 Watchlist ' + (entry.watchlist_record || '?') + '</span>' +
+        ((entry.props && entry.props.length) ? '<span style="font-size:0.72rem;background:var(--card2);border:1px solid var(--border);border-radius:99px;padding:3px 10px;">🎯 Props ' + (entry.props_record || '?') + (entry.avg_props_clv != null ? ' · CLV ' + (entry.avg_props_clv > 0 ? '+' : '') + entry.avg_props_clv.toFixed(1) + '%' : '') + '</span>' : '') +
         (entry.budget_pnl != null ? '<span style="font-size:0.72rem;background:var(--card2);border:1px solid var(--border);border-radius:99px;padding:3px 10px;color:' + rCol(entry.budget_pnl >= 0 ? 'WON' : 'LOST') + ';">' + _debriefPnlStr(entry.budget_pnl) + ' P&L</span>' : '') +
       '</div>' +
     '</div>';
@@ -2358,6 +2359,26 @@ window._reportDate = "{{ report.run_date_iso }}";
           '</div>';
       });
       html += '</details>';
+    }
+
+    // Props (Dec 2 2026) — display only, never part of the budget record
+    if ((entry.props || []).length) {
+      html += '<div class="sec-label">PROPS <span style="font-weight:400;text-transform:none;">· display only, not in the budget</span></div>';
+      entry.props.forEach(function(p) {
+        var clv = (p.clv_pct != null) ? '<span style="font-size:0.7rem;font-weight:700;margin-left:6px;color:' + (p.clv_pct > 0 ? 'var(--green)' : (p.clv_pct <= -1 ? 'var(--red)' : 'var(--muted)')) + ';">CLV ' + (p.clv_pct > 0 ? '+' : '') + p.clv_pct.toFixed(1) + '%</span>' : '';
+        var actual = p.result === 'VOID' ? 'Did not play — void' : ((p.actual != null) ? 'Actual: ' + p.actual : '');
+        var tail = [actual, p.stake_line || ''].filter(function(x) { return x; }).join(' · ');
+        var sub = [p.sport || '', p.team || '', (p.price != null ? Math.round(p.price * 100) + '¢' : ''), (p.record ? 'record ' + p.record : '')].filter(function(x) { return x; }).join(' · ');
+        html +=
+          '<div class="card" data-debrief-prop="1" style="border-left:3px solid ' + rCol(p.result) + ';padding:10px 14px;margin-bottom:8px;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+              '<div style="font-weight:600;font-size:0.85rem;">' + (p.player || '') + ' — ' + (p.label || '') + '</div>' +
+              '<div style="flex-shrink:0;">' + rIcon(p.result) + clv + '</div>' +
+            '</div>' +
+            '<div style="font-size:0.7rem;color:var(--muted);margin-top:3px;">' + sub + '</div>' +
+            (tail ? '<div style="font-size:0.74rem;margin-top:4px;">' + tail + '</div>' : '') +
+          '</div>';
+      });
     }
 
     // Patterns

@@ -585,6 +585,16 @@ def run(leagues: list[str], send_email: bool = True, reevaluate: bool = False,
         _settle_prop_log(today)
     except Exception as e:
         logger.warning(f"Prop candidate log settlement failed (non-fatal): {e}")
+    # Prop Kalshi CLV self-heal: the nightly snapshot captures most of it, this
+    # repairs late-finishing games and failed nights (3-day window, 3 attempts
+    # per row). Display/analysis only. Dec 2 2026.
+    try:
+        from datetime import timedelta as _ptd
+        from src.data.kalshi_clv import update_prop_log_kalshi_clv as _prop_clv
+        logger.info(f"Prop Kalshi CLV (self-heal): "
+                    f"{_prop_clv(since=(today - _ptd(days=3)).isoformat())}")
+    except Exception as e:
+        logger.warning(f"Prop Kalshi CLV failed (non-fatal): {e}")
 
     # NHL: date-based settlement (games finish overnight, well before 9am run)
     try:

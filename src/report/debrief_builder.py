@@ -166,6 +166,72 @@ def _why(pick_meta, canon):
     return f"Primary signal: {lead}." + (f" ({raw})" if raw else "")
 
 
+def _prop_label(p):
+    """'Yes 10+ rebounds' / 'No 2+ points' / 'Yes double-double'."""
+    stat = str(p.get("prop_type", "")).replace(" Over", "").lower()
+    side = p.get("side") or "Yes"
+    if stat == "double double":
+        return f"{side} double-double"
+    try:
+        rung = int(round(float(p.get("market_line"))))
+    except Exception:
+        rung = p.get("market_line")
+    return f"{side} {rung}+ {stat}"
+
+
+def _props_for(date, state):
+    """The card's props for `date`, with outcome + Kalshi CLV from the prop log.
+
+    Display-and-log only (Dec 2 2026): props carry no money in the system, so
+    they never touch the budget record, P&L or CLV average. The "$25 bet" line
+    is what the user's own $25 stake would have returned — their pay rule.
+    """
+    try:
+        from src.state.prop_log import _shard_path, _load
+        from datetime import date as _d
+        entries = _load(_shard_path(_d.fromisoformat(date))).get("entries", {})
+    except Exception:
+        entries = {}
+    by_bet = {}
+    for e in entries.values():
+        try:
+            by_bet[(e.get("player"), e.get("prop_type"), str(e.get("side")),
+                    float(e.get("rung")))] = e
+        except Exception:
+            continue
+    out = []
+    for p in state.get("props", []) or []:
+        try:
+            k = (p.get("player"), p.get("prop_type"), str(p.get("side")), float(p.get("market_line")))
+        except Exception:
+            continue
+        e = by_bet.get(k, {})
+        if e.get("outcome_graded"):
+            result = "VOID" if e.get("dnp") else ("WON" if e.get("hit") else "LOST")
+        else:
+            result = "PENDING"
+        clv = e.get("kalshi_clv")
+        stake_line = ""
+        if result == "WON" and e.get("profit_target") is not None:
+            stake_line = f"$25 bet: {_pnl_str(float(e['profit_target']))}"
+        elif result == "LOST":
+            stake_line = "$25 bet: -$25.00"
+        out.append({
+            "player": p.get("player", ""),
+            "sport": str(p.get("sport", "")).upper(),
+            "label": _prop_label(p),
+            "team": p.get("team", ""), "opponent": p.get("opponent", ""),
+            "price": p.get("price"),
+            "record": (f"{e.get('h')}/{e.get('n')}" if e.get("n") else ""),
+            "result": result,
+            "actual": e.get("actual"),
+            **({"clv_pct": round(clv * 100, 1)} if clv is not None else {}),
+            "stake_line": stake_line,
+            "matchup_flag": (e.get("matchup") or {}).get("flag"),
+        })
+    return out
+
+
 def build(today=None):
     if not SNAPSHOT.exists():
         print("no results_snapshot.json — nothing to build")
@@ -296,13 +362,18 @@ def build(today=None):
             "key_insight": "", "in_budget": False,
         })
 
+    props_out = _props_for(date, state)
+    pr_w = sum(1 for p in props_out if p["result"] == "WON")
+    pr_l = sum(1 for p in props_out if p["result"] == "LOST")
+    prop_clvs = [p["clv_pct"] for p in props_out if p.get("clv_pct") is not None]
+
     won = sum(1 for r, _, _ in budget_results if r == "WON")
     lost = sum(1 for r, _, _ in budget_results if r == "LOST")
     pending = sum(1 for r, _, _ in budget_results if r == "PENDING")
     # Publish when ANYTHING settled — budget OR watchlist. (Was budget-only,
     # which silently skipped every watchlist-only night, e.g. the All-Star
     # break with WNBA/WC games active — user noticed the missing debriefs.)
-    if won + lost == 0 and wl_w + wl_l == 0:
+    if won + lost == 0 and wl_w + wl_l == 0 and pr_w + pr_l == 0:
         print(f"nothing settled yet for {date} — not publishing (morning run will cover)")
         return
 
@@ -315,8 +386,11 @@ def build(today=None):
             if e.get("date") == date:
                 prev_settled = sum(1 for p in e.get("picks", [])
                                    if p.get("result") in ("WON", "LOST", "PUSH"))
+                prev_settled += sum(1 for p in e.get("props", [])
+                                    if p.get("result") in ("WON", "LOST"))
                 new_settled = sum(1 for p in picks_out
                                   if p.get("result") in ("WON", "LOST", "PUSH"))
+                new_settled += pr_w + pr_l
                 if new_settled < prev_settled:
                     print(f"rebuild knows less than published entry "
                           f"({new_settled} vs {prev_settled} settled) — keeping existing")
@@ -379,6 +453,9 @@ def build(today=None):
         "avg_budget_clv": avg_clv,
         "snapshot_timeout": False,
         "picks": picks_out,
+        "props": props_out,
+        "props_record": f"{pr_w}-{pr_l}",
+        "avg_props_clv": (round(sum(prop_clvs) / len(prop_clvs), 2) if prop_clvs else None),
         "patterns": patterns,
         "model_observations": observations,
     }
@@ -454,6 +531,30 @@ def _card(p, brief=False):
     return "".join(h)
 
 
+def _prop_card(p):
+    col = _RESULT_COLOR.get(p["result"], "#94a3b8")
+    clv = p.get("clv_pct")
+    clv_tag = (f'<span style="font-size:0.7rem;font-weight:700;color:{_clv_color(clv)};'
+               f'margin-left:8px;">CLV {clv:+.1f}%</span>' if clv is not None else "")
+    sub = " · ".join(x for x in (
+        p.get("sport", ""), _esc(p.get("team", "")),
+        (f'{round(float(p["price"]) * 100)}¢' if p.get("price") is not None else ""),
+        (f'record {p["record"]}' if p.get("record") else "")) if x)
+    actual = (f'Actual: {p["actual"]:g}' if isinstance(p.get("actual"), (int, float)) else "")
+    if p["result"] == "VOID":
+        actual = "Did not play — void"
+    tail = " · ".join(x for x in (actual, p.get("stake_line", "")) if x)
+    return (f'<div style="background:#1a1d27;border-left:3px solid {col};border-radius:10px;'
+            f'padding:10px 14px;margin-bottom:8px;">'
+            f'<div style="display:flex;justify-content:space-between;align-items:center;">'
+            f'<span style="color:#38bdf8;font-weight:700;">{_esc(p["player"])} — {_esc(p["label"])}</span>'
+            f'<span><span style="color:{col};font-weight:800;font-size:0.78rem;">{p["result"]}</span>'
+            f'{clv_tag}</span></div>'
+            f'<div style="color:#64748b;font-size:0.74rem;margin-top:3px;">{sub}</div>'
+            + (f'<div style="color:#e2e8f0;font-size:0.78rem;margin-top:4px;">{_esc(tail)}</div>' if tail else "")
+            + '</div>')
+
+
 def _render_html(e, clv_str):
     budget = [p for p in e["picks"] if p["in_budget"]]
     wl = [p for p in e["picks"] if not p["in_budget"]]
@@ -484,6 +585,15 @@ def _render_html(e, clv_str):
                     f'margin:10px 0 6px;">{_esc(sport)}</div>'
                     + "".join(_card(p, brief=True) for p in ps))
 
+    props = e.get("props") or []
+    props_html = ""
+    if props:
+        _pc = e.get("avg_props_clv")
+        _ttl = (f"Props — {e.get('props_record', '')}"
+                + (f", avg CLV {_pc:+.1f}%" if _pc is not None else "")
+                + " (display only — not in the budget)")
+        props_html = section(_esc(_ttl), "".join(_prop_card(p) for p in props))
+
     bullets = lambda items: ("<ul style='color:#e2e8f0;font-size:0.8rem;line-height:1.7;"
                              "padding-left:18px;margin:0;'>"
                              + "".join(f"<li>{_esc(i)}</li>" for i in items) + "</ul>") if items else \
@@ -505,6 +615,7 @@ Results Snapshot (deterministic — scores, results and CLV are official).</div>
 </div>
 {section("Today's Card — Budget Picks", "".join(_card(p) for p in budget))}
 {section("Watchlist — All Sport Tabs", wl_html)}
+{props_html}
 {section("Patterns Today", bullets(e['patterns']))}
 {section("Model Observations", bullets(e['model_observations']))}
 <div style="color:#64748b;font-size:0.68rem;text-align:center;margin:24px 0 8px;">

@@ -319,6 +319,19 @@ def main() -> int:
     except Exception as e:
         logger.warning(f"Kalshi CLV capture failed (non-fatal): {e}")
 
+    # Props (Dec 2 2026): grade tonight's prop candidates and stamp their
+    # Kalshi CLV so the debrief can show the card's props. Display-and-log
+    # only — none of this touches money, calibration or the governors.
+    # Games still in progress stay ungraded; the morning run finishes them.
+    try:
+        from src.state import prop_log as _prop_log
+        logger.info(f"Prop log: graded {_prop_log.settle(picks_date, lookback_days=1)} candidate(s)")
+        from src.data.kalshi_clv import update_prop_log_kalshi_clv
+        logger.info(f"Prop Kalshi CLV: "
+                    f"{update_prop_log_kalshi_clv(since=(picks_date - timedelta(days=1)).isoformat())}")
+    except Exception as e:
+        logger.warning(f"Prop grading/CLV failed (non-fatal): {e}")
+
     # Read CLV out of the shadow log regardless of which feed produced it. This
     # is a pure read and costs nothing, so it must NOT sit inside the paid-feed
     # branch — that coupling is what blanked the debrief on the first night.

@@ -374,6 +374,8 @@ def _stamp_and_log(sport: str, games: List[Dict[str, Any]], game_date: Optional[
             "rung": float(row["threshold"]), "side": row["side"],
             "price": round(c["price"], 4), "mid": row.get("mid"),
             "spread_cents": row.get("spread_cents"),
+            # Needed for Kalshi CLV (candles are fetched per ticker).
+            "kalshi_ticker": row.get("kalshi_ticker"),
             "h": c["h"], "n": c["n"],
             "hit_rate": round(ev["hit_rate"], 4),
             "model_prob": round(ev["model_prob"], 4),

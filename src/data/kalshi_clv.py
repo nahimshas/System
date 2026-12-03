@@ -643,3 +643,159 @@ def update_decision_log_kalshi_clv(since: str = "0000-00-00",
     except Exception as ex:
         logger.error(f"Kalshi decision CLV failed (non-fatal): {ex}")
         return summary
+
+
+# ── Props (Dec 2 2026) ────────────────────────────────────────────────────────
+#: Rows per night are ~1,000 but they share ~800 tickers (Yes and No of one
+#: rung read the same book), and one candle fetch serves both sides. The cap
+#: bounds a pathological night; the card's own props are always done first.
+PROP_CLV_MAX_TICKERS = 1500
+PROP_CLV_MAX_ATTEMPTS = 3
+
+
+def _event_markets(series: str, code: str) -> List[Dict]:
+    """Every market of `series` whose event ticker carries date `code`,
+    whatever its status (inactive included)."""
+    out: List[Dict] = []
+    d = _get("/events", {"series_ticker": series, "limit": 200})
+    for ev in (d or {}).get("events", []) or []:
+        et = ev.get("event_ticker", "")
+        if code in et:
+            m = _get("/markets", {"event_ticker": et, "limit": 1000})
+            out.extend((m or {}).get("markets", []) or [])
+    return out
+
+
+_PROP_TICKER_INDEX: Dict[Tuple[str, str], Dict[Tuple[str, str, float], str]] = {}
+
+
+def _prop_ticker_index(sport: str, slate_date: str) -> Dict[Tuple[str, str, float], str]:
+    """{(prop_type, player name_key, rung): ticker} for one sport-date, built
+    from Kalshi's market list. Fallback for prop-log rows written before the
+    ticker was stored (Dec 2 2026) — rows now carry `kalshi_ticker` directly.
+    The date code (26DEC02) is matched on the EVENT ticker, so a player's
+    other games never collide."""
+    key = (sport.upper(), slate_date)
+    if key in _PROP_TICKER_INDEX:
+        return _PROP_TICKER_INDEX[key]
+    out: Dict[Tuple[str, str, float], str] = {}
+    try:
+        from src.data.kalshi_props import PROP_SERIES, _parse_subtitle, BINARY_RUNGS
+        from src.data.player_names import name_key
+        d = datetime.fromisoformat(slate_date)
+        code = d.strftime("%y%b%d").upper()          # 26DEC02
+        for label, spec in (PROP_SERIES.get(sport.upper()) or {}).items():
+            series = spec[0] if isinstance(spec, (tuple, list)) else spec
+            for status in ("open", "closed", "settled", None):
+                # status None = no filter: also returns INACTIVE markets (a
+                # late-scratched player's rungs, e.g. Towns Dec 2 2026).
+                for m in (fetch_markets(series, status, max_pages=10) if status
+                          else _event_markets(series, code)):
+                    if code not in str(m.get("event_ticker", "")):
+                        continue
+                    parsed = _parse_subtitle(m.get("yes_sub_title"))
+                    if not parsed and series in BINARY_RUNGS:     # double-double: name only
+                        _nm = str(m.get("yes_sub_title") or "").strip()
+                        parsed = (_nm, BINARY_RUNGS[series]) if _nm else None
+                    if not parsed:
+                        continue
+                    player, thresh = parsed
+                    out.setdefault((label, name_key(player), float(thresh)), m.get("ticker"))
+    except Exception as e:
+        logger.warning(f"prop ticker index {sport} {slate_date} failed: {e}")
+    _PROP_TICKER_INDEX[key] = out
+    return out
+
+
+def update_prop_log_kalshi_clv(since: str, until: Optional[str] = None,
+                               max_tickers: int = PROP_CLV_MAX_TICKERS) -> Dict[str, int]:
+    """Kalshi CLV for every prop candidate in state/prop_log/ (made AND rejected).
+
+    Same measurement as the game bets: Kalshi mid when we first saw the rung
+    (`first_seen_at`) vs the 15-minute mean mid before the game started
+    (`commence_time`), both ends from Kalshi 1-minute candles (prices_at).
+    Positive = the price moved toward our side after we flagged it.
+
+    Writes kalshi_prob_at_pick / kalshi_prob_at_close / kalshi_clv (probability
+    units, like the shadow log) and counts attempts, giving up after 3 so a
+    dead ticker is not re-fetched every night. Display-and-analysis only —
+    prop CLV never feeds the CLV governor (props carry no money). Never raises.
+    """
+    from src.state import prop_log as _pl
+    stats = {"rows": 0, "tickers": 0, "stamped": 0, "no_data": 0, "skipped_not_started": 0}
+    try:
+        files = sorted(_pl.PROP_LOG_DIR.glob("*.json"))
+    except Exception:
+        return stats
+    now = datetime.now(timezone.utc)
+    for path in files:
+        d = path.stem
+        if d < since or (until and d > until):
+            continue
+        try:
+            data = _pl._load(path)
+        except Exception as e:
+            logger.warning(f"prop CLV: {path} unreadable: {e}")
+            continue
+        todo: Dict[str, List[Dict]] = {}
+        for e in data.get("entries", {}).values():
+            if e.get("kalshi_clv") is not None:
+                continue
+            if not e.get("kalshi_ticker"):
+                try:
+                    from src.data.player_names import name_key
+                    idx = _prop_ticker_index(str(e.get("sport", "")), d)
+                    e["kalshi_ticker"] = idx.get((e.get("prop_type"), name_key(e.get("player")),
+                                                  float(e.get("rung"))))
+                except Exception:
+                    pass
+                if not e.get("kalshi_ticker"):
+                    continue
+            if int(e.get("clv_attempts") or 0) >= PROP_CLV_MAX_ATTEMPTS:
+                continue
+            ct = _parse_iso(e.get("commence_time") or "")
+            if ct is None or ct > now:
+                stats["skipped_not_started"] += 1
+                continue
+            todo.setdefault(e["kalshi_ticker"], []).append(e)
+        if not todo:
+            continue
+        # Card props first, so a capped night still measures what was shown.
+        order = sorted(todo, key=lambda t: not any(r.get("shown") for r in todo[t]))
+        changed = False
+        for ticker in order:
+            if stats["tickers"] >= max_tickers:
+                break
+            rows = todo[ticker]
+            stats["tickers"] += 1
+            stats["rows"] += len(rows)
+            first = min((r.get("first_seen_at") or "" for r in rows), default="")
+            pick_dt = _parse_iso(first)
+            close_dt = _parse_iso(rows[0].get("commence_time") or "")
+            series = ticker.split("-")[0]
+            yes_pick = yes_close = None
+            if pick_dt and close_dt:
+                try:
+                    yes_pick, yes_close = prices_at(series, ticker, "yes", pick_dt, close_dt)
+                except Exception as ex:
+                    logger.debug(f"prop CLV {ticker}: {ex}")
+            for r in rows:
+                r["clv_attempts"] = int(r.get("clv_attempts") or 0) + 1
+                changed = True
+                if yes_pick is None or yes_close is None:
+                    stats["no_data"] += 1
+                    continue
+                if str(r.get("side", "")).lower() == "no":
+                    at_pick, at_close = 1.0 - yes_pick, 1.0 - yes_close
+                else:
+                    at_pick, at_close = yes_pick, yes_close
+                r["kalshi_prob_at_pick"] = round(at_pick, 5)
+                r["kalshi_prob_at_close"] = round(at_close, 5)
+                r["kalshi_clv"] = round(at_close - at_pick, 5)
+                stats["stamped"] += 1
+        if changed:
+            try:
+                _pl._save(path, data)
+            except Exception as e:
+                logger.warning(f"prop CLV: save {path} failed: {e}")
+    return stats
