@@ -346,6 +346,9 @@ def _game_meta(meta: Dict[str, Any], stats: List[Any], idx: Dict[str, int],
         home = None if not at_vs else (at_vs != "@")
         out["home"] = home
         out["opp_id"] = str(((meta.get("opponent") or {}).get("id")) or "") or None
+        # The team he played FOR in this game — differs from today's team
+        # after a trade (Jalen Green: every game PHX, now on NO's roster).
+        out["team_id"] = str(((meta.get("team") or {}).get("id")) or "") or None
         hs, as_ = meta.get("homeTeamScore"), meta.get("awayTeamScore")
         if hs not in (None, "") and as_ not in (None, "") and home is not None:
             hs, as_ = float(hs), float(as_)

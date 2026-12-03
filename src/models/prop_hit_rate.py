@@ -374,7 +374,8 @@ def _stamp_and_log(sport: str, games: List[Dict[str, Any]], game_date: Optional[
             sport, c["log"], row, by_game.get(str(row.get("game"))), is_home,
             opp_id, team, opp, game_date, opp_f, opp_f_pos,
             position=player_logs.position(sport, c.get("aid") or ""),
-            position_group=player_logs.position_group(sport, c.get("aid") or ""))
+            position_group=player_logs.position_group(sport, c.get("aid") or ""),
+            team_id=c.get("tid"))
         # Option A re-applies both gates to the adjusted estimate.
         if "adj_model_prob" in feats:
             q_adj = feats["adj_model_prob"]

@@ -326,12 +326,39 @@ def _team_lines(game: Dict[str, Any], is_home: bool,
     return out
 
 
-def _team_scoring(f: Dict[str, Any], games: List[Dict[str, Any]]) -> None:
+#: Games with his CURRENT team needed before "usual" uses only those.
+MIN_TEAM_GAMES = 5
+
+
+def _team_context_games(f: Dict[str, Any], games: List[Dict[str, Any]],
+                        team_id: Optional[str]) -> List[Dict[str, Any]]:
+    """The games whose TEAM context (team score, game total) describes his
+    current team. After a trade (Dec 3 2026: Jalen Green PHX -> NO) his old
+    team's scoring is not his new team's: use only games with the current
+    team once there are MIN_TEAM_GAMES of them, else all games (flagged).
+    His own stat record is unaffected — that measures him, wherever he played."""
+    cur = _current_season(games) or games
+    if not team_id:
+        return cur
+    tagged = [g for g in cur if g.get("team_id")]
+    other = [g for g in tagged if g["team_id"] != str(team_id)]
+    if not other:
+        return cur
+    mine = [g for g in cur if g.get("team_id") == str(team_id)]
+    f["traded"] = True
+    f["games_with_team"] = len(mine)
+    if len(mine) >= MIN_TEAM_GAMES:
+        f["team_context"] = "current_team"
+        return mine
+    f["team_context"] = "includes_old_team"
+    return cur
+
+
+def _team_scoring(f: Dict[str, Any], cur: List[Dict[str, Any]]) -> None:
     """Tonight's expected team score vs what his team scored in HIS games."""
     exp = f.get("team_implied_total")
     if exp is None:
         return
-    cur = _current_season(games) or games
     pts = [g["team_score"] for g in cur if g.get("team_score") is not None]
     if len(pts) < 5:
         return
@@ -437,6 +464,7 @@ def candidate_features(sport: str, log: Any, row: Dict[str, Any],
                        opp_factors_pos: Optional[Dict[str, Dict[Tuple[str, str], Tuple[float, int]]]] = None,
                        position: Optional[str] = None,
                        position_group: Optional[str] = None,
+                       team_id: Optional[str] = None,
                        ) -> Dict[str, Any]:
     """Every matchup number for one candidate. Fails open to {}."""
     try:
@@ -444,7 +472,8 @@ def candidate_features(sport: str, log: Any, row: Dict[str, Any],
         if opp_factors_pos and position_group and opp_id:
             pf = (opp_factors_pos.get(row.get("stat")) or {}).get((opp_id, position_group))
         f = _features(sport, log, row, game, is_home, opp_id, player_team,
-                      opponent, game_date, opp_factors, pf, position_group)
+                      opponent, game_date, opp_factors, pf, position_group,
+                      team_id)
         f["position"] = position
         f["position_group"] = position_group
         st = row.get("stat")
@@ -459,7 +488,7 @@ def candidate_features(sport: str, log: Any, row: Dict[str, Any],
 
 
 def _features(sport, log, row, game, is_home, opp_id, player_team, opponent,
-              game_date, opp_factors, pos_factor=None, group=None):
+              game_date, opp_factors, pos_factor=None, group=None, team_id=None):
     sport = sport.upper()
     stat = row["stat"]
     rung = float(row["threshold"])
@@ -497,10 +526,12 @@ def _features(sport, log, row, game, is_home, opp_id, player_team, opponent,
         if season > 0:
             f["minutes_trend"] = round(last5 / season, 3)
 
-    _team_scoring(f, games)
+    ctx_games = _team_context_games(f, games, team_id)
+    _team_scoring(f, ctx_games)
 
     # ── Pace: tonight's expected total vs the totals of his past games ──
-    totals = [g["team_score"] + g["opp_score"] for g in games
+    # (with his CURRENT team after a trade — see _team_context_games)
+    totals = [g["team_score"] + g["opp_score"] for g in ctx_games
               if g.get("team_score") is not None and g.get("opp_score") is not None]
     if totals and f.get("game_total"):
         past = statistics.mean(totals)

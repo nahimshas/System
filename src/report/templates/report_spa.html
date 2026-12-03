@@ -144,7 +144,7 @@
   {%- set _unit = {'NBA': 'pts', 'NFL': 'pts', 'NHL': 'goals', 'MLB': 'runs'}.get(prop.sport, 'pts') %}
   {%- set _good = (_r > 1 and prop.side != 'No') or (_r < 1 and prop.side == 'No') %}
   {%- set _notable = (_r - 1)|abs >= 0.03 %}
-  <div class="prop-team-scoring" style="margin-top:4px;font-size:0.78rem;color:var(--muted);">Team scoring: {{ prop.team }} expected <b style="color:var(--text)">{{ '%.1f'|format(mu.team_scoring_expected) }} {{ _unit }}</b> · {{ '%.1f'|format(mu.team_scoring_usual) }} in his games <b style="color:{% if not _notable %}var(--muted){% elif _good %}var(--green){% else %}var(--red){% endif %}">({{ '%+d'|format(((_r - 1) * 100)|round|int) }}%)</b></div>
+  <div class="prop-team-scoring" style="margin-top:4px;font-size:0.78rem;color:var(--muted);">Team scoring: {{ prop.team }} expected <b style="color:var(--text)">{{ '%.1f'|format(mu.team_scoring_expected) }} {{ _unit }}</b> · {{ '%.1f'|format(mu.team_scoring_usual) }} in his games{% if mu.team_context == 'current_team' %} with them{% endif %} <b style="color:{% if not _notable %}var(--muted){% elif _good %}var(--green){% else %}var(--red){% endif %}">({{ '%+d'|format(((_r - 1) * 100)|round|int) }}%)</b>{% if mu.team_context == 'includes_old_team' %} · <span style="color:var(--yellow)">traded: includes old team ({{ mu.games_with_team }} game{{ '' if mu.games_with_team == 1 else 's' }} with them)</span>{% endif %}</div>
   {% endif %}
   {% if last %}
   <div style="margin-top:8px;font-size:0.78rem;padding:6px 10px;border-radius:6px;background:{% if last.result == 'HIT' %}rgba(34,197,94,0.1){% else %}rgba(239,68,68,0.1){% endif %};color:{% if last.result == 'HIT' %}var(--green){% else %}var(--red){% endif %};">

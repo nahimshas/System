@@ -1100,3 +1100,51 @@ class TestTeamScoring:
                   team_scoring_expected=121.0, team_scoring_usual=115.0,
                   team_scoring_ratio=1.05)
         assert "Team scoring:" not in _render_prop_card(_hit_rate_prop(matchup=mu))
+
+
+class TestTradedPlayerContext:
+    """Dec 3 2026: after a trade (Jalen Green PHX -> NO) the 'usual' team
+    scoring and pace use only games with his CURRENT team (>= 5), else all
+    games flagged 'includes_old_team'. His own record is never split."""
+
+    def _log(self, old_n, new_n):
+        class L: pass
+        g = ([{"vals": {"points": 20}, "team_score": 120, "opp_score": 110,
+               "season_idx": 1, "team_id": "3"} for _ in range(new_n)] +
+             [{"vals": {"points": 20}, "team_score": 108, "opp_score": 110,
+               "season_idx": 1, "team_id": "21"} for _ in range(old_n)])
+        log = L(); log.games = g
+        return log
+
+    def _feat(self, log, team_id="3"):
+        from src.models.prop_matchup import candidate_features
+        game = {"spread": {"home_spread": -4.5}, "total": {"line": 230.5},
+                "moneyline": {"home_prob": 0.65, "away_prob": 0.35}}
+        row = {"stat": "points", "threshold": 10, "side": "yes", "player": "X"}
+        return candidate_features("NBA", log, row, game, True, "1", "A", "B",
+                                  "2026-12-03", {}, team_id=team_id)
+
+    def test_uses_current_team_once_enough_games(self):
+        f = self._feat(self._log(old_n=15, new_n=6))
+        assert f["traded"] and f["team_context"] == "current_team"
+        assert f["team_scoring_usual"] == 120          # Pelicans games only
+        assert f["past_game_total_avg"] == 230
+
+    def test_falls_back_and_flags_with_few_new_games(self):
+        f = self._feat(self._log(old_n=15, new_n=2))
+        assert f["team_context"] == "includes_old_team" and f["games_with_team"] == 2
+        assert 108 < f["team_scoring_usual"] < 120
+
+    def test_untraded_player_unchanged(self):
+        f = self._feat(self._log(old_n=0, new_n=10))
+        assert "traded" not in f and f["team_scoring_usual"] == 120
+
+    def test_card_says_with_them_or_flags_old_team(self):
+        base = dict(TestCardMatchup._MU, team_scoring_applies=True,
+                    team_scoring_expected=117.5, team_scoring_usual=120.0,
+                    team_scoring_ratio=117.5 / 120)
+        html = _render_prop_card(_hit_rate_prop(matchup=dict(base, team_context="current_team")))
+        assert "in his games with them" in html
+        html = _render_prop_card(_hit_rate_prop(matchup=dict(
+            base, team_context="includes_old_team", games_with_team=1)))
+        assert "traded: includes old team (1 game with them)" in html
