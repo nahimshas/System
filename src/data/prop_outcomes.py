@@ -518,9 +518,11 @@ def check_prop_outcomes(props: List[Dict], game_date: date) -> List[Dict]:
                     "hit":         None,   # excluded from accuracy stats
                     "dnp":         True,   # explicit marker for reporting
                     "confidence":  confidence,
-                    # Carried on DNP rows as well: Kalshi settles an inactive
-                    # player's market "to a fair price" rather than voiding it,
-                    # so a DNP is still a priced event worth keeping.
+                    # Carried on DNP rows as well (the bet still existed).
+                    # Observed Dec 2 2026: the user's broker REFUNDED the full
+                    # stake on a late-scratched player (Towns, $25) — a void,
+                    # not the "fair price" settlement Kalshi's rules mention.
+                    # DNP = no win, no loss, no P&L matches what was paid.
                     "side":         prop.get("side"),
                     "price":        prop.get("price"),
                     "hit_count":    prop.get("hit_count"),
