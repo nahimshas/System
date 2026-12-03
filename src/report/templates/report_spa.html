@@ -137,6 +137,15 @@
   {% if mu and prop.prop_type != 'Double Double' and not (prop.side == 'No' and prop.market_line <= 1) and mu.margin_median is defined and mu.margin_median is not none %}
   <div class="prop-margin" style="margin-top:4px;font-size:0.78rem;color:var(--muted);">Margin over the line: median <b style="color:var(--text)">{{ '%+g'|format(mu.margin_median) }}</b>{% if mu.margin_median_last5 is defined and mu.margin_median_last5 is not none %} · last 5 <b style="color:{% if mu.margin_median_last5 <= 0 %}var(--yellow){% else %}var(--text){% endif %}">{{ '%+g'|format(mu.margin_median_last5) }}</b>{% endif %}{% if mu.wins_n %} · right on the line in {{ mu.on_line_wins }} of {{ mu.wins_n }} wins{% endif %}</div>
   {% endif %}
+  {#- Team scoring (Dec 3 2026): tonight's expected team score vs his usual.
+      Information only, like the matchup label. -#}
+  {% if mu and mu.team_scoring_applies %}
+  {%- set _r = mu.team_scoring_ratio %}
+  {%- set _unit = {'NBA': 'pts', 'NFL': 'pts', 'NHL': 'goals', 'MLB': 'runs'}.get(prop.sport, 'pts') %}
+  {%- set _good = (_r > 1 and prop.side != 'No') or (_r < 1 and prop.side == 'No') %}
+  {%- set _notable = (_r - 1)|abs >= 0.03 %}
+  <div class="prop-team-scoring" style="margin-top:4px;font-size:0.78rem;color:var(--muted);">Team scoring: {{ prop.team }} expected <b style="color:var(--text)">{{ '%.1f'|format(mu.team_scoring_expected) }} {{ _unit }}</b> · {{ '%.1f'|format(mu.team_scoring_usual) }} in his games <b style="color:{% if not _notable %}var(--muted){% elif _good %}var(--green){% else %}var(--red){% endif %}">({{ '%+d'|format(((_r - 1) * 100)|round|int) }}%)</b></div>
+  {% endif %}
   {% if last %}
   <div style="margin-top:8px;font-size:0.78rem;padding:6px 10px;border-radius:6px;background:{% if last.result == 'HIT' %}rgba(34,197,94,0.1){% else %}rgba(239,68,68,0.1){% endif %};color:{% if last.result == 'HIT' %}var(--green){% else %}var(--red){% endif %};">
     Last: {{ last.result }} (actual {{ last.actual }}, proj {{ last.projected }}) — {{ last.date }}

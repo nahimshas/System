@@ -71,6 +71,28 @@ FLAG_OPP = 0.06        # opponent factor beyond 1 +- this counts
 FLAG_PACE = 0.04       # pace ratio beyond 1 +- this counts
 FLAG_ROLE = 0.10       # last-5 minutes vs season beyond 1 +- this counts
 
+#: Team scoring (Dec 3 2026, user request — DISPLAY ONLY, reviewed with the
+#: prop_matchup_features checkpoint). In these sports the spread is a FIXED
+#: ±1.5 puck/run line whatever the strength gap, so splitting the total by it
+#: is meaningless (it read Oilers 4.0 of 6.5 on a 52.5% coin flip). The team's
+#: share comes from the WIN PRICE instead: expected margin = SD * z(p).
+FIXED_LINE_SPORTS = {"NHL", "MLB"}
+MARGIN_SD = {"NHL": 2.3, "MLB": 4.3}
+#: Stats that follow how much the player's TEAM scores. Rebounds/steals/blocks
+#: (pace, already covered), goalie saves (the OPPONENT's shots) and pitcher Ks
+#: are deliberately absent. NFL rushing counts for non-QBs only (a QB's runs
+#: follow the game script, not the score).
+TEAM_SCORING_STATS = {
+    "NBA": {"points", "threes", "assists"},
+    "NHL": {"goals", "points", "assists"},
+    "NFL": {"passing_yards", "passing_tds", "receptions", "receiving_yards",
+            "touchdowns", "rushing_yards", "rush_rec_yards"},
+    "MLB": {"hits", "total_bases", "home_runs", "rbi", "runs"},
+}
+_QB_ONLY_SKIP = {"rushing_yards", "rush_rec_yards"}
+#: |ratio - 1| below this reads as "about usual" on the card.
+TEAM_SCORING_NOTABLE = 0.03
+
 _UA = {"User-Agent": "Mozilla/5.0"}
 
 #: Wording for the position group in the flag reasons.
@@ -274,7 +296,8 @@ def opponent_factors_by_position(
 
 # ── Per-candidate features ───────────────────────────────────────────────────
 
-def _team_lines(game: Dict[str, Any], is_home: bool) -> Dict[str, Any]:
+def _team_lines(game: Dict[str, Any], is_home: bool,
+                sport: Optional[str] = None) -> Dict[str, Any]:
     out: Dict[str, Any] = {}
     sp = (game.get("spread") or {})
     tot = (game.get("total") or {})
@@ -285,13 +308,38 @@ def _team_lines(game: Dict[str, Any], is_home: bool) -> Dict[str, Any]:
         out["team_spread"] = team_spread
     if tot.get("line") is not None:
         out["game_total"] = float(tot["line"])
-    if out.get("game_total") is not None and out.get("team_spread") is not None:
-        # spread is negative for the favourite: team total = (T - s) / 2
-        out["team_implied_total"] = round((out["game_total"] - out["team_spread"]) / 2.0, 2)
     p = ml.get("home_prob") if is_home else ml.get("away_prob")
     if p is not None:
         out["team_win_prob"] = float(p)
+    if (sport or "").upper() in FIXED_LINE_SPORTS:
+        # ±1.5 puck/run line carries no strength: split by the win price.
+        if out.get("game_total") is not None and out.get("team_win_prob") is not None:
+            from statistics import NormalDist
+            wp = min(max(out["team_win_prob"], 0.02), 0.98)
+            margin = MARGIN_SD[(sport or "").upper()] * NormalDist().inv_cdf(wp)
+            out["team_implied_total"] = round((out["game_total"] + margin) / 2.0, 2)
+            out["team_implied_method"] = "win_prob"
+    elif out.get("game_total") is not None and out.get("team_spread") is not None:
+        # spread is negative for the favourite: team total = (T - s) / 2
+        out["team_implied_total"] = round((out["game_total"] - out["team_spread"]) / 2.0, 2)
+        out["team_implied_method"] = "spread"
     return out
+
+
+def _team_scoring(f: Dict[str, Any], games: List[Dict[str, Any]]) -> None:
+    """Tonight's expected team score vs what his team scored in HIS games."""
+    exp = f.get("team_implied_total")
+    if exp is None:
+        return
+    cur = _current_season(games) or games
+    pts = [g["team_score"] for g in cur if g.get("team_score") is not None]
+    if len(pts) < 5:
+        return
+    usual = statistics.mean(pts)
+    f["team_scoring_expected"] = exp
+    f["team_scoring_usual"] = round(usual, 2)
+    if usual > 0:
+        f["team_scoring_ratio"] = round(exp / usual, 4)
 
 
 def _record(games: List[Dict[str, Any]], stat: str, rung: float, side: str,
@@ -399,6 +447,11 @@ def candidate_features(sport: str, log: Any, row: Dict[str, Any],
                       opponent, game_date, opp_factors, pf, position_group)
         f["position"] = position
         f["position_group"] = position_group
+        st = row.get("stat")
+        f["team_scoring_applies"] = bool(
+            "team_scoring_ratio" in f
+            and st in TEAM_SCORING_STATS.get(sport.upper(), set())
+            and not (st in _QB_ONLY_SKIP and (position or "").upper() == "QB"))
         return f
     except Exception as e:
         logger.debug(f"matchup features failed for {row.get('player')}: {e}")
@@ -416,7 +469,7 @@ def _features(sport, log, row, game, is_home, opp_id, player_team, opponent,
 
     # ── Game lines (Kalshi, already priced this morning) ──
     if game and is_home is not None:
-        f.update(_team_lines(game, is_home))
+        f.update(_team_lines(game, is_home, sport))
     bs = BLOWOUT_SPREAD.get(sport)
     if bs is not None and f.get("team_spread") is not None:
         f["blowout_risk"] = abs(f["team_spread"]) >= bs
@@ -443,6 +496,8 @@ def _features(sport, log, row, game, is_home, opp_id, player_team, opponent,
         f["minutes_last5"] = round(last5, 1)
         if season > 0:
             f["minutes_trend"] = round(last5 / season, 3)
+
+    _team_scoring(f, games)
 
     # ── Pace: tonight's expected total vs the totals of his past games ──
     totals = [g["team_score"] + g["opp_score"] for g in games

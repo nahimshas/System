@@ -1030,3 +1030,65 @@ class TestAccentedNames:
             src = inspect.getsource(mod)
             assert '["player"]).strip().lower()' not in src
             assert "pick.player).strip().lower()" not in src
+
+
+class TestTeamScoring:
+    """Dec 3 2026: tonight's expected team score vs his usual, display only.
+    NHL/MLB spreads are a fixed ±1.5, so their split comes from the win price."""
+
+    def _games(self, team_score, n=10):
+        return [{"vals": {"points": 20}, "team_score": team_score, "opp_score": 100,
+                 "season_idx": 1} for _ in range(n)]
+
+    def test_nhl_split_uses_win_price_not_puck_line(self):
+        from src.models.prop_matchup import _team_lines
+        game = {"spread": {"home_spread": -1.5}, "total": {"line": 6.5},
+                "moneyline": {"home_prob": 0.525, "away_prob": 0.475}}
+        f = _team_lines(game, True, "NHL")
+        # the puck line would say (6.5 + 1.5) / 2 = 4.0 — a coin flip is ~3.3
+        assert 3.2 < f["team_implied_total"] < 3.4
+        assert f["team_implied_method"] == "win_prob"
+
+    def test_nba_split_uses_spread(self):
+        from src.models.prop_matchup import _team_lines
+        game = {"spread": {"home_spread": -10.5}, "total": {"line": 231.5},
+                "moneyline": {"home_prob": 0.8}}
+        assert _team_lines(game, True, "NBA")["team_implied_total"] == 121.0
+        assert _team_lines(game, False, "NBA")["team_implied_total"] == 110.5
+
+    def _feat(self, sport, stat, position=None, team_score=115):
+        from src.models.prop_matchup import candidate_features
+        class L: pass
+        log = L(); log.games = self._games(team_score)
+        game = {"spread": {"home_spread": -10.5}, "total": {"line": 231.5},
+                "moneyline": {"home_prob": 0.8, "away_prob": 0.2}}
+        row = {"stat": stat, "threshold": 10, "side": "yes", "player": "X"}
+        return candidate_features(sport, log, row, game, True, "1", "A", "B",
+                                  "2026-12-03", {}, position=position)
+
+    def test_ratio_and_applicability(self):
+        f = self._feat("NBA", "points")
+        assert f["team_scoring_expected"] == 121.0 and f["team_scoring_usual"] == 115
+        assert abs(f["team_scoring_ratio"] - 121 / 115) < 1e-3
+        assert f["team_scoring_applies"] is True
+        assert self._feat("NBA", "rebounds")["team_scoring_applies"] is False
+        assert self._feat("NHL", "saves")["team_scoring_applies"] is False
+        assert self._feat("NFL", "rushing_yards", position="QB")["team_scoring_applies"] is False
+        assert self._feat("NFL", "rushing_yards", position="RB")["team_scoring_applies"] is True
+        assert self._feat("NFL", "touchdowns", position="WR")["team_scoring_applies"] is True
+
+    def test_card_row_colours_by_side(self):
+        mu = dict(TestCardMatchup._MU, team_scoring_applies=True,
+                  team_scoring_expected=121.0, team_scoring_usual=115.0,
+                  team_scoring_ratio=121 / 115)
+        yes = _render_prop_card(_hit_rate_prop(matchup=mu))
+        assert "Team scoring:" in yes and "expected <b" in yes and "(+5%)" in yes
+        assert "var(--green)\">(+5%)" in yes
+        no = _render_prop_card(_hit_rate_prop(side="No", matchup=mu))
+        assert "var(--red)\">(+5%)" in no
+
+    def test_card_row_hidden_when_not_applicable(self):
+        mu = dict(TestCardMatchup._MU, team_scoring_applies=False,
+                  team_scoring_expected=121.0, team_scoring_usual=115.0,
+                  team_scoring_ratio=1.05)
+        assert "Team scoring:" not in _render_prop_card(_hit_rate_prop(matchup=mu))
