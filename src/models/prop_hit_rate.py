@@ -228,21 +228,40 @@ def evaluate(h: int, n: int, price: float) -> Dict[str, float]:
     }
 
 
+def order_fees(n: int, price: float) -> float:
+    """Robinhood's fees for one order of n contracts at `price` (Gold account).
+
+    Verified on a real fill (Dec 3 2026): 30 @ $0.82 -> $0.32. Commission and
+    exchange fee are each a rate x n x p(1-p), rounded UP to the cent per order;
+    the commission is capped at 1c per contract. See src/config/base.py.
+    """
+    from src.config import (ROBINHOOD_COMMISSION_RATE, ROBINHOOD_COMMISSION_CAP,
+                            EXCHANGE_FEE_RATE)
+    v = n * price * (1.0 - price)
+    up = lambda x: math.ceil(round(x * 100.0, 6)) / 100.0
+    comm = min(up(ROBINHOOD_COMMISSION_RATE * v), round(ROBINHOOD_COMMISSION_CAP * n, 2))
+    return round(comm + up(EXCHANGE_FEE_RATE * v), 2)
+
+
 def prop_profit(price: float, stake: Optional[float] = None,
                 commission: Optional[float] = None) -> float:
-    """Profit if a `stake` bet at `price` wins: whole contracts, commission paid.
+    """Profit if a `stake` dollar order at `price` wins, as the app fills it.
 
-    contracts = floor(stake / (price + commission)); profit = contracts x
-    (1 - price - commission). Mirrors how the bet is actually placed, so the
-    gate below matches the number the user sees in the app.
+    The app buys the most WHOLE contracts whose cost plus fees fits in the
+    stake; profit = n x $1 - (n x price + fees). `commission` (a flat
+    per-contract fee) is kept for tests/what-ifs; by default the real
+    Robinhood Gold fee schedule (order_fees) is used.
     """
-    from src.config import PROP_TARGET_STAKE, ROBINHOOD_COMMISSION
+    from src.config import PROP_TARGET_STAKE
     stake = PROP_TARGET_STAKE if stake is None else stake
-    commission = ROBINHOOD_COMMISSION if commission is None else commission
     if not (0.0 < price < 1.0):
         return 0.0
-    n = math.floor(stake / (price + commission) + 1e-9)
-    return round(n * (1.0 - price - commission), 2)
+    fee = ((lambda n: round(commission * n, 2)) if commission is not None
+           else (lambda n: order_fees(n, price)))
+    n = math.floor(stake / price + 1e-9)
+    while n > 0 and n * price + fee(n) > stake + 1e-9:
+        n -= 1
+    return round(n - (n * price + fee(n)), 2)
 
 
 def meets_profit_target(price: float) -> bool:

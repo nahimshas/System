@@ -897,17 +897,25 @@ class TestUserPropRules:
     """Dec 2 2026 user rules: $25 must win >= $4, and the broker's lowest
     NBA rebounds rung is 4+ (Kalshi lists 2+, which cannot be placed)."""
 
-    def test_profit_math_matches_the_app(self):
-        from src.models.prop_hit_rate import prop_profit
-        # whole contracts, 2c commission each
-        assert prop_profit(0.80) == 5.40    # 30 contracts
-        assert prop_profit(0.72) == 8.58    # 33 contracts
-        assert prop_profit(0.85) == 3.64    # 28 contracts: rounding bites
+    def test_fees_match_the_real_fill(self):
+        """User's Robinhood Gold fill, Dec 3 2026: 30 @ $0.82, fees $0.32,
+        notional $24.60 (Kyren Williams 20+ rushing yards)."""
+        from src.models.prop_hit_rate import order_fees, prop_profit
+        assert order_fees(30, 0.82) == 0.32
+        assert prop_profit(0.82) == round(30 - 24.60 - 0.32, 2)   # $5.08
 
-    def test_cap_sits_at_84c(self):
+    def test_profit_math_whole_contracts(self):
+        from src.models.prop_hit_rate import prop_profit
+        assert prop_profit(0.85) == 4.08    # 29 contracts, $24.92 all-in
+        assert prop_profit(0.86) == 3.68    # 29 would cost $25.19 -> 28
+        # a flat per-contract fee is still available for what-ifs
+        assert prop_profit(0.85, commission=0.02) == 3.64
+
+    def test_cap_sits_at_85c(self):
         from src.models.prop_hit_rate import meets_profit_target
         assert meets_profit_target(0.84)
-        assert not meets_profit_target(0.85)
+        assert meets_profit_target(0.85)
+        assert not meets_profit_target(0.86)
         assert not meets_profit_target(0.93)
 
     def test_selector_applies_the_profit_gate(self):

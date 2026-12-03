@@ -268,7 +268,7 @@ only prices, joined by team within a ±2-day window.
   `prop_hit_rate.rank_key()` — the ONE ordering used by the selector, the re-run merge and the page
   (the page used to re-sort by HIGH/MEDIUM then edge). Never edge, never the Wilson bound; one pick
   per player; top 5 per tab. **Pay gate (user, Dec 2):** a $25 bet must win ≥ $4 after commission +
-  whole contracts (`meets_profit_target`, effective cap 84¢; `PROP_TARGET_STAKE`/`PROP_MIN_PROFIT`).
+  whole contracts (`meets_profit_target`, effective cap 85¢ on the real Robinhood Gold fee schedule `order_fees`, verified on a fill Dec 3; `PROP_TARGET_STAKE`/`PROP_MIN_PROFIT`).
   **`BROKER_MIN_RUNG`** in `kalshi_props.py`: NBA rebounds start at 4+ at the broker though Kalshi
   lists 2+ — like Yes-only, invisible in the feed; ask the user before adding floors for other props.
   - **User decisions, do not reverse:** hit rate IS the selector; depth/volume are logged, never

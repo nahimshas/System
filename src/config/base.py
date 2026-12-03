@@ -62,7 +62,18 @@ DAILY_BUDGET: float = float(os.environ.get("DAILY_BUDGET", "100"))
 # Kelly stake bought one contract and the card was empty.
 BANKROLL_RESET_DATE: str = "2026-12-02"
 BANKROLL_RESET_AMOUNT: float = 100.0
-ROBINHOOD_COMMISSION: float = 0.02   # $0.02 per contract bought
+ROBINHOOD_COMMISSION: float = 0.02   # $0.02 per contract bought (Kelly sizing: flat, conservative)
+# ⚠️ ACTUAL Robinhood fees for the user's account (Robinhood Gold), verified on
+# a real fill Dec 3 2026: 30 contracts @ $0.82 -> "Commissions and fees $0.32,
+# you saved $0.07 with Gold", notional $24.60. Per ORDER, each rounded UP to
+# the cent: commission = GOLD_RATE x n x p(1-p) capped at 1c/contract
+# (0.05*30*0.1476 = 0.221 -> 0.23; non-Gold 10% hits the 1c cap = 0.30, the
+# $0.07 saved), plus exchange fee = EXCHANGE_RATE x n x p(1-p) (0.0886 -> 0.09).
+# Used by the PROP pay gate. Near 50c this is ~1.5c/contract, so the flat 2c
+# above stays as a slightly conservative sizing assumption.
+ROBINHOOD_COMMISSION_RATE: float = 0.05     # Gold (10% without)
+ROBINHOOD_COMMISSION_CAP: float = 0.01      # per contract
+EXCHANGE_FEE_RATE: float = 0.02
 # ⚠️ PROPS PROFIT TARGET (user's rule, Dec 2 2026): a prop is only shown if a
 # PROP_TARGET_STAKE bet on it, after the per-contract commission and whole
 # contracts, wins at least PROP_MIN_PROFIT. $4 on $25 works out to a price
