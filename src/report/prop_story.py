@@ -173,10 +173,7 @@ def story(sport: str, prop: Dict[str, Any], result: str, actual: Optional[float]
         if r <= LOW_MINUTES:
             fouls = _num(stats.get("fouls"))
             if blowout:
-                out.append(f"Played only {m_txt} (usually {usual:.0f}) in a "
-                           f"{abs(margin):.0f}-{one if abs(margin) == 1 else one}-margin "
-                           f"blowout, so he sat late." if False else
-                           f"Played only {m_txt} (usually {usual:.0f}) — the game was a "
+                out.append(f"Played only {m_txt} (usually {usual:.0f}) — the game was a "
                            f"{abs(margin):.0f}-{one} blowout, so he sat late.")
             elif sport == "NBA" and fouls is not None and fouls >= 5:
                 out.append(f"Foul trouble ({fouls:.0f} fouls) held him to {m_txt} "
