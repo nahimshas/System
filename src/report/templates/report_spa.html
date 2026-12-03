@@ -2395,6 +2395,7 @@ window._reportDate = "{{ report.run_date_iso }}";
             '</div>' +
             '<div style="font-size:0.7rem;color:var(--muted);margin-top:3px;">' + sub + '</div>' +
             (tail ? '<div style="font-size:0.74rem;margin-top:4px;">' + tail + '</div>' : '') +
+            (p.story ? '<div style="font-size:0.74rem;color:var(--muted);margin-top:4px;line-height:1.5;">' + p.story + '</div>' : '') +
           '</div>';
       });
     }

@@ -228,7 +228,23 @@ def _props_for(date, state):
             **({"clv_pct": round(clv * 100, 1)} if clv is not None else {}),
             "stake_line": stake_line,
             "matchup_flag": (e.get("matchup") or {}).get("flag"),
+            # carried only until the story is built, then stripped
+            "_features": e.get("matchup") or {},
+            "_prop_type": p.get("prop_type"), "_side": p.get("side"),
+            "_market_line": p.get("market_line"),
         })
+    # What happened to the player (Dec 3 2026, user request): deterministic,
+    # from ESPN's box score. Never blocks the debrief.
+    try:
+        from src.report.prop_story import stories_for
+        notes = stories_for(out, date)
+    except Exception:
+        notes = {}
+    for i, row in enumerate(out):
+        if notes.get(i):
+            row["story"] = notes[i]
+        for k in ("_features", "_prop_type", "_side", "_market_line"):
+            row.pop(k, None)
     return out
 
 
@@ -552,6 +568,8 @@ def _prop_card(p):
             f'{clv_tag}</span></div>'
             f'<div style="color:#64748b;font-size:0.74rem;margin-top:3px;">{sub}</div>'
             + (f'<div style="color:#e2e8f0;font-size:0.78rem;margin-top:4px;">{_esc(tail)}</div>' if tail else "")
+            + (f'<div style="color:#94a3b8;font-size:0.76rem;margin-top:4px;line-height:1.5;">{_esc(p["story"])}</div>'
+               if p.get("story") else "")
             + '</div>')
 
 

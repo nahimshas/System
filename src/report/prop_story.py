@@ -214,9 +214,16 @@ def story(sport: str, prop: Dict[str, Any], result: str, actual: Optional[float]
     elif sport == "NHL":
         shots = _num(stats.get("shotsTotal"))
         pp = _toi_minutes(stats.get("powerPlayTimeOnIce"))
+        g, a = _num(stats.get("goals")), _num(stats.get("assists"))
         if shots is not None and ptype.split()[0] in ("Goals", "Points", "Assists"):
-            pp_txt = f", {pp:.0f} min on the power play" if pp and pp >= 1 else ""
-            out.append(f"{shots:.0f} shot{'s' if shots != 1 else ''} on goal{pp_txt}.")
+            parts = []
+            if ptype.startswith("Points") and g is not None and a is not None and (g or a):
+                parts.append(f"{g:.0f} goal{'s' if g != 1 else ''}, {a:.0f} assist{'s' if a != 1 else ''}")
+            parts.append(f"{shots:.0f} shot{'s' if shots != 1 else ''} on goal")
+            if pp and pp >= 2:
+                parts.append(f"{pp:.0f} min on the power play")
+            txt = ", ".join(parts)
+            out.append(txt[0].upper() + txt[1:] + ".")
     elif sport == "NFL":
         if ptype.startswith(("Receptions", "Receiving")):
             rec, tgt, yds = (_num(stats.get("receptions")), _num(stats.get("receivingTargets")),
@@ -250,11 +257,15 @@ def story(sport: str, prop: Dict[str, Any], result: str, actual: Optional[float]
                 room = (rung - 1) - actual        # "under N": wins at <= N-1
             else:
                 room = actual - rung
+            need = (f"{rung - 1:g} or fewer" if side == "No" else f"{rung:g}+")
             if result == "LOST" and room == -1:
-                out.append("Missed by one.")
-            elif result == "WON" and room == 0:
-                out.append("Landed exactly on the line.")
-            elif result == "WON" and side != "No" and rung > 0 and actual >= 2 * rung:
+                out.append("Went one over." if side == "No" else "Missed by one.")
+            elif result == "LOST":
+                out.append(f"Finished with {actual:g}; the bet needed {need}.")
+            elif result == "WON" and room == 0 and not (side == "No" and rung <= 1):
+                out.append("One more would have lost it." if side == "No"
+                           else "Landed exactly on the line.")
+            elif result == "WON" and side != "No" and rung >= 3 and actual >= 1.5 * rung:
                 out.append(f"Cleared it easily ({actual:g} vs {rung:g}+).")
     except (TypeError, ValueError):
         pass
