@@ -3474,6 +3474,21 @@
     return '<div style="font-size:0.63rem;color:#64748b;text-align:right;margin-top:2px;letter-spacing:0.03em;">' + txt + '</div>';
   }
 
+  // Prop cards (Dec 2 2026): the score + clock as a readable line of its own,
+  // "TOR 98 – SA 104 · Q3 5:12", or "Final". Shown even when the player is
+  // DNP, so a card always says where its game is.
+  function propGameLine(ev) {
+    if (!ev || (ev.stateId !== "2" && ev.stateId !== "3")) return "";
+    var a = ev.awayAbbr || ev.away || "", h = ev.homeAbbr || ev.home || "";
+    var score = a + " " + (ev.awayScore != null ? ev.awayScore : "") + " – " +
+                h + " " + (ev.homeScore != null ? ev.homeScore : "");
+    if (ev.stateId === "3") return score + '<span class="pgl-final">Final</span>';
+    var tmp = document.createElement("div");
+    tmp.innerHTML = gameStatusLine(ev);
+    var clock = tmp.textContent.trim();
+    return score + (clock ? '<span class="pgl-clock">' + clock + '</span>' : "");
+  }
+
   function applyPropCards(allEvents) {
     document.querySelectorAll(".card[data-bet-type='Prop']").forEach(function (card) {
       var homeTeam  = card.getAttribute("data-home-team")  || "";
@@ -3505,6 +3520,8 @@
       var eventId  = ev.id;
       if (!eventId) return;
       var isFinal  = ev.stateId === "3";
+      var gameLineDiv = card.querySelector(".prop-game-line");
+      if (gameLineDiv) gameLineDiv.innerHTML = propGameLine(ev);
 
       // For "Hits Over (1+)", battingTeam is homeTeam (prop.team = batting team)
       var battingTeam = homeTeam;
@@ -3535,7 +3552,8 @@
           // Only append game period/inning when renderPropLive actually rendered a badge.
           // If stat was null (player not found in box score) it returns early without
           // touching innerHTML, so we must not append or we accumulate duplicates.
-          if (liveDiv.innerHTML !== prevHtml) {
+          // Cards with their own game line (PWA) show the clock there instead.
+          if (liveDiv.innerHTML !== prevHtml && !gameLineDiv) {
             liveDiv.innerHTML += gameStatusLine(ev);
           }
           // On the first poll, applyPropCards fetches are async so updatePropAccuracy()

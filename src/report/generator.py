@@ -646,10 +646,15 @@ def build_report(
     }
 
     def _build_sport_props(sport: str) -> list:
+        from src.models.prop_hit_rate import rank_key as _prop_rank
         locked = [p for p in props if p.get("sport") == sport and p.get("locked")]
         remaining = MAX_PROPS_PER_SPORT - len(locked)
         if remaining <= 0:
-            return locked[:MAX_PROPS_PER_SPORT]
+            # ⚠️ Sorted here too. This branch returned the saved list's order
+            # unsorted, so the moment every prop of a sport locked at tip-off
+            # the card re-shuffled (Dec 2 2026: Towns/Wiggins, ranked #1/#2,
+            # dropped to 3rd/4th). The page must never reorder the selector.
+            return sorted(locked, key=_prop_rank, reverse=True)[:MAX_PROPS_PER_SPORT]
         # ⚠️ ONE ordering for props: prop_hit_rate.rank_key ("add one miss"
         # probability, then growth). This used to sort HIGH/MEDIUM then edge —
         # a projection-model leftover that silently reordered the card the
@@ -674,6 +679,12 @@ def build_report(
     except Exception:
         _PROP_SPORTS = ["NBA", "MLB"]
     _props_by_sport = {sp: _build_sport_props(sp) for sp in _PROP_SPORTS}
+    # Rank shown on each card ("#1"), so the bet stays identifiable however the
+    # page is laid out. Copies, so the saved state is never mutated.
+    _props_by_sport = {
+        sp: [{**p, "display_rank": i + 1} for i, p in enumerate(lst)]
+        for sp, lst in _props_by_sport.items()
+    }
     nba_props_display = _props_by_sport.get("NBA", [])
     mlb_props_display = _props_by_sport.get("MLB", [])
     nfl_props_display = _props_by_sport.get("NFL", [])

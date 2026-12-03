@@ -83,9 +83,10 @@
      data-edge-pct="{{ prop.edge_pct }}">
   <div class="card-row">
     <div style="flex:1;min-width:0;">
-      <div class="card-pick">{{ prop.player }}</div>
+      <div class="card-pick">{% if prop.display_rank %}<span class="prop-rank" title="Rank among today's {{ prop.sport }} props">#{{ prop.display_rank }}</span>{% endif %}{{ prop.player }}</div>
       <div class="card-game short-team">{% if prop.side and prop.prop_type == 'Double Double' %}{{ prop.side }} double-double{% elif prop.side %}{{ prop.side }} {{ prop.market_line | round | int }}+ {{ prop.prop_type.replace(' Over','')|lower }}{% if prop.team %} · {{ prop.team }}{% if prop.opponent %} vs {{ prop.opponent }}{% endif %}{% endif %}{% else %}{{ prop.team }}{% if prop.opponent %} vs {{ prop.opponent }}{% endif %} · {{ prop.prop_type }}{% endif %}</div>
       <div class="card-time"></div>
+      <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
@@ -669,6 +670,14 @@
 
     /* ── Prop card ───────────────────────────────────────────────────────── */
     .prop-card { border-left: 3px solid var(--yellow); }
+    .prop-card .card-time { font-size: 0.85rem; font-weight: 700; color: var(--text); margin-top: 4px; }
+    .prop-rank { display: inline-block; min-width: 26px; padding: 1px 6px; margin-right: 7px;
+                 border-radius: 6px; background: var(--yellow); color: #111; font-size: 0.78rem;
+                 font-weight: 800; text-align: center; vertical-align: 1px; }
+    .prop-game-line { font-size: 0.85rem; font-weight: 700; color: var(--text); margin-top: 4px; }
+    .prop-game-line:empty { display: none; }
+    .prop-game-line .pgl-clock { color: var(--teal); font-weight: 600; margin-left: 6px; }
+    .prop-game-line .pgl-final { color: var(--muted); font-weight: 600; margin-left: 6px; }
 
     /* ── Watchlist card ──────────────────────────────────────────────────── */
     .wl-card {
