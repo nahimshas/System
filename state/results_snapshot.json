@@ -1,174 +1,210 @@
 {
-  "date": "2026-12-01",
-  "generated_at": "2026-12-02T06:47:28Z",
+  "date": "2026-12-02",
+  "generated_at": "2026-12-03T05:45:16Z",
   "singles": [
     {
-      "game": "Colorado Avalanche @ Boston Bruins",
-      "sport": "NHL",
-      "bet_type": "Moneyline",
-      "pick": "Colorado Avalanche",
-      "result": "WON",
-      "score": "Colorado Avalanche 6, Boston Bruins 3",
-      "clv": 0.01,
-      "clv_pct": 1.0,
-      "market_prob_at_close": 0.525
-    }
-  ],
-  "parlays": [],
-  "watchlist": [
-    {
-      "game": "Toronto Raptors @ Houston Rockets",
+      "game": "Los Angeles Lakers @ New Orleans Pelicans",
       "sport": "NBA",
-      "bet_type": "Moneyline",
-      "pick": "Houston Rockets",
-      "result": "WON",
-      "score": "Toronto Raptors 114, Houston Rockets 119",
-      "clv": -0.005,
-      "clv_pct": -0.5,
-      "market_prob_at_close": 0.665
-    },
-    {
-      "game": "San Jose Sharks @ New Jersey Devils",
-      "sport": "NHL",
       "bet_type": "Spread",
-      "pick": "New Jersey Devils -1.5",
-      "result": "WON",
-      "score": "San Jose Sharks 2, New Jersey Devils 5",
-      "clv": -0.01,
-      "clv_pct": -1.0,
-      "market_prob_at_close": 0.485
+      "pick": "Los Angeles Lakers -8.5",
+      "result": "LOST",
+      "score": "Los Angeles Lakers 129, New Orleans Pelicans 123",
+      "clv": -0.025,
+      "clv_pct": -2.5,
+      "market_prob_at_close": 0.495
     },
     {
-      "game": "Buffalo Sabres @ Edmonton Oilers",
-      "sport": "NHL",
-      "bet_type": "Spread",
-      "pick": "Buffalo Sabres +1.5",
-      "result": "WON",
-      "score": "Buffalo Sabres 2, Edmonton Oilers 3",
-      "clv": 0.0094,
-      "clv_pct": 0.9,
-      "market_prob_at_close": 0.66437
-    },
-    {
-      "game": "LA Clippers @ Phoenix Suns",
+      "game": "Sacramento Kings @ Phoenix Suns",
       "sport": "NBA",
       "bet_type": "Moneyline",
       "pick": "Phoenix Suns",
+      "result": "WON",
+      "score": "Sacramento Kings 101, Phoenix Suns 116",
+      "clv": -0.0222,
+      "clv_pct": -2.2,
+      "market_prob_at_close": 0.75281
+    },
+    {
+      "game": "Charlotte Hornets @ Boston Celtics",
+      "sport": "NBA",
+      "bet_type": "Spread",
+      "pick": "Boston Celtics -11.5",
       "result": "LOST",
-      "score": "LA Clippers 104, Phoenix Suns 94",
+      "score": "Charlotte Hornets 99, Boston Celtics 105",
+      "clv": -0.0075,
+      "clv_pct": -0.8,
+      "market_prob_at_close": 0.5175
+    },
+    {
+      "game": "Denver Nuggets @ Philadelphia 76ers",
+      "sport": "NBA",
+      "bet_type": "Spread",
+      "pick": "Philadelphia 76ers +8.5",
+      "result": "WON",
+      "score": "Denver Nuggets 103, Philadelphia 76ers 119"
+    },
+    {
+      "game": "Memphis Grizzlies @ Detroit Pistons",
+      "sport": "NBA",
+      "bet_type": "Spread",
+      "pick": "Memphis Grizzlies +3.5",
+      "result": "LOST",
+      "score": "Memphis Grizzlies 89, Detroit Pistons 97"
+    }
+  ],
+  "parlays": [
+    {
+      "label": "Phoenix Suns (ML) + Los Angeles Lakers (ML)",
+      "result": "WON",
+      "void_legs": 0,
+      "legs": [
+        {
+          "game": "Sacramento Kings @ Phoenix Suns",
+          "sport": "NBA",
+          "bet_type": "Moneyline",
+          "pick": "Phoenix Suns",
+          "result": "WON",
+          "score": "Sacramento Kings 101, Phoenix Suns 116",
+          "clv": -0.0222,
+          "clv_pct": -2.2,
+          "market_prob_at_close": 0.75281
+        },
+        {
+          "game": "Los Angeles Lakers @ New Orleans Pelicans",
+          "sport": "NBA",
+          "bet_type": "Moneyline",
+          "pick": "Los Angeles Lakers",
+          "result": "WON",
+          "score": "Los Angeles Lakers 129, New Orleans Pelicans 123",
+          "clv": -0.012,
+          "clv_pct": -1.2,
+          "market_prob_at_close": 0.755
+        }
+      ]
+    },
+    {
+      "label": "Los Angeles Lakers -8.5 + Boston Celtics -11.5",
+      "result": "LOST",
+      "void_legs": 0,
+      "legs": [
+        {
+          "game": "Los Angeles Lakers @ New Orleans Pelicans",
+          "sport": "NBA",
+          "bet_type": "Spread",
+          "pick": "Los Angeles Lakers -8.5",
+          "result": "LOST",
+          "score": "Los Angeles Lakers 129, New Orleans Pelicans 123",
+          "clv": -0.025,
+          "clv_pct": -2.5,
+          "market_prob_at_close": 0.495
+        },
+        {
+          "game": "Charlotte Hornets @ Boston Celtics",
+          "sport": "NBA",
+          "bet_type": "Spread",
+          "pick": "Boston Celtics -11.5",
+          "result": "LOST",
+          "score": "Charlotte Hornets 99, Boston Celtics 105",
+          "clv": -0.0075,
+          "clv_pct": -0.8,
+          "market_prob_at_close": 0.5175
+        }
+      ]
+    }
+  ],
+  "watchlist": [
+    {
+      "game": "Toronto Raptors @ San Antonio Spurs",
+      "sport": "NBA",
+      "bet_type": "Spread",
+      "pick": "Toronto Raptors +15.5",
+      "result": "WON",
+      "score": "Toronto Raptors 109, San Antonio Spurs 120"
+    },
+    {
+      "game": "Indiana Pacers @ Atlanta Hawks",
+      "sport": "NBA",
+      "bet_type": "Spread",
+      "pick": "Atlanta Hawks -5.5",
+      "result": "LOST",
+      "score": "Indiana Pacers 127, Atlanta Hawks 119",
       "clv": 0.0,
       "clv_pct": 0.0,
-      "market_prob_at_close": 0.695
+      "market_prob_at_close": 0.515
     },
     {
-      "game": "Florida Panthers @ New York Islanders",
+      "game": "Pittsburgh Penguins @ St Louis Blues",
       "sport": "NHL",
       "bet_type": "Moneyline",
-      "pick": "New York Islanders",
-      "result": "LOST",
-      "score": "Florida Panthers 6, New York Islanders 3",
-      "clv": -0.0113,
-      "clv_pct": -1.1,
-      "market_prob_at_close": 0.44375
+      "pick": "St Louis Blues",
+      "result": "PENDING",
+      "score": "Pittsburgh Penguins 3, St. Louis Blues 2",
+      "clv": -0.0069,
+      "clv_pct": -0.7,
+      "market_prob_at_close": 0.54812
     },
     {
-      "game": "Dallas Stars @ Seattle Kraken",
+      "game": "Minnesota Timberwolves @ LA Clippers",
+      "sport": "NBA",
+      "bet_type": "Moneyline",
+      "pick": "Minnesota Timberwolves",
+      "result": "PENDING",
+      "score": "In progress (Minnesota Timberwolves 109, LA Clippers 113)",
+      "clv": -0.052,
+      "clv_pct": -5.2,
+      "market_prob_at_close": 0.60844
+    },
+    {
+      "game": "Winnipeg Jets @ Utah Mammoth",
       "sport": "NHL",
       "bet_type": "Spread",
-      "pick": "Seattle Kraken +1.5",
-      "result": "LOST",
-      "score": "Dallas Stars 4, Seattle Kraken 2",
+      "pick": "Winnipeg Jets +1.5",
+      "result": "WON",
+      "score": "Winnipeg Jets 5, Utah Mammoth 6",
+      "clv": 0.01,
+      "clv_pct": 1.0,
+      "market_prob_at_close": 0.685
+    },
+    {
+      "game": "Tampa Bay Lightning @ Montreal Canadiens",
+      "sport": "NHL",
+      "bet_type": "Spread",
+      "pick": "Tampa Bay Lightning +1.5",
+      "result": "WON",
+      "score": "Tampa Bay Lightning 2, Montreal Canadiens 1",
       "clv": -0.02,
       "clv_pct": -2.0,
-      "market_prob_at_close": 0.585
+      "market_prob_at_close": 0.665
     },
     {
-      "game": "Minnesota Timberwolves @ Portland Trail Blazers",
+      "game": "Brooklyn Nets @ Oklahoma City Thunder",
       "sport": "NBA",
       "bet_type": "Spread",
-      "pick": "Minnesota Timberwolves +2.5",
+      "pick": "Brooklyn Nets +12.5",
       "result": "WON",
-      "score": "Minnesota Timberwolves 113, Portland Trail Blazers 104",
-      "clv": -0.0458,
-      "clv_pct": -4.6,
-      "market_prob_at_close": 0.435
+      "score": "Brooklyn Nets 119, Oklahoma City Thunder 111"
     },
     {
-      "game": "Minnesota Wild @ Anaheim Ducks",
-      "sport": "NHL",
-      "bet_type": "Moneyline",
-      "pick": "Minnesota Wild",
-      "result": "WON",
-      "score": "Minnesota Wild 5, Anaheim Ducks 4",
-      "clv": -0.03,
-      "clv_pct": -3.0,
-      "market_prob_at_close": 0.575
-    },
-    {
-      "game": "Atlanta Hawks @ Miami Heat",
-      "sport": "NBA",
-      "bet_type": "Spread",
-      "pick": "Atlanta Hawks +1.5",
-      "result": "LOST",
-      "score": "Atlanta Hawks 100, Miami Heat 105",
-      "clv": -0.0663,
-      "clv_pct": -6.6,
-      "market_prob_at_close": 0.44875
-    },
-    {
-      "game": "Indiana Pacers @ Cleveland Cavaliers",
+      "game": "Orlando Magic @ Dallas Mavericks",
       "sport": "NBA",
       "bet_type": "Moneyline",
-      "pick": "Cleveland Cavaliers",
+      "pick": "Dallas Mavericks",
       "result": "LOST",
-      "score": "Indiana Pacers 124, Cleveland Cavaliers 107",
-      "clv": -0.0591,
-      "clv_pct": -5.9,
-      "market_prob_at_close": 0.53125
+      "score": "Orlando Magic 104, Dallas Mavericks 96",
+      "clv": -0.0103,
+      "clv_pct": -1.0,
+      "market_prob_at_close": 0.51469
     },
     {
-      "game": "Memphis Grizzlies @ Philadelphia 76ers",
-      "sport": "NBA",
-      "bet_type": "Spread",
-      "pick": "Memphis Grizzlies +4.5",
-      "result": "LOST",
-      "score": "Memphis Grizzlies 97, Philadelphia 76ers 103",
-      "clv": 0.0238,
-      "clv_pct": 2.4,
-      "market_prob_at_close": 0.52875
-    },
-    {
-      "game": "New York Knicks @ Chicago Bulls",
-      "sport": "NBA",
-      "bet_type": "Spread",
-      "pick": "Chicago Bulls +8.5",
-      "result": "WON",
-      "score": "New York Knicks 117, Chicago Bulls 123",
-      "clv": -0.0062,
-      "clv_pct": -0.6,
-      "market_prob_at_close": 0.50875
-    },
-    {
-      "game": "Utah Jazz @ Golden State Warriors",
+      "game": "New York Knicks @ Milwaukee Bucks",
       "sport": "NBA",
       "bet_type": "Moneyline",
-      "pick": "Utah Jazz",
-      "result": "WON",
-      "score": "Utah Jazz 114, Golden State Warriors 110",
-      "clv": 0.0029,
-      "clv_pct": 0.3,
-      "market_prob_at_close": 0.365
-    },
-    {
-      "game": "Vegas Golden Knights @ Los Angeles Kings",
-      "sport": "NHL",
-      "bet_type": "Spread",
-      "pick": "Los Angeles Kings +1.5",
-      "result": "WON",
-      "score": "Vegas Golden Knights 3, Los Angeles Kings 4",
-      "clv": 0.0,
-      "clv_pct": 0.0,
-      "market_prob_at_close": 0.685
+      "pick": "New York Knicks",
+      "result": "LOST",
+      "score": "New York Knicks 103, Milwaukee Bucks 114",
+      "clv": -0.05,
+      "clv_pct": -5.0,
+      "market_prob_at_close": 0.665
     }
   ]
 }
