@@ -473,6 +473,8 @@
                  font-weight: 800; text-align: center; vertical-align: 1px; }
     .prop-game-line { font-size: 0.85rem; font-weight: 700; color: var(--text); margin-top: 4px; }
     .prop-game-line:empty { display: none; }
+    .prop-live-chance { font-size: 0.8rem; margin-top: 4px; color: var(--muted); }
+    .prop-live-chance:empty { display: none; }
     .prop-game-line .pgl-clock { color: var(--teal); font-weight: 600; margin-left: 6px; }
     .prop-game-line .pgl-final { color: var(--muted); font-weight: 600; margin-left: 6px; }
 
@@ -651,7 +653,7 @@
   </style>
 </head>
 <body>
-<div id="spa-wrap" data-report-date="2026-12-03" data-fresh-odds="true">
+<div id="spa-wrap" data-report-date="2026-12-03" data-fresh-odds="false">
 
 <!-- Header (stats bar) -->
 <div class="app-header">
@@ -737,7 +739,7 @@
             <span class="badge badge-nhl">NHL</span>
             
             <span class="alloc-edge" style="color:var(--green);">+15.0%</span>
-            
+            <span class="lock-badge">🔒</span>
           </div>
           <div class="alloc-pick">Colorado Avalanche (ML)<span class="pick-live-pill live-pill" style="display:none;margin-left:6px;font-size:0.68rem;">● LIVE</span></div>
           <div class="alloc-game short-game">Colorado Avalanche @ Detroit Red Wings</div>
@@ -773,7 +775,7 @@
             <span class="badge badge-nhl">NHL</span>
             
             <span class="alloc-edge" style="color:var(--green);">+15.0%</span>
-            
+            <span class="lock-badge">🔒</span>
           </div>
           <div class="alloc-pick">Carolina Hurricanes -1.5<span class="pick-live-pill live-pill" style="display:none;margin-left:6px;font-size:0.68rem;">● LIVE</span></div>
           <div class="alloc-game short-game">Columbus Blue Jackets @ Carolina Hurricanes</div>
@@ -809,7 +811,7 @@
             <span class="badge badge-nhl">NHL</span>
             
             <span class="alloc-edge" style="color:var(--green);">+9.5%</span>
-            
+            <span class="lock-badge">🔒</span>
           </div>
           <div class="alloc-pick">New Jersey Devils +1.5<span class="pick-live-pill live-pill" style="display:none;margin-left:6px;font-size:0.68rem;">● LIVE</span></div>
           <div class="alloc-game short-game">New Jersey Devils @ Ottawa Senators</div>
@@ -881,7 +883,7 @@
             <span class="badge badge-nhl">NHL</span>
             
             <span class="alloc-edge" style="color:var(--green);">+8.3%</span>
-            
+            <span class="lock-badge">🔒</span>
           </div>
           <div class="alloc-pick">Chicago Blackhawks +1.5<span class="pick-live-pill live-pill" style="display:none;margin-left:6px;font-size:0.68rem;">● LIVE</span></div>
           <div class="alloc-game short-game">Chicago Blackhawks @ Nashville Predators</div>
@@ -1083,7 +1085,7 @@
       <div class="card-time"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       
       <span class="badge badge-conf-MEDIUM">MEDIUM</span>
       <span class="badge badge-notbet">NOT BET</span>
@@ -1134,7 +1136,7 @@
      data-prop-price="0.78"
      data-hit-count="20"
      data-games-played="20"
-     data-edge-pct="17.2">
+     data-edge-pct="17.2" data-record-vals="[16, 14, 12, 20, 14, 24, 16, 15, 22, 19]">
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NBA props">#1</span>Davion Mitchell</div>
@@ -1142,9 +1144,10 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-HIGH">HIGH</span>
     </div>
   </div>
@@ -1211,7 +1214,7 @@
      data-prop-price="0.84"
      data-hit-count="20"
      data-games-played="21"
-     data-edge-pct="6.9">
+     data-edge-pct="6.9" data-record-vals="[13, 13, 24, 24, 11, 20, 18, 11, 14, 25]">
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NBA props">#2</span>Kyshawn George</div>
@@ -1219,9 +1222,10 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-MEDIUM">MEDIUM</span>
     </div>
   </div>
@@ -1288,7 +1292,7 @@
      data-prop-price="0.84"
      data-hit-count="14"
      data-games-played="15"
-     data-edge-pct="3.5">
+     data-edge-pct="3.5" data-record-vals="[6, 1, 1, 2, 2, 1, 0, 2, 2, 1]">
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NBA props">#3</span>Sam Merrill</div>
@@ -1296,9 +1300,10 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-MEDIUM">MEDIUM</span>
     </div>
   </div>
@@ -1365,7 +1370,7 @@
      data-prop-price="0.83"
      data-hit-count="20"
      data-games-played="22"
-     data-edge-pct="4.0">
+     data-edge-pct="4.0" data-record-vals="[3, 4, 1, 1, 3, 0, 2, 1, 1, 3]">
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NBA props">#4</span>Ace Bailey</div>
@@ -1373,6 +1378,7 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
       
@@ -1442,7 +1448,7 @@
      data-prop-price="0.77"
      data-hit-count="18"
      data-games-played="20"
-     data-edge-pct="8.7">
+     data-edge-pct="8.7" data-record-vals="[0, 2, 1, 1, 2, 2, 2, 3, 0, 3]">
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NBA props">#5</span>Bam Adebayo</div>
@@ -1450,9 +1456,10 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-HIGH">HIGH</span>
     </div>
   </div>
@@ -1586,7 +1593,7 @@
       <div class="card-time"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       
       <span class="badge badge-conf-HIGH">HIGH</span>
       <span class="badge badge-oncard">CARD #1</span>
@@ -1638,7 +1645,7 @@
       <div class="card-time"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       
       <span class="badge badge-conf-HIGH">HIGH</span>
       <span class="badge badge-oncard">CARD #2</span>
@@ -1690,7 +1697,7 @@
       <div class="card-time"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       
       <span class="badge badge-conf-HIGH">HIGH</span>
       <span class="badge badge-oncard">CARD #3</span>
@@ -1794,7 +1801,7 @@
       <div class="card-time"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       
       <span class="badge badge-conf-HIGH">HIGH</span>
       <span class="badge badge-oncard">CARD #5</span>
@@ -1844,7 +1851,7 @@
      data-prop-price="0.81"
      data-hit-count="29"
      data-games-played="30"
-     data-edge-pct="12.6">
+     data-edge-pct="12.6" data-record-vals="[2, 2, 1, 1, 1, 2, 0, 2, 3, 1]">
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NHL props">#1</span>Connor McDavid</div>
@@ -1852,9 +1859,10 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-HIGH">HIGH</span>
     </div>
   </div>
@@ -1921,7 +1929,7 @@
      data-prop-price="0.83"
      data-hit-count="24"
      data-games-played="25"
-     data-edge-pct="9.3">
+     data-edge-pct="9.3" data-record-vals="[0, 0, 0, 0, 0, 0, 0, 0, 0, 0]">
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NHL props">#2</span>Alex Ovechkin</div>
@@ -1929,9 +1937,10 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-HIGH">HIGH</span>
     </div>
   </div>
@@ -1996,7 +2005,7 @@
      data-prop-price="0.82"
      data-hit-count="27"
      data-games-played="29"
-     data-edge-pct="8.0">
+     data-edge-pct="8.0" data-record-vals="[0, 0, 0, 0, 0, 0, 0, 0, 0, 0]">
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NHL props">#3</span>Fabian Zetterlund</div>
@@ -2004,9 +2013,10 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-HIGH">HIGH</span>
     </div>
   </div>
@@ -2068,10 +2078,10 @@
      data-commence-time="2026-12-04T00:00Z"
      data-market-line="1.0"
      data-prop-side="No"
-     data-prop-price="0.81"
+     data-prop-price="0.82"
      data-hit-count="25"
      data-games-played="27"
-     data-edge-pct="8.3">
+     data-edge-pct="7.3" data-record-vals="[0, 0, 0, 0, 0, 0, 0, 0, 0, 0]">
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NHL props">#4</span>Eeli Tolvanen</div>
@@ -2079,9 +2089,10 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-HIGH">HIGH</span>
     </div>
   </div>
@@ -2091,7 +2102,7 @@
        data-market-line="1.0">
     <div class="prop-bar-header">
       <span class="prop-bar-current">—</span>
-      <span class="prop-bar-line-label">Line: under 1 <span style="color:var(--muted);font-size:0.85em;">81c</span></span>
+      <span class="prop-bar-line-label">Line: under 1 <span style="color:var(--muted);font-size:0.85em;">82c</span></span>
     </div>
     <div class="prop-bar-track">
       <div class="prop-bar-fill"></div>
@@ -2100,9 +2111,9 @@
     <div class="prop-bar-scale"><span>0</span><span>8</span></div>
   </div>
   <div class="edge-row">
-    <span class="mkt-mdl">81c price → <b style="color:var(--blue)">89%</b> (25/27)</span>
-    <div class="edge-bar-wrap"><div class="edge-bar" style="width:49%;"></div></div>
-    <span class="edge-pct">+8.3%</span>
+    <span class="mkt-mdl">82c price → <b style="color:var(--blue)">89%</b> (25/27)</span>
+    <div class="edge-bar-wrap"><div class="edge-bar" style="width:43%;"></div></div>
+    <span class="edge-pct">+7.3%</span>
   </div>
   
   <div class="prop-matchup" data-matchup-flag="tough" style="margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:0.78rem;">
@@ -2117,7 +2128,7 @@
   <div class="context-body" id="ctx-eeli-tolvanen-assists-over">
     
     <div class="context-item" style="color:var(--text);border-left-color:var(--blue);">Model projects Eeli Tolvanen at 0.1 assists vs the market line of 1.0 (-0.9 edge).</div>
-    <div class="context-item">Stayed under 1 in 25 of 27 games (93%)</div><div class="context-item">Kalshi No at 81c (81% implied)</div><div class="context-item">With one miss added: 25 of 28 = 89% vs 81% price</div><div class="context-item">Ranked by the one-miss-added chance, then growth score 0.0256</div>
+    <div class="context-item">Stayed under 1 in 25 of 27 games (93%)</div><div class="context-item">Kalshi No at 82c (82% implied)</div><div class="context-item">With one miss added: 25 of 28 = 89% vs 82% price</div><div class="context-item">Ranked by the one-miss-added chance, then growth score 0.0204</div>
     
     <div class="context-item" style="border-left-color:var(--teal);">Matchup: opponent gives up +26% assists to forwards (bad for an Under/No); faster/higher-scoring game than his usual (+19%) (bad for an Under/No)</div>
     <div class="context-item" style="border-left-color:var(--teal);">Adjustment ×1.30 = opponent ×1.15 · pace ×1.15 · minutes ×1.03 → 25.0 of 27 games, with one miss added 89%</div>
@@ -2146,7 +2157,7 @@
      data-prop-price="0.74"
      data-hit-count="15"
      data-games-played="16"
-     data-edge-pct="14.2">
+     data-edge-pct="14.2" data-record-vals="[0, 0, 0, 0, 0, 0, 0, 0, 0, 0]">
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NHL props">#5</span>Mats Zuccarello</div>
@@ -2154,6 +2165,7 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
       
@@ -2270,7 +2282,7 @@
       <div class="card-time"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       
       <span class="badge badge-conf-MEDIUM">MEDIUM</span>
       <span class="badge badge-notbet">NOT BET</span>
@@ -2321,7 +2333,7 @@
      data-prop-price="0.68"
      data-hit-count="11"
      data-games-played="11"
-     data-edge-pct="23.7">
+     data-edge-pct="23.7" data-record-vals="[4, 3, 2, 0, 1, 2, 0, 1, 4, 1]">
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NFL props">#1</span>Konata Mumpfield</div>
@@ -2329,9 +2341,10 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-MEDIUM">MEDIUM</span>
     </div>
   </div>
@@ -2398,7 +2411,7 @@
      data-prop-price="0.76"
      data-hit-count="11"
      data-games-played="11"
-     data-edge-pct="15.7">
+     data-edge-pct="15.7" data-record-vals="[2, 3, 0, 0, 1, 2, 3, 1, 2, 1]">
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NFL props">#2</span>Blake Corum</div>
@@ -2406,9 +2419,10 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-MEDIUM">MEDIUM</span>
     </div>
   </div>
@@ -2475,7 +2489,7 @@
      data-prop-price="0.82"
      data-hit-count="11"
      data-games-played="11"
-     data-edge-pct="9.7">
+     data-edge-pct="9.7" data-record-vals="[46, 23, 45, 56, 99, 50, 49, 80, 88, 85]">
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NFL props">#3</span>Kyren Williams</div>
@@ -2483,9 +2497,10 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-MEDIUM">MEDIUM</span>
     </div>
   </div>
@@ -2552,7 +2567,7 @@
      data-prop-price="0.84"
      data-hit-count="11"
      data-games-played="11"
-     data-edge-pct="7.7">
+     data-edge-pct="7.7" data-record-vals="[2, 0, 15, 8, 6, 14, 16, 0, 1, 17]">
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NFL props">#4</span>Patrick Mahomes</div>
@@ -2560,9 +2575,10 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-MEDIUM">MEDIUM</span>
     </div>
   </div>
@@ -2629,7 +2645,7 @@
      data-prop-price="0.62"
      data-hit-count="8"
      data-games-played="8"
-     data-edge-pct="26.9">
+     data-edge-pct="26.9" data-record-vals="[0, 0, 0, 0, 0, 0, 0, 0]">
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NFL props">#5</span>Max Klare</div>
@@ -2637,9 +2653,10 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-MEDIUM">MEDIUM</span>
     </div>
   </div>
@@ -4573,7 +4590,7 @@
         
         <div style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;">
           <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:3px;">Last Run</div>
-          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 03, 2026 at 08:30 AM PST</div>
+          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 03, 2026 at 05:56 PM PST</div>
         </div>
         
       </div>
@@ -5047,6 +5064,7 @@ window._reportDate = "2026-12-03";
             '</div>' +
             '<div style="font-size:0.7rem;color:var(--muted);margin-top:3px;">' + sub + '</div>' +
             (tail ? '<div style="font-size:0.74rem;margin-top:4px;">' + tail + '</div>' : '') +
+            (p.story ? '<div style="font-size:0.74rem;color:var(--muted);margin-top:4px;line-height:1.5;">' + p.story + '</div>' : '') +
           '</div>';
       });
     }
@@ -9021,6 +9039,8 @@ function toggleCtx(el) {
     // Math.ceil handles .5 lines correctly; add tiny epsilon for whole-number lines.
     var oc       = propOutcome(stat, marketLine, modelLine, side);
     var needLine = oc.target;
+    var _pc = liveDiv.closest(".prop-card");
+    if (_pc) _pc.setAttribute("data-prop-current", stat);
     var statDisplayLabel = statLabel || propType.replace(" Over (1+)", "").replace(" Over", "");
 
     // ── Update progress bar ──────────────────────────────────────────────────
@@ -9084,6 +9104,26 @@ function toggleCtx(el) {
     if (/delay|suspend|postpone|rain|weather/.test(detailLower)) {
       return '<div style="font-size:0.63rem;color:#eab308;text-align:right;margin-top:2px;">⏸ ' + (ev.detail || "Delay") + '</div>';
     }
+    // Breaks (Dec 3 2026): at halftime / between periods ESPN's clock sits at
+    // 0:00 of the period that ended ("Q2 0:00"). Its own status text says
+    // what is actually happening, so show that instead.
+    if (/halftime/.test(detailLower)) {
+      return '<div style="font-size:0.63rem;color:#64748b;text-align:right;margin-top:2px;letter-spacing:0.03em;">Halftime</div>';
+    }
+    var _brk = detailLower.match(/^(end|mid|middle)\b.*?(\d+)/);
+    if (_brk || (/intermission/.test(detailLower))) {
+      var _n = _brk ? parseInt(_brk[2], 10) : ev.period;
+      var _lbl;
+      if (ev.sport === "MLB") {
+        var _sf = _n === 1 ? "st" : _n === 2 ? "nd" : _n === 3 ? "rd" : "th";
+        _lbl = (_brk && _brk[1] !== "end" ? "Mid " : "End ") + _n + _sf;
+      } else if (ev.sport === "NHL") {
+        _lbl = _n <= 3 ? "End of P" + _n : "End of OT";
+      } else {
+        _lbl = _n <= 4 ? "End of Q" + _n : "End of OT";
+      }
+      return '<div style="font-size:0.63rem;color:#64748b;text-align:right;margin-top:2px;letter-spacing:0.03em;">' + _lbl + '</div>';
+    }
     var txt = "";
     var mins = Math.floor(ev.clockSec / 60);
     var secs = ev.clockSec % 60;
@@ -9109,6 +9149,49 @@ function toggleCtx(el) {
   // Prop cards (Dec 2 2026): the score + clock as a readable line of its own,
   // "TOR 98 – SA 104 · Q3 5:12", or "Final". Shown even when the player is
   // DNP, so a card always says where its game is.
+  // ── Live chance (Dec 3 2026, user request) ────────────────────────────
+  // Share of regulation still to play, from ESPN's period + clock. OT counts
+  // as time left only via its own clock. null when it cannot be read.
+  var _REG = { NBA: [4, 720], NFL: [4, 900], NHL: [3, 1200] };
+  function gameFracRemaining(ev) {
+    var r = _REG[ev && ev.sport];
+    if (!r || ev.stateId !== "2") return null;
+    var periods = r[0], len = r[1], total = periods * len;
+    if (ev.period > periods) return Math.max(0, (ev.clockSec || 0)) / total;
+    var left = (periods - ev.period) * len + (ev.clockSec || 0);
+    return Math.max(0, Math.min(1, left / total));
+  }
+  function _binomAtLeast(n, p, k) {
+    if (k <= 0) return 1;
+    if (k > n) return 0;
+    var q = 1 - p, term = Math.pow(q, n), cdf = 0;
+    for (var i = 0; i < k; i++) {
+      cdf += term;
+      term = term * (n - i) / (i + 1) * (p / (q || 1e-12));
+    }
+    return Math.max(0, Math.min(1, 1 - cdf));
+  }
+  // His record replayed against the time left: in each past game he produced
+  // v; each unit lands in the remaining share f independently (binomial
+  // thinning). With the same one-imagined-miss as the card, so at tip-off
+  // (f = 1, nothing yet) this is EXACTLY the card's h/(n+1).
+  // ⚠️ Knows nothing about foul trouble, injuries or a blowout benching —
+  // Kalshi's live price does. Display only.
+  function propLiveChance(current, marketLine, side, vals, f) {
+    if (!vals || !vals.length || f === null || f === undefined) return null;
+    var thr = Math.ceil(marketLine - 1e-9);
+    var k = thr - current;            // still needed for the Yes
+    var s = 0;
+    for (var i = 0; i < vals.length; i++) {
+      var v = Math.max(0, Math.round(vals[i]));
+      s += _binomAtLeast(v, f, k);
+    }
+    var pYes = s / (vals.length + 1);
+    var pNo  = (vals.length - s) / (vals.length + 1);
+    if (side === "No") return k <= 0 ? 0 : pNo;
+    return k <= 0 ? 1 : pYes;
+  }
+
   // Before tip-off: "IND @ ATL · 🕐 4:00 PM PST" — the opponent lives here,
   // not in the subtitle (which names only the player's own team).
   function propGameLine(ev, iso) {
@@ -9126,6 +9209,25 @@ function toggleCtx(el) {
     tmp.innerHTML = gameStatusLine(ev);
     var clock = tmp.textContent.trim();
     return score + (clock ? '<span class="pgl-clock">' + clock + '</span>' : "");
+  }
+
+  function renderLiveChance(card, ev, isFinal, propType, marketLine, side) {
+    var box = card.querySelector(".prop-live-chance");
+    if (!box) return;
+    box.innerHTML = "";
+    if (isFinal || propType === "Double Double") return;
+    var cur = card.getAttribute("data-prop-current");
+    var raw = card.getAttribute("data-record-vals");
+    if (cur === null || !raw) return;
+    var vals; try { vals = JSON.parse(raw); } catch (e) { return; }
+    var p = propLiveChance(parseFloat(cur), marketLine, side, vals, gameFracRemaining(ev));
+    if (p === null) return;
+    var pct = Math.round(p * 100);
+    var pre = Math.round(parseFloat(card.getAttribute("data-hit-count") || "0") /
+                         (parseFloat(card.getAttribute("data-games-played") || "0") + 1) * 100);
+    var col = pct >= 80 ? "var(--green)" : pct >= 50 ? "var(--yellow)" : "var(--red)";
+    box.innerHTML = 'Live chance <b style="color:' + col + ';">' + pct + '%</b>' +
+      (isFinite(pre) && pre > 0 ? ' <span style="font-size:0.72rem;">(pregame ' + pre + '%)</span>' : '');
   }
 
   function applyPropCards(allEvents) {
@@ -9178,6 +9280,7 @@ function toggleCtx(el) {
       var cached = propSummaryCache[eventId];
       if (cached && cached.isFinal) {
         renderPropLive(liveDiv, cached.data, player, propType, modelLine, true, battingTeam, marketLine, sport, propSide);
+        renderLiveChance(card, ev, true, propType, marketLine, propSide);
         return;
       }
 
@@ -9204,6 +9307,7 @@ function toggleCtx(el) {
           if (liveDiv.innerHTML !== prevHtml && !gameLineDiv) {
             liveDiv.innerHTML += gameStatusLine(ev);
           }
+          renderLiveChance(card, ev, isFinal, propType, marketLine, propSide);
           // On the first poll, applyPropCards fetches are async so updatePropAccuracy()
           // in refresh() runs before any data-prop-result attrs are set and returns early.
           // Calling it here (inside the fetch callback) ensures the accuracy table and
