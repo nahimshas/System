@@ -69,3 +69,20 @@ class TestLiveCardsDnp:
             assert t.count("var target = propBoxTarget(summary,") >= 4
             assert "propNameMatch(name, playerName)" not in t
             assert "propNameMatch(name, batterName)" not in t
+
+
+def test_in_box_but_no_row_in_that_stat_group_is_zero_not_dnp():
+    """Dec 3 2026, live: ESPN lists an NFL player under 'receiving' only once
+    he is targeted. Corum (carries, no catches) must read 0 receptions — an
+    'under 4 receptions' WIN — never DNP. Absent from the whole box = DNP."""
+    from src.data.prop_outcomes import _get_player_stat_sum
+    summary = {"boxscore": {"players": [{"statistics": [
+        {"name": "rushing", "keys": ["rushingAttempts", "rushingYards"],
+         "athletes": [{"athlete": {"displayName": "Blake Corum"}, "stats": ["6", "22"]}]},
+        {"name": "receiving", "keys": ["receptions", "receivingYards"],
+         "athletes": [{"athlete": {"displayName": "Kyren Williams"}, "stats": ["1", "1"]}]},
+    ]}]}}
+    assert _get_player_stat_sum(summary, "Blake Corum", "receptions") == 0.0
+    assert _get_player_stat_sum(summary, "Kyren Williams", "rushingYards") == 0.0
+    assert _get_player_stat_sum(summary, "Blake Corum", "rushingYards") == 22.0
+    assert _get_player_stat_sum(summary, "Konata Mumpfield", "receptions") is None

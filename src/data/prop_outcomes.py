@@ -246,7 +246,8 @@ def _get_player_stat_sum(summary: Dict, player_name: str, stat_key) -> Optional[
     stat cannot be double counted.
 
     Returns None when the player is absent from the box score entirely, which
-    the caller treats as a confirmed DNP — distinct from a real 0.
+    the caller treats as a confirmed DNP — distinct from a real 0. Present in
+    the box but missing from this stat's group = 0.
     """
     keys = stat_key if isinstance(stat_key, tuple) else (stat_key,)
     target = _box_target(summary, player_name)
@@ -278,7 +279,12 @@ def _get_player_stat_sum(summary: Dict, player_name: str, stat_key) -> Optional[
                         pass
                     break
     if not found:
-        return None
+        # In the box (target resolved from EVERY group, didNotPlay excluded)
+        # but no row in this stat's group: ESPN lists an NFL player under
+        # "receiving" only once he is targeted, under "rushing" only once he
+        # carries. That is a real 0, not a DNP (found live Dec 3 2026: an
+        # "under 4 receptions" with 0 catches would have graded DNP, not WON).
+        return 0.0
     return float(sum(found.values()))
 
 
