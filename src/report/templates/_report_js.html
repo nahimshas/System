@@ -3076,6 +3076,72 @@
     return any ? total : 0;
   }
 
+  // ── Active-with-zero vs DNP for box scores that list only involved players
+  // (Dec 3 2026). ESPN's NFL box shows a player only once he records
+  // something, so a receiver with no targets is absent — same as a scratch.
+  // Mirrors prop_outcomes._dressed_with_zero: he is a real 0 only when BOTH
+  // teams have published the game-day inactive list, he is not on it, and he
+  // is on one of the two 53-man rosters. Anything unclear stays DNP (a void).
+  var BOX_LISTS_ONLY_INVOLVED = { NFL: true };
+  var _ROSTER_ACTIVE_GROUPS = { offense: 1, defense: 1, specialteam: 1 };
+  var _rosterCache = {};   // url -> array of names, or "pending"
+
+  function _surnameKey(n) {
+    var p = propNameKey(n).split(" ");
+    return p.length ? p[p.length - 1] : "";
+  }
+
+  function _activeRoster(sport, teamId) {
+    var base = ESPN[sport];
+    if (typeof base !== "string") return null;
+    var url = base.split("/scoreboard")[0] + "/teams/" + teamId + "/roster";
+    var c = _rosterCache[url];
+    if (c === "pending") return null;
+    if (c) return c;
+    _rosterCache[url] = "pending";
+    fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+      var names = [];
+      (d.athletes || []).forEach(function (g) {
+        if (!_ROSTER_ACTIVE_GROUPS[String(g.position || "").toLowerCase()]) return;
+        (g.items || []).forEach(function (a) {
+          var nm = a.displayName || a.fullName; if (nm) names.push(nm);
+        });
+      });
+      _rosterCache[url] = names;   // the next poll re-renders with it
+    }).catch(function () { delete _rosterCache[url]; });
+    return null;
+  }
+
+  function dressedWithZero(summary, playerName, sport) {
+    if (!BOX_LISTS_ONLY_INVOLVED[sport]) return false;
+    var teams = ((summary.boxscore || {}).players || []);
+    if (!teams.length) return false;
+    var inactive = [], published = 0;
+    (summary.injuries || []).forEach(function (blk) {
+      var has = false;
+      (blk.injuries || []).forEach(function (inj) {
+        var fs = ((inj.details || {}).fantasyStatus || {});
+        var ina = String(fs.abbreviation || "").toUpperCase() === "INACTIVE";
+        var out = String(inj.status || "").toLowerCase() === "out";
+        if (ina) has = true;
+        if (ina || out) { var nm = (inj.athlete || {}).displayName; if (nm) inactive.push(nm); }
+      });
+      if (has) published++;
+    });
+    if (published < teams.length) return false;
+    if (propResolveName(playerName, inactive) !== null) return false;
+    var sk = _surnameKey(playerName);
+    if (sk && inactive.some(function (n) { return _surnameKey(n) === sk; })) return false;
+    var roster = [];
+    for (var i = 0; i < teams.length; i++) {
+      var tid = (teams[i].team || {}).id;
+      var r = tid ? _activeRoster(sport, tid) : null;
+      if (!r) return false;            // not loaded yet: decide on a later poll
+      roster = roster.concat(r);
+    }
+    return propResolveName(playerName, roster) !== null;
+  }
+
   // ⚠️ KALSHI RUNG RULE (Dec 1 2026). A rung "4+" is the line itself: Yes
   // wins at stat >= 4, No wins at stat < 4. The legacy rule below,
   // ceil(line + epsilon), was written for sportsbook half-points (Over 3.5 ->
@@ -3377,6 +3443,7 @@
         statLabel = "HR";
       }
     }
+    if (stat === null && _sportKeys && dressedWithZero(summary, player, sport)) stat = 0;
     if (stat === null) {
       // Player not found in a completed game = DNP (scratched / inactive)
       if (isFinal) {

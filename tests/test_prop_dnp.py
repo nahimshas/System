@@ -86,3 +86,93 @@ def test_in_box_but_no_row_in_that_stat_group_is_zero_not_dnp():
     assert _get_player_stat_sum(summary, "Kyren Williams", "rushingYards") == 0.0
     assert _get_player_stat_sum(summary, "Blake Corum", "rushingYards") == 22.0
     assert _get_player_stat_sum(summary, "Konata Mumpfield", "receptions") is None
+
+
+# ── NFL: absent from the box is NOT automatically a DNP (Dec 3 2026) ─────────
+# ESPN's NFL box lists a player only once he records something, so a receiver
+# with no targets is absent — same as a scratch. He is a real 0 only when both
+# teams published the inactive list, he is not on it, and he is on a 53-man
+# roster. Anything unclear stays DNP (a void, which is what the broker pays).
+
+def _nfl_summary(inactive=("Ty Simpson",), publish_both=True):
+    box = {"boxscore": {"players": [
+        {"team": {"id": "14"}, "statistics": [{"name": "receiving", "keys": ["receptions"],
+            "athletes": [{"athlete": {"displayName": "Puka Nacua"}, "stats": ["7"]}]}]},
+        {"team": {"id": "12"}, "statistics": [{"name": "receiving", "keys": ["receptions"],
+            "athletes": [{"athlete": {"displayName": "Travis Kelce"}, "stats": ["5"]}]}]},
+    ]}}
+    def inj(n):
+        return {"status": "Out", "athlete": {"displayName": n},
+                "details": {"type": "Coach's Decision",
+                            "fantasyStatus": {"abbreviation": "INACTIVE"}}}
+    blocks = [{"injuries": [inj(n) for n in inactive]}]
+    blocks.append({"injuries": [inj("Harrison Butker")] if publish_both else []})
+    box["injuries"] = blocks
+    return box
+
+
+class TestNflActiveZero:
+    def _po(self, monkeypatch, roster=("Konata Mumpfield", "Puka Nacua", "Ty Simpson")):
+        from src.data import prop_outcomes as po
+        po._ROSTER_CACHE.clear()
+        monkeypatch.setattr(po, "_active_roster", lambda path, tid: list(roster))
+        return po
+
+    def test_active_player_with_nothing_is_zero(self, monkeypatch):
+        po = self._po(monkeypatch)
+        assert po._dressed_with_zero(_nfl_summary(), "Konata Mumpfield") is True
+
+    def test_inactive_player_stays_dnp(self, monkeypatch):
+        po = self._po(monkeypatch)
+        assert po._dressed_with_zero(_nfl_summary(), "Ty Simpson") is False
+
+    def test_unpublished_list_stays_dnp(self, monkeypatch):
+        po = self._po(monkeypatch)
+        s = _nfl_summary(publish_both=False)
+        assert po._dressed_with_zero(s, "Konata Mumpfield") is False
+
+    def test_not_on_53_man_roster_stays_dnp(self, monkeypatch):
+        # IR / practice squad / a name that failed to match: void, never 0
+        po = self._po(monkeypatch, roster=("Puka Nacua",))
+        assert po._dressed_with_zero(_nfl_summary(), "Konata Mumpfield") is False
+
+    def test_grader_writes_zero_not_dnp(self, monkeypatch):
+        po = self._po(monkeypatch)
+        s = _nfl_summary()
+        s["header"] = {"competitions": [{"status": {"type": {"completed": True}}}]}
+        monkeypatch.setattr(po, "_get_scoreboard", lambda *a: [])
+        monkeypatch.setattr(po, "_find_event_id", lambda *a: "1")
+        monkeypatch.setattr(po, "_get_summary", lambda *a: s)
+        monkeypatch.setattr(po, "_is_completed", lambda *a: True)
+        from datetime import date
+        prop = {"sport": "NFL", "player": "Konata Mumpfield", "team": "Los Angeles Rams",
+                "opponent": "Kansas City Chiefs", "prop_type": "Receptions Over",
+                "side": "No", "line": 3, "market_line": 3, "model_line": 3}
+        rows = po.check_prop_outcomes([prop], date(2026, 12, 3))
+        assert rows and rows[0].get("dnp") is not True
+        assert rows[0]["actual_stat"] == 0.0
+
+    def test_live_card_mirrors_it(self):
+        import shutil, subprocess
+        if not shutil.which("node"):
+            import pytest; pytest.skip("node not installed")
+        from tests.test_prop_hit_rate import _js_func, _JS_PATH
+        src = open(_JS_PATH, encoding="utf-8").read()
+        start = src.index("  var BOX_LISTS_ONLY_INVOLVED")
+        end = src.index("  // ⚠️ KALSHI RUNG RULE")
+        pre = ['var ESPN = {NFL: "https://x/football/nfl/scoreboard?dates=1"};']
+        i = src.index("var PROP_NAME_SUFFIX"); pre.append(src[i:src.index(";", i) + 1])
+        pre += [_js_func(src, f) for f in ("stripAccents", "propNameKey", "propTranslit",
+                                           "propResolveName")]
+        body = (src[start:end] +
+                "_rosterCache['https://x/football/nfl/teams/14/roster']=['Konata Mumpfield','Ty Simpson'];"
+                "_rosterCache['https://x/football/nfl/teams/12/roster']=['Travis Kelce'];"
+                f"var S={json.dumps(_nfl_summary())};"
+                "var U=" + json.dumps(_nfl_summary(publish_both=False)) + ";"
+                "console.log(JSON.stringify([dressedWithZero(S,'Konata Mumpfield','NFL'),"
+                "dressedWithZero(S,'Ty Simpson','NFL'), dressedWithZero(U,'Konata Mumpfield','NFL'),"
+                "dressedWithZero(S,'Some Guy','NFL'), dressedWithZero(S,'Konata Mumpfield','NHL')]))")
+        out = subprocess.run(["node", "-e", "\n".join(pre) + "\n" + body],
+                             capture_output=True, text=True, timeout=20)
+        assert out.returncode == 0, out.stderr
+        assert json.loads(out.stdout) == [True, False, False, False, False]

@@ -122,6 +122,107 @@ def _box_target(summary: Dict, player_name: str) -> Optional[str]:
     return hit
 
 
+# Sports whose box score lists a player ONLY once he records something, so
+# "absent from the box" cannot by itself mean "did not play". A property of
+# ESPN's box shape, not a list of sports we handle. NBA/NHL list every dressed
+# player (a scratch is absent or didNotPlay), so they never need this.
+BOX_LISTS_ONLY_INVOLVED = {"NFL"}
+
+
+def _inactive_names(summary: Dict) -> Optional[List[str]]:
+    """The game-day inactive list from the summary's `injuries` block.
+
+    ESPN publishes each team's inactives ~90 minutes before kickoff, tagged
+    details.fantasyStatus = INACTIVE (healthy scratches show as "Coach's
+    Decision"). Returns None unless EVERY team in the box score has published
+    one (an NFL team always has several inactives), so a missing or partial
+    list can never turn a scratch into a 0.
+    """
+    teams = len(summary.get("boxscore", {}).get("players", []) or [])
+    blocks = summary.get("injuries") or []
+    published, names = 0, []
+    for blk in blocks:
+        team_has = False
+        for inj in blk.get("injuries", []) or []:
+            fs = ((inj.get("details") or {}).get("fantasyStatus") or {})
+            inactive = str(fs.get("abbreviation", "")).upper() == "INACTIVE"
+            out = str(inj.get("status", "")).lower() == "out"
+            if inactive:
+                team_has = True
+            if inactive or out:
+                nm = (inj.get("athlete") or {}).get("displayName", "")
+                if nm:
+                    names.append(nm)
+        if team_has:
+            published += 1
+    if teams == 0 or published < teams:
+        return None
+    return names
+
+
+# ESPN roster groups that make up the 53-man roster. The other groups are
+# injuredReserveOrOut and practiceSquad: neither can dress without a move.
+_ROSTER_ACTIVE_GROUPS = {"offense", "defense", "specialteam"}
+_ROSTER_CACHE: Dict[str, List[str]] = {}
+
+
+def _active_roster(sport_path: str, team_id: str) -> List[str]:
+    key = f"{sport_path}|{team_id}"
+    if key in _ROSTER_CACHE:
+        return _ROSTER_CACHE[key]
+    names: List[str] = []
+    try:
+        r = requests.get(f"{ESPN_BASE}/{sport_path}/teams/{team_id}/roster", timeout=15)
+        r.raise_for_status()
+        for grp in r.json().get("athletes", []) or []:
+            if str(grp.get("position", "")).lower() not in _ROSTER_ACTIVE_GROUPS:
+                continue
+            for a in grp.get("items", []) or []:
+                nm = a.get("displayName") or a.get("fullName") or ""
+                if nm:
+                    names.append(nm)
+    except Exception as e:
+        logger.warning(f"roster fetch failed ({sport_path} team {team_id}): {e}")
+        names = []
+    _ROSTER_CACHE[key] = names
+    return names
+
+
+def _dressed_with_zero(summary: Dict, player_name: str,
+                       sport_path: str = "football/nfl") -> bool:
+    """True when a player absent from an NFL box score was ACTIVE and simply
+    recorded nothing (a real 0), False when he was inactive or we cannot tell
+    (graded DNP = void, the conservative side: a void refunds, a wrong 0 would
+    grade a refunded bet as a loss).
+
+    Found Dec 3 2026: a receiver with no targets is in no box-score group at
+    all, so he was indistinguishable from a scratch.
+    """
+    from src.data.player_names import resolve, name_key
+    names = _inactive_names(summary)
+    if names is None:
+        return False
+    hit, _tier = resolve(player_name, names)
+    if hit is not None:
+        return False
+    # He must be on one of the two 53-man rosters. Without this a name that
+    # merely failed to match ESPN's spelling (or a practice-squad / IR player)
+    # would read "absent and not inactive" and grade 0 instead of void.
+    roster: List[str] = []
+    for t in summary.get("boxscore", {}).get("players", []) or []:
+        tid = str((t.get("team") or {}).get("id", ""))
+        if tid:
+            roster += _active_roster(sport_path, tid)
+    on_roster, _t = resolve(player_name, roster)
+    if on_roster is None:
+        return False
+    # Ambiguous resolve returns None: any inactive sharing his surname -> void.
+    surname = (name_key(player_name).split() or [""])[-1]
+    if surname and any((name_key(n).split() or [""])[-1] == surname for n in names):
+        return False
+    return True
+
+
 def _find_event_id(events: List[Dict], team: str, opponent: str) -> Optional[str]:
     """Return the ESPN event ID for the game between team and opponent."""
     team_l = team.lower()
@@ -480,6 +581,11 @@ def check_prop_outcomes(props: List[Dict], game_date: date) -> List[Dict]:
                 continue
             game_found_and_final = True
             actual_stat = _get_player_stat_sum(summary, player, stat_key)
+            if (actual_stat is None and sport in BOX_LISTS_ONLY_INVOLVED
+                    and _dressed_with_zero(summary, player, _path)):
+                logger.info(f"{player} ({prop_type}): not in box, not on the "
+                            f"inactive list -> active with 0, not DNP")
+                actual_stat = 0.0
 
         # ── MLB ───────────────────────────────────────────────────────────────
         elif sport == "MLB":
