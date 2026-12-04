@@ -3608,8 +3608,14 @@
       var v = Math.max(0, Math.round(vals[i]));
       s += _binomAtLeast(v, f, k);
     }
-    var pYes = s / (vals.length + 1);
-    var pNo  = (vals.length - s) / (vals.length + 1);
+    // The "+1 imagined miss" is a game too, so it thins with the clock like
+    // the real ones (Dec 3 2026). For a Yes it is a game that finished one
+    // short of the rung; for a No, a game that reached it exactly. At tip-off
+    // this is exactly h/(n+1); as time runs out the imagined miss fades, so a
+    // No he has never come near climbs toward 100% instead of sitting flat
+    // (Ovechkin, 10 of 10 games without a goal, stayed at 83% all game).
+    var pYes = (s + _binomAtLeast(Math.max(0, thr - 1), f, k)) / (vals.length + 1);
+    var pNo  = (vals.length - s + 1 - _binomAtLeast(thr, f, k)) / (vals.length + 1);
     if (side === "No") return k <= 0 ? 0 : pNo;
     return k <= 0 ? 1 : pYes;
   }

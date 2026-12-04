@@ -1163,6 +1163,26 @@ def _run_js_fns(fns, body):
     return _json.loads(out.stdout)
 
 
+class TestImaginedMissThins:
+    """Dec 3 2026: Ovechkin No-goal, 10/10 games without one, sat flat all game."""
+    FNS = ("gameFracRemaining", "_binomAtLeast", "propLiveChance", "propLiveAnchored")
+
+    def test_no_side_never_close_still_climbs(self):
+        body = ("var v=Array(10).fill(0);"
+                "console.log(JSON.stringify([propLiveChance(0,1,'No',v,1),"
+                "propLiveChance(0,1,'No',v,0.33), propLiveChance(0,1,'No',v,0.05),"
+                "propLiveAnchored(0,1,'No',v,0.33,0.83)]))")
+        r = _run_js_fns(self.FNS, body)
+        assert abs(r[0] - 10 / 11) < 1e-9          # tip-off unchanged
+        assert r[0] < r[1] < r[2] < 1              # rises as time runs out
+        assert r[3] > 0.83                         # anchored one rises too
+
+    def test_yes_side_tipoff_unchanged(self):
+        body = ("var v=[14,12,9,15,11,8,13,16,10,12];"
+                "console.log(JSON.stringify(propLiveChance(0,10,'Yes',v,1)))")
+        assert abs(_run_js_fns(self.FNS, body) - 8 / 11) < 1e-9
+
+
 class TestLiveChanceAnchored:
     """Dec 3 2026: live chance starts at the Kalshi price paid, moves with the replay."""
     FNS = ("gameFracRemaining", "_binomAtLeast", "propLiveChance", "propLiveAnchored")
