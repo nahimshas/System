@@ -1148,3 +1148,64 @@ class TestTradedPlayerContext:
         html = _render_prop_card(_hit_rate_prop(matchup=dict(
             base, team_context="includes_old_team", games_with_team=1)))
         assert "traded: includes old team (1 game with them)" in html
+
+
+def _run_js_fns(fns, body):
+    node = _shutil.which("node")
+    if not node:
+        pytest.skip("node not installed")
+    src = open(_JS_PATH, encoding="utf-8").read()
+    parts = ['var _REG = { NBA: [4, 720], NFL: [4, 900], NHL: [3, 1200] };']
+    parts += [_js_func(src, f) for f in fns]
+    out = _subprocess.run([node, "-e", "\n".join(parts) + "\n" + body],
+                          capture_output=True, text=True, timeout=20)
+    assert out.returncode == 0, out.stderr
+    return _json.loads(out.stdout)
+
+
+class TestLiveChance:
+    """Dec 3 2026: in-game chance from his record replayed on the time left."""
+    FNS = ("gameFracRemaining", "_binomAtLeast", "propLiveChance")
+
+    def test_tipoff_equals_the_card_estimate(self):
+        # 20 games all >= 10, rung 10, nothing yet, whole game left -> 20/21
+        r = _run_js_fns(self.FNS, "console.log(JSON.stringify(propLiveChance("
+                        "0, 10, 'Yes', Array(20).fill(14), 1)))")
+        assert abs(r - 20 / 21) < 1e-9
+        # No side: 15 of 16 under 2 -> 15/17 at tip
+        vals = "[0,0,0,1,0,1,0,0,0,1,0,0,0,0,0,3]"
+        r = _run_js_fns(self.FNS, f"console.log(JSON.stringify(propLiveChance(0, 2, 'No', {vals}, 1)))")
+        assert abs(r - 15 / 17) < 1e-9
+
+    def test_progress_moves_it(self):
+        body = ("var v=Array(20).fill(14);"
+                "console.log(JSON.stringify([propLiveChance(8,10,'Yes',v,0.5),"
+                "propLiveChance(2,10,'Yes',v,0.25), propLiveChance(10,10,'Yes',v,0.5),"
+                "propLiveChance(2,2,'No',[0,1,0],0.5)]))")
+        ahead, behind, done, lost = _run_js_fns(self.FNS, body)
+        assert ahead > 0.85 and behind < 0.2 and done == 1 and lost == 0
+
+    def test_game_fraction(self):
+        body = ("console.log(JSON.stringify(["
+                "gameFracRemaining({sport:'NBA',stateId:'2',period:2,clockSec:0}),"
+                "gameFracRemaining({sport:'NHL',stateId:'2',period:3,clockSec:600}),"
+                "gameFracRemaining({sport:'NFL',stateId:'1',period:1,clockSec:900})]))")
+        half, sixth, pre = _run_js_fns(self.FNS, body)
+        assert half == 0.5 and abs(sixth - 1 / 6) < 1e-9 and pre is None
+
+
+class TestBreakLabels:
+    def _line(self, sport, detail, period=2, clock=0):
+        body = ("console.log(JSON.stringify(gameStatusLine({sport:'%s',stateId:'2',"
+                "detail:'%s',period:%d,clockSec:%d,isBottom:0})))" % (sport, detail, period, clock))
+        return _run_js_fns(("gameStatusLine",), body)
+
+    def test_halftime_and_period_ends(self):
+        assert ">Halftime<" in self._line("NBA", "Halftime")
+        assert ">Halftime<" in self._line("NFL", "Halftime")
+        assert ">End of Q1<" in self._line("NBA", "End of 1st Quarter", 1)
+        assert ">End of P2<" in self._line("NHL", "End of 2nd Period", 2)
+        assert ">Mid 5th<" in self._line("MLB", "Mid 5th", 5)
+
+    def test_running_clock_unchanged(self):
+        assert ">Q3 5:12<" in self._line("NBA", "5:12 - 3rd Quarter", 3, 312)

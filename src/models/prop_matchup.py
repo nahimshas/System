@@ -606,6 +606,16 @@ def _features(sport, log, row, game, is_home, opp_id, player_team, opponent,
     # 10+ rung. The margin shows how much room each game had: 0 = right on
     # the line (one unit fewer would have lost). LOGGED + SHOWN, never selects.
     f.update(_margins(games, stat, rung, side))
+    # The exact values behind h/n (newest first), for the card's LIVE chance
+    # (Dec 3 2026): replaying them against the time left reproduces h/(n+1)
+    # at tip-off. Display only.
+    try:
+        _rv = list(log.series(stat)) if hasattr(log, "series") else \
+            [(g.get("vals") or {}).get(stat) for g in games]
+        f["record_vals"] = [int(v) if float(v).is_integer() else round(float(v), 1)
+                            for v in _rv if v is not None]
+    except Exception:
+        pass
 
     # ── Injuries ──
     inj = injuries(sport)

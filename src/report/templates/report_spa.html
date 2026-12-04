@@ -80,7 +80,10 @@
      data-prop-price="{{ prop.price if prop.price else '' }}"
      data-hit-count="{{ prop.hit_count if prop.hit_count is not none else '' }}"
      data-games-played="{{ prop.games_played if prop.games_played is not none else '' }}"
-     data-edge-pct="{{ prop.edge_pct }}">
+     data-edge-pct="{{ prop.edge_pct }}"
+     {%- set _rv = (prop.matchup.record_vals if prop.matchup is defined and prop.matchup and prop.matchup.record_vals is defined else none) %}
+     {%- if not _rv and prop.matchup is defined and prop.matchup and prop.matchup.last10_vals is defined %}{% set _rv = prop.matchup.last10_vals %}{% endif %}
+     {%- if _rv %} data-record-vals="{{ _rv | tojson | forceescape }}"{% endif %}>
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick">{% if prop.display_rank %}<span class="prop-rank" title="Rank among today's {{ prop.sport }} props">#{{ prop.display_rank }}</span>{% endif %}{{ prop.player }}</div>
@@ -88,6 +91,7 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
       {% if prop.locked %}<span class="lock-badge">🔒</span>{% endif %}
@@ -685,6 +689,8 @@
                  font-weight: 800; text-align: center; vertical-align: 1px; }
     .prop-game-line { font-size: 0.85rem; font-weight: 700; color: var(--text); margin-top: 4px; }
     .prop-game-line:empty { display: none; }
+    .prop-live-chance { font-size: 0.8rem; margin-top: 4px; color: var(--muted); }
+    .prop-live-chance:empty { display: none; }
     .prop-game-line .pgl-clock { color: var(--teal); font-weight: 600; margin-left: 6px; }
     .prop-game-line .pgl-final { color: var(--muted); font-weight: 600; margin-left: 6px; }
 

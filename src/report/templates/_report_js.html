@@ -3389,6 +3389,8 @@
     // Math.ceil handles .5 lines correctly; add tiny epsilon for whole-number lines.
     var oc       = propOutcome(stat, marketLine, modelLine, side);
     var needLine = oc.target;
+    var _pc = liveDiv.closest(".prop-card");
+    if (_pc) _pc.setAttribute("data-prop-current", stat);
     var statDisplayLabel = statLabel || propType.replace(" Over (1+)", "").replace(" Over", "");
 
     // ── Update progress bar ──────────────────────────────────────────────────
@@ -3452,6 +3454,26 @@
     if (/delay|suspend|postpone|rain|weather/.test(detailLower)) {
       return '<div style="font-size:0.63rem;color:#eab308;text-align:right;margin-top:2px;">⏸ ' + (ev.detail || "Delay") + '</div>';
     }
+    // Breaks (Dec 3 2026): at halftime / between periods ESPN's clock sits at
+    // 0:00 of the period that ended ("Q2 0:00"). Its own status text says
+    // what is actually happening, so show that instead.
+    if (/halftime/.test(detailLower)) {
+      return '<div style="font-size:0.63rem;color:#64748b;text-align:right;margin-top:2px;letter-spacing:0.03em;">Halftime</div>';
+    }
+    var _brk = detailLower.match(/^(end|mid|middle)\b.*?(\d+)/);
+    if (_brk || (/intermission/.test(detailLower))) {
+      var _n = _brk ? parseInt(_brk[2], 10) : ev.period;
+      var _lbl;
+      if (ev.sport === "MLB") {
+        var _sf = _n === 1 ? "st" : _n === 2 ? "nd" : _n === 3 ? "rd" : "th";
+        _lbl = (_brk && _brk[1] !== "end" ? "Mid " : "End ") + _n + _sf;
+      } else if (ev.sport === "NHL") {
+        _lbl = _n <= 3 ? "End of P" + _n : "End of OT";
+      } else {
+        _lbl = _n <= 4 ? "End of Q" + _n : "End of OT";
+      }
+      return '<div style="font-size:0.63rem;color:#64748b;text-align:right;margin-top:2px;letter-spacing:0.03em;">' + _lbl + '</div>';
+    }
     var txt = "";
     var mins = Math.floor(ev.clockSec / 60);
     var secs = ev.clockSec % 60;
@@ -3477,6 +3499,49 @@
   // Prop cards (Dec 2 2026): the score + clock as a readable line of its own,
   // "TOR 98 – SA 104 · Q3 5:12", or "Final". Shown even when the player is
   // DNP, so a card always says where its game is.
+  // ── Live chance (Dec 3 2026, user request) ────────────────────────────
+  // Share of regulation still to play, from ESPN's period + clock. OT counts
+  // as time left only via its own clock. null when it cannot be read.
+  var _REG = { NBA: [4, 720], NFL: [4, 900], NHL: [3, 1200] };
+  function gameFracRemaining(ev) {
+    var r = _REG[ev && ev.sport];
+    if (!r || ev.stateId !== "2") return null;
+    var periods = r[0], len = r[1], total = periods * len;
+    if (ev.period > periods) return Math.max(0, (ev.clockSec || 0)) / total;
+    var left = (periods - ev.period) * len + (ev.clockSec || 0);
+    return Math.max(0, Math.min(1, left / total));
+  }
+  function _binomAtLeast(n, p, k) {
+    if (k <= 0) return 1;
+    if (k > n) return 0;
+    var q = 1 - p, term = Math.pow(q, n), cdf = 0;
+    for (var i = 0; i < k; i++) {
+      cdf += term;
+      term = term * (n - i) / (i + 1) * (p / (q || 1e-12));
+    }
+    return Math.max(0, Math.min(1, 1 - cdf));
+  }
+  // His record replayed against the time left: in each past game he produced
+  // v; each unit lands in the remaining share f independently (binomial
+  // thinning). With the same one-imagined-miss as the card, so at tip-off
+  // (f = 1, nothing yet) this is EXACTLY the card's h/(n+1).
+  // ⚠️ Knows nothing about foul trouble, injuries or a blowout benching —
+  // Kalshi's live price does. Display only.
+  function propLiveChance(current, marketLine, side, vals, f) {
+    if (!vals || !vals.length || f === null || f === undefined) return null;
+    var thr = Math.ceil(marketLine - 1e-9);
+    var k = thr - current;            // still needed for the Yes
+    var s = 0;
+    for (var i = 0; i < vals.length; i++) {
+      var v = Math.max(0, Math.round(vals[i]));
+      s += _binomAtLeast(v, f, k);
+    }
+    var pYes = s / (vals.length + 1);
+    var pNo  = (vals.length - s) / (vals.length + 1);
+    if (side === "No") return k <= 0 ? 0 : pNo;
+    return k <= 0 ? 1 : pYes;
+  }
+
   // Before tip-off: "IND @ ATL · 🕐 4:00 PM PST" — the opponent lives here,
   // not in the subtitle (which names only the player's own team).
   function propGameLine(ev, iso) {
@@ -3494,6 +3559,25 @@
     tmp.innerHTML = gameStatusLine(ev);
     var clock = tmp.textContent.trim();
     return score + (clock ? '<span class="pgl-clock">' + clock + '</span>' : "");
+  }
+
+  function renderLiveChance(card, ev, isFinal, propType, marketLine, side) {
+    var box = card.querySelector(".prop-live-chance");
+    if (!box) return;
+    box.innerHTML = "";
+    if (isFinal || propType === "Double Double") return;
+    var cur = card.getAttribute("data-prop-current");
+    var raw = card.getAttribute("data-record-vals");
+    if (cur === null || !raw) return;
+    var vals; try { vals = JSON.parse(raw); } catch (e) { return; }
+    var p = propLiveChance(parseFloat(cur), marketLine, side, vals, gameFracRemaining(ev));
+    if (p === null) return;
+    var pct = Math.round(p * 100);
+    var pre = Math.round(parseFloat(card.getAttribute("data-hit-count") || "0") /
+                         (parseFloat(card.getAttribute("data-games-played") || "0") + 1) * 100);
+    var col = pct >= 80 ? "var(--green)" : pct >= 50 ? "var(--yellow)" : "var(--red)";
+    box.innerHTML = 'Live chance <b style="color:' + col + ';">' + pct + '%</b>' +
+      (isFinite(pre) && pre > 0 ? ' <span style="font-size:0.72rem;">(pregame ' + pre + '%)</span>' : '');
   }
 
   function applyPropCards(allEvents) {
@@ -3546,6 +3630,7 @@
       var cached = propSummaryCache[eventId];
       if (cached && cached.isFinal) {
         renderPropLive(liveDiv, cached.data, player, propType, modelLine, true, battingTeam, marketLine, sport, propSide);
+        renderLiveChance(card, ev, true, propType, marketLine, propSide);
         return;
       }
 
@@ -3572,6 +3657,7 @@
           if (liveDiv.innerHTML !== prevHtml && !gameLineDiv) {
             liveDiv.innerHTML += gameStatusLine(ev);
           }
+          renderLiveChance(card, ev, isFinal, propType, marketLine, propSide);
           // On the first poll, applyPropCards fetches are async so updatePropAccuracy()
           // in refresh() runs before any data-prop-result attrs are set and returns early.
           // Calling it here (inside the fetch callback) ensures the accuracy table and
