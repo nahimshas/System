@@ -3570,7 +3570,8 @@
     var box = card.querySelector(".prop-live-chance");
     if (!box) return;
     box.innerHTML = "";
-    if (isFinal || propType === "Double Double") return;
+    // Same pulsing live border as the game cards; off once final / unknown.
+    if (isFinal || propType === "Double Double") { setPickLive(card, false); return; }
     var cur = card.getAttribute("data-prop-current");
     var raw = card.getAttribute("data-record-vals");
     if (cur === null || !raw) return;
@@ -3580,9 +3581,20 @@
     var pct = Math.round(p * 100);
     var pre = Math.round(parseFloat(card.getAttribute("data-hit-count") || "0") /
                          (parseFloat(card.getAttribute("data-games-played") || "0") + 1) * 100);
-    var col = pct >= 80 ? "var(--green)" : pct >= 50 ? "var(--yellow)" : "var(--red)";
-    box.innerHTML = 'Live chance <b style="color:' + col + ';">' + pct + '%</b>' +
-      (isFinite(pre) && pre > 0 ? ' <span style="font-size:0.72rem;">(pregame ' + pre + '%)</span>' : '');
+    // Same look as the game cards' probHtml(): coloured % + bar, same
+    // 60/40 colour bands, and the card's pulsing border follows it.
+    // An Over already cleared (or an Under already busted) is decided: 100/0.
+    var shown = (p >= 1 || p <= 0) ? pct : Math.min(99, Math.max(1, pct));
+    var col = shown >= 60 ? "#16a34a" : shown >= 40 ? "#eab308" : "#ef4444";
+    box.innerHTML =
+      '<div style="display:flex;align-items:center;gap:6px;">' +
+        '<span style="color:' + col + ';font-weight:700;font-size:0.82rem;">' + shown + '% hit chance</span>' +
+        '<div style="flex:1;max-width:80px;height:5px;background:#2d3148;border-radius:3px;">' +
+          '<div style="width:' + shown + '%;height:100%;background:' + col + ';border-radius:3px;"></div>' +
+        '</div>' +
+        (isFinite(pre) && pre > 0 ? '<span style="font-size:0.72rem;">pregame ' + pre + '%</span>' : '') +
+      '</div>';
+    setPickLive(card, true, p);
   }
 
   function applyPropCards(allEvents) {
