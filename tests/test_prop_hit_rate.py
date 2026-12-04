@@ -1163,6 +1163,23 @@ def _run_js_fns(fns, body):
     return _json.loads(out.stdout)
 
 
+class TestLiveChanceAnchored:
+    """Dec 3 2026: live chance starts at the Kalshi price paid, moves with the replay."""
+    FNS = ("gameFracRemaining", "_binomAtLeast", "propLiveChance", "propLiveAnchored")
+
+    def test_tipoff_equals_price_and_moves_with_game(self):
+        body = ("var v=[14,12,9,15,11,8,13,16,10,12];"
+                "console.log(JSON.stringify([propLiveAnchored(0,10,'Yes',v,1,0.82),"
+                "propLiveAnchored(2,10,'Yes',v,0.4,0.82), propLiveAnchored(9,10,'Yes',v,0.6,0.82),"
+                "propLiveAnchored(10,10,'Yes',v,0.5,0.82), propLiveAnchored(0,10,'Yes',v,1,null),"
+                "propLiveChance(0,10,'Yes',v,1)]))")
+        r = _run_js_fns(self.FNS, body)
+        assert abs(r[0] - 0.82) < 1e-9          # tip-off = the price
+        assert r[1] < 0.82 < r[2] < 1            # behind pace drops, ahead rises
+        assert r[3] == 1                         # cleared = decided
+        assert abs(r[4] - r[5]) < 1e-9           # no price -> raw replay
+
+
 class TestLiveChance:
     """Dec 3 2026: in-game chance from his record replayed on the time left."""
     FNS = ("gameFracRemaining", "_binomAtLeast", "propLiveChance")
