@@ -4590,7 +4590,7 @@
         
         <div style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;">
           <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:3px;">Last Run</div>
-          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 03, 2026 at 06:25 PM PST</div>
+          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 03, 2026 at 06:48 PM PST</div>
         </div>
         
       </div>
@@ -9264,6 +9264,22 @@ function toggleCtx(el) {
     return k <= 0 ? 1 : pYes;
   }
 
+  // Live chance ANCHORED TO THE PRICE (Dec 3 2026, user request): at tip-off
+  // it equals the Kalshi price paid; during the game it moves by the same
+  // log-odds amount our replay moves from its own tip-off value. So the start
+  // matches the market and the movement comes from his record + the clock.
+  // Decided bets (0/1) stay decided. No usable price -> the raw replay.
+  function propLiveAnchored(current, marketLine, side, vals, f, price) {
+    var p = propLiveChance(current, marketLine, side, vals, f);
+    if (p === null || p <= 0 || p >= 1) return p;
+    if (!(price > 0 && price < 1)) return p;
+    var p0 = propLiveChance(0, marketLine, side, vals, 1);
+    if (p0 === null || p0 <= 0 || p0 >= 1) return price;
+    var lg = function (x) { return Math.log(x / (1 - x)); };
+    var z = lg(p) - lg(p0) + lg(price);
+    return 1 / (1 + Math.exp(-z));
+  }
+
   // Before tip-off: "IND @ ATL · 🕐 4:00 PM PST" — the opponent lives here,
   // not in the subtitle (which names only the player's own team).
   function propGameLine(ev, iso) {
@@ -9293,23 +9309,24 @@ function toggleCtx(el) {
     var raw = card.getAttribute("data-record-vals");
     if (cur === null || !raw) return;
     var vals; try { vals = JSON.parse(raw); } catch (e) { return; }
-    var p = propLiveChance(parseFloat(cur), marketLine, side, vals, gameFracRemaining(ev));
+    var price = parseFloat(card.getAttribute("data-prop-price") || "");
+    var p = propLiveAnchored(parseFloat(cur), marketLine, side, vals,
+                             gameFracRemaining(ev), price);
     if (p === null) return;
     var pct = Math.round(p * 100);
-    var pre = Math.round(parseFloat(card.getAttribute("data-hit-count") || "0") /
-                         (parseFloat(card.getAttribute("data-games-played") || "0") + 1) * 100);
     // Same look as the game cards' probHtml(): coloured % + bar, same
     // 60/40 colour bands, and the card's pulsing border follows it.
     // An Over already cleared (or an Under already busted) is decided: 100/0.
     var shown = (p >= 1 || p <= 0) ? pct : Math.min(99, Math.max(1, pct));
     var col = shown >= 60 ? "#16a34a" : shown >= 40 ? "#eab308" : "#ef4444";
+    var ref = (price > 0 && price < 1) ? 'bought at ' + Math.round(price * 100) + '¢' : '';
     box.innerHTML =
       '<div style="display:flex;align-items:center;gap:6px;">' +
         '<span style="color:' + col + ';font-weight:700;font-size:0.82rem;">' + shown + '% hit chance</span>' +
         '<div style="flex:1;max-width:80px;height:5px;background:#2d3148;border-radius:3px;">' +
           '<div style="width:' + shown + '%;height:100%;background:' + col + ';border-radius:3px;"></div>' +
         '</div>' +
-        (isFinite(pre) && pre > 0 ? '<span style="font-size:0.72rem;">pregame ' + pre + '%</span>' : '') +
+        (ref ? '<span style="font-size:0.72rem;">' + ref + '</span>' : '') +
       '</div>';
     setPickLive(card, true, p);
   }
