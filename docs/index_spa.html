@@ -4590,7 +4590,7 @@
         
         <div style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;">
           <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:3px;">Last Run</div>
-          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 03, 2026 at 05:56 PM PST</div>
+          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 03, 2026 at 06:00 PM PST</div>
         </div>
         
       </div>
@@ -8718,7 +8718,12 @@ function toggleCtx(el) {
         }
       }
     }
-    return any ? total : null;   // null = player not in the box score (DNP)
+    // ⚠️ He IS in the box (propBoxTarget found him in some group) but has no
+    // row in this stat's group: ESPN lists an NFL player under "receiving" only
+    // once he has a target, under "rushing" only once he has a carry. That is
+    // a real 0, not a DNP — Corum's "under 4 receptions" with 0 catches would
+    // otherwise grade DNP instead of a win (found live Dec 3 2026).
+    return any ? total : 0;
   }
 
   // ⚠️ KALSHI RUNG RULE (Dec 1 2026). A rung "4+" is the line itself: Yes
