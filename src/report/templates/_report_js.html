@@ -3468,7 +3468,7 @@
       }
     }
     if (stat === null && _sportKeys && dressedWithZero(summary, player, sport)) stat = 0;
-    if (stat === null && !isFinal && _sportKeys && benchNotYetIn(summary, player)) stat = 0;
+    if (stat === null && !isFinal && benchNotYetIn(summary, player)) stat = 0;
     if (stat === null) {
       // Player not found in a completed game = DNP (scratched / inactive)
       if (isFinal) {

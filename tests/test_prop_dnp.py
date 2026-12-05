@@ -201,4 +201,4 @@ def test_live_bench_coach_decision_is_not_a_scratch():
     assert out.returncode == 0, out.stderr
     assert json.loads(out.stdout) == [True, False, False]
     # and it is only consulted for a game still in progress
-    assert "!isFinal && _sportKeys && benchNotYetIn(" in src
+    assert "!isFinal && benchNotYetIn(summary, player)) stat = 0" in src
