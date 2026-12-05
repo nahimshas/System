@@ -214,6 +214,7 @@ def prop_to_dict(prop) -> Dict:
         "last_game_counted": getattr(prop, "last_game_counted", None),
         "seasons_blended":   getattr(prop, "seasons_blended", 1),
         "matchup":           getattr(prop, "matchup", None) or {},
+        "jersey":            getattr(prop, "jersey", None),
         # logged only, never a selection input (see kalshi_props.fetch_prop_ladder)
         "depth":             getattr(prop, "depth", None),
         "volume":            getattr(prop, "volume", None),

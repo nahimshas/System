@@ -1246,3 +1246,29 @@ class TestBreakLabels:
 
     def test_running_clock_unchanged(self):
         assert ">Q3 5:12<" in self._line("NBA", "5:12 - 3rd Quarter", 3, 312)
+
+
+class TestJerseyNumber:
+    """Dec 4 2026: '#23' after the player's name, from the ESPN roster."""
+
+    def test_roster_jersey_reaches_the_card_dict(self, monkeypatch):
+        from src.data import player_logs
+        from src.models.props_analyzer import PropPick
+        from src.state.manager import prop_to_dict
+        player_logs.clear_caches()
+        monkeypatch.setattr(player_logs, "_get_json", lambda url, *a, **k: {"athletes": [
+            {"position": "Forwards", "items": [
+                {"id": "1966", "fullName": "LeBron James", "jersey": "23",
+                 "position": {"abbreviation": "F"}}]}]})
+        player_logs.roster("NBA", "13")
+        assert player_logs.jersey("NBA", "1966") == "23"
+        assert player_logs.jersey("NBA", "999") is None
+        pk = PropPick(sport="NBA", player="LeBron James", team="x", opponent="y",
+                      prop_type="Points Over", model_line=0, market_line=25,
+                      market_prob=0.5, model_prob=0.6, edge=0.1, odds_display="",
+                      book="kalshi", confidence="HIGH", note="", jersey="23")
+        assert prop_to_dict(pk)["jersey"] == "23"
+
+    def test_template_shows_it_only_when_known(self):
+        src = open("src/report/templates/report_spa.html", encoding="utf-8").read()
+        assert '{% if prop.jersey %}<span class="prop-jersey">#{{ prop.jersey }}</span>{% endif %}' in src

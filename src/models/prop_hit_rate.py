@@ -582,6 +582,7 @@ def select_props(sport: str, games: List[Dict[str, Any]],
             depth=row.get("depth"),
             volume=row.get("volume"),
             open_interest=row.get("open_interest"),
+            jersey=player_logs.jersey(sport, aid or ""),
         )
         # ⚠️ Side-aware wording. For a No side, h counts games the player
         # stayed UNDER the rung, so "hit 14 of 15 at 1+" states the opposite

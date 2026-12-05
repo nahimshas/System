@@ -128,6 +128,7 @@ _log_cache: Dict[Tuple[str, str], Optional["PlayerLog"]] = {}
 _slate_cache: Dict[Tuple[str, str], Dict[str, Any]] = {}
 #: (sport, athlete_id) -> ESPN position abbreviation / team id, filled by roster().
 _pos_cache: Dict[Tuple[str, str], str] = {}
+_jersey_cache: Dict[Tuple[str, str], str] = {}   # card display only
 _team_of: Dict[Tuple[str, str], str] = {}
 _league_logs_cache: Dict[str, List["PlayerLog"]] = {}
 
@@ -271,6 +272,8 @@ def roster(sport: str, team_id: str) -> Dict[str, str]:
                     _pos_cache[(sport.upper(), str(aid))] = str(
                         (a.get("position") or {}).get("abbreviation") or "")
                     _team_of[(sport.upper(), str(aid))] = str(team_id)
+                    if a.get("jersey"):
+                        _jersey_cache[(sport.upper(), str(aid))] = str(a.get("jersey"))
     _roster_cache[key] = out
     return out
 
@@ -527,6 +530,11 @@ def position(sport: str, athlete_id: str) -> Optional[str]:
     return _pos_cache.get((sport.upper(), str(athlete_id))) or None
 
 
+def jersey(sport: str, athlete_id: str) -> Optional[str]:
+    """Jersey number from the ESPN roster (card display only, Dec 4 2026)."""
+    return _jersey_cache.get((sport.upper(), str(athlete_id))) or None
+
+
 def position_group(sport: str, athlete_id: str) -> Optional[str]:
     pos = position(sport, athlete_id)
     return (POSITION_GROUPS.get(sport.upper()) or {}).get(pos or "")
@@ -594,6 +602,7 @@ def clear_caches() -> None:
     _roster_cache.clear()
     _log_cache.clear()
     _pos_cache.clear()
+    _jersey_cache.clear()
     _team_of.clear()
     _league_logs_cache.clear()
     _slate_cache.clear()

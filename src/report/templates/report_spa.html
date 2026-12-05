@@ -86,7 +86,7 @@
      {%- if _rv %} data-record-vals="{{ _rv | tojson | forceescape }}"{% endif %}>
   <div class="card-row">
     <div style="flex:1;min-width:0;">
-      <div class="card-pick">{% if prop.display_rank %}<span class="prop-rank" title="Rank among today's {{ prop.sport }} props">#{{ prop.display_rank }}</span>{% endif %}{{ prop.player }}</div>
+      <div class="card-pick">{% if prop.display_rank %}<span class="prop-rank" title="Rank among today's {{ prop.sport }} props">#{{ prop.display_rank }}</span>{% endif %}{{ prop.player }}{% if prop.jersey %}<span class="prop-jersey">#{{ prop.jersey }}</span>{% endif %}</div>
       <div class="card-game short-team">{% if prop.side and prop.prop_type == 'Double Double' %}{{ prop.side }} double-double{% elif prop.side %}{{ prop.side }} {{ prop.market_line | round | int }}+ {{ prop.prop_type.replace(' Over','')|lower }}{% if prop.team %} · {{ prop.team }}{% endif %}{% else %}{{ prop.team }}{% if prop.opponent %} vs {{ prop.opponent }}{% endif %} · {{ prop.prop_type }}{% endif %}</div>
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
@@ -690,6 +690,7 @@
     .prop-game-line { font-size: 0.85rem; font-weight: 700; color: var(--text); margin-top: 4px; }
     .prop-game-line:empty { display: none; }
     .prop-live-chance { font-size: 0.8rem; margin-top: 4px; color: var(--muted); }
+    .prop-jersey { margin-left: 6px; font-size: 0.8em; font-weight: 600; color: var(--muted); }
     .prop-live-chance:empty { display: none; }
     .prop-game-line .pgl-clock { color: var(--teal); font-weight: 600; margin-left: 6px; }
     .prop-game-line .pgl-final { color: var(--muted); font-weight: 600; margin-left: 6px; }

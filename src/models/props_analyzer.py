@@ -80,6 +80,7 @@ class PropPick:
     depth:             Optional[float] = None
     volume:            Optional[float] = None
     open_interest:     Optional[float] = None
+    jersey:            Optional[str]   = None   # ESPN roster, card display only
 
 
 # ---------------------------------------------------------------------------
