@@ -476,6 +476,8 @@
     .prop-live-chance { font-size: 0.8rem; margin-top: 4px; color: var(--muted); }
     .prop-jersey { margin-left: 6px; font-size: 0.8em; font-weight: 600; color: var(--muted); }
     .prop-live-chance:empty { display: none; }
+    .prop-live-detail { font-size: 0.78rem; margin-top: 3px; color: var(--muted); }
+    .prop-live-detail:empty { display: none; }
     .prop-game-line .pgl-clock { color: var(--teal); font-weight: 600; margin-left: 6px; }
     .prop-game-line .pgl-final { color: var(--muted); font-weight: 600; margin-left: 6px; }
 
@@ -1144,6 +1146,7 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-detail"></div>
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
@@ -1224,6 +1227,7 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-detail"></div>
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
@@ -1304,6 +1308,7 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-detail"></div>
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
@@ -1382,6 +1387,7 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-detail"></div>
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
@@ -1460,6 +1466,7 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-detail"></div>
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
@@ -1813,6 +1820,7 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-detail"></div>
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
@@ -1893,6 +1901,7 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-detail"></div>
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
@@ -1973,6 +1982,7 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-detail"></div>
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
@@ -2051,6 +2061,7 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-detail"></div>
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
@@ -2135,6 +2146,7 @@
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
+      <div class="prop-live-detail"></div>
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
@@ -4214,7 +4226,7 @@
         
         <div style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;">
           <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:3px;">Last Run</div>
-          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 04, 2026 at 05:00 PM PST</div>
+          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 04, 2026 at 05:22 PM PST</div>
         </div>
         
       </div>
@@ -8691,6 +8703,112 @@ function toggleCtx(el) {
     return null;
   }
 
+  // ── Live detail line (Dec 4 2026, user request) ──────────────────────────
+  // The supporting box-score numbers for THIS prop: "4/7 FG · 1/3 3PT" for
+  // points, "4/6 catches/targets" for receptions, "3 carries · 15.0 avg" for
+  // rushing, shots + ice time for hockey. Display only — nothing grades on it.
+  // Keys are ESPN box-score keys (verified Dec 4 2026 on live NBA/NHL/NFL).
+  function _pdMadeAtt(lbl) { return function (v) { return v[0] ? v[0].replace("-", "/") + " " + lbl : null; }; }
+  function _pdNum(lbl, one) { return function (v) { var n = parseFloat(v[0]); if (isNaN(n)) return null; return v[0] + " " + (n === 1 && one ? one : lbl); }; }
+  var _PD = {
+    FG:   { k: ["fieldGoalsMade-fieldGoalsAttempted"], f: _pdMadeAtt("FG") },
+    TP:   { k: ["threePointFieldGoalsMade-threePointFieldGoalsAttempted"], f: _pdMadeAtt("3PT") },
+    FT:   { k: ["freeThrowsMade-freeThrowsAttempted"], f: _pdMadeAtt("FT") },
+    MIN:  { k: ["minutes"], f: _pdNum("min") },
+    PF:   { k: ["fouls"], f: _pdNum("fouls", "foul") },
+    TO:   { k: ["turnovers"], f: _pdNum("turnovers", "turnover") },
+    REBS: { k: ["offensiveRebounds", "defensiveRebounds"],
+            f: function (v) { return (v[0] && v[1]) ? v[0] + " off · " + v[1] + " def reb" : null; } },
+    PTS:  { k: ["points"], f: _pdNum("pts") },
+    REB:  { k: ["rebounds"], f: _pdNum("reb") },
+    AST:  { k: ["assists"], f: _pdNum("ast") },
+    SOG:  { k: ["shotsTotal"], f: _pdNum("shots", "shot") },
+    MISS: { k: ["shotsMissed"], f: _pdNum("missed") },
+    TOI:  { k: ["timeOnIce"], f: function (v) { return v[0] ? v[0] + " ice time" : null; } },
+    PPT:  { k: ["powerPlayTimeOnIce"], f: function (v) { return (v[0] && v[0] !== "0:00") ? v[0] + " power play" : null; } },
+    SA:   { k: ["shotsAgainst"], f: _pdNum("shots faced", "shot faced") },
+    GA:   { k: ["goalsAgainst"], f: _pdNum("goals allowed", "goal allowed") },
+    CATCH:{ k: ["receptions", "receivingTargets"],
+            f: function (v) { return (v[0] || v[1]) ? (v[0] || "0") + "/" + (v[1] || "0") + " catches/targets" : null; } },
+    RECY: { k: ["receivingYards"], f: _pdNum("rec yds", "rec yd") },
+    LONGR:{ k: ["longReception"], f: function (v) { return v[0] ? "long " + v[0] : null; } },
+    CAR:  { k: ["rushingAttempts"], f: _pdNum("carries", "carry") },
+    RUSHY:{ k: ["rushingYards"], f: _pdNum("rush yds", "rush yd") },
+    YPC:  { k: ["yardsPerRushAttempt"], f: function (v) { return v[0] ? v[0] + " per carry" : null; } },
+    LONGU:{ k: ["longRushing"], f: function (v) { return v[0] ? "long " + v[0] : null; } },
+    CMP:  { k: ["completions/passingAttempts"], f: function (v) { return v[0] ? v[0] + " passing" : null; } },
+    PASSY:{ k: ["passingYards"], f: _pdNum("pass yds", "pass yd") },
+    PTD:  { k: ["passingTouchdowns"], f: _pdNum("TD", "TD") },
+    INT:  { k: ["interceptions"], f: _pdNum("INT", "INT") }
+  };
+  // Keyed by sport, then prop type. A missing entry just shows no line.
+  var PROP_DETAIL = {
+    NBA: {
+      "Points Over":   ["FG", "TP", "FT", "MIN", "PF"],
+      "Threes Over":   ["TP", "FG", "MIN", "PF"],
+      "Rebounds Over": ["REBS", "MIN", "PF"],
+      "Assists Over":  ["TO", "MIN", "PF"],
+      "Steals Over":   ["MIN", "PF"],
+      "Blocks Over":   ["MIN", "PF"],
+      "Double Double": ["PTS", "REB", "AST", "MIN"]
+    },
+    NHL: {
+      "Goals Over":   ["SOG", "MISS", "TOI", "PPT"],
+      "Assists Over": ["SOG", "TOI", "PPT"],
+      "Points Over":  ["SOG", "TOI", "PPT"],
+      "Shots Over":   ["MISS", "TOI", "PPT"],
+      "Saves Over":   ["SA", "GA"]
+    },
+    NFL: {
+      "Receptions Over":       ["CATCH", "RECY", "LONGR"],
+      "Receiving Yards Over":  ["CATCH", "LONGR"],
+      "Rushing Yards Over":    ["CAR", "YPC", "LONGU"],
+      "Rush + Rec Yards Over": ["CAR", "RUSHY", "CATCH", "RECY"],
+      "Touchdowns Over":       ["CAR", "RUSHY", "CATCH", "RECY"],
+      "Passing Yards Over":    ["CMP", "PTD", "INT"],
+      "Passing TDs Over":      ["CMP", "PASSY", "INT"],
+      "Interceptions Over":    ["CMP", "PASSY", "PTD"]
+    }
+  };
+
+  // Raw box-score string for one key of one player (the box's own spelling).
+  function propBoxRaw(summary, target, key) {
+    var groups = (summary.boxscore || {}).players || [];
+    for (var t = 0; t < groups.length; t++) {
+      var sg = groups[t].statistics || [];
+      for (var s = 0; s < sg.length; s++) {
+        var idx = (sg[s].keys || []).indexOf(key);
+        if (idx === -1) continue;
+        var ath = sg[s].athletes || [];
+        for (var a = 0; a < ath.length; a++) {
+          if (((ath[a].athlete || {}).displayName || "") !== target) continue;
+          var v = (ath[a].stats || [])[idx];
+          if (v === undefined || v === null) continue;
+          v = String(v).trim();
+          if (!v || /^-+$/.test(v)) continue;
+          return v;
+        }
+      }
+    }
+    return null;
+  }
+
+  function propDetailLine(summary, player, sport, propType) {
+    var spec = (PROP_DETAIL[sport] || {})[propType];
+    if (!spec) return "";
+    var target = propBoxTarget(summary, player);
+    if (target === null) return "";
+    var parts = [];
+    for (var i = 0; i < spec.length; i++) {
+      var d = _PD[spec[i]];
+      if (!d) continue;
+      var vals = d.k.map(function (k) { return propBoxRaw(summary, target, k); });
+      var txt = d.f(vals);
+      if (txt) parts.push(txt);
+    }
+    return parts.join(" · ");
+  }
+
   function renderPropLive(liveDiv, summary, player, propType, modelLine, isFinal, battingTeam, marketLine, sport, side) {
     var BADGE = 'font-size:0.65rem;padding:2px 7px;border-radius:99px;white-space:nowrap;';
 
@@ -8762,6 +8880,8 @@ function toggleCtx(el) {
     var needLine = oc.target;
     var _pc = liveDiv.closest(".prop-card");
     if (_pc) _pc.setAttribute("data-prop-current", stat);
+    var _pdBox = _pc && _pc.querySelector(".prop-live-detail");
+    if (_pdBox) _pdBox.textContent = propDetailLine(summary, player, sport, propType);
     var statDisplayLabel = statLabel || propType.replace(" Over (1+)", "").replace(" Over", "");
 
     // ── Update progress bar ──────────────────────────────────────────────────
