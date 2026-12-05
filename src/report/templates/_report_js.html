@@ -3082,6 +3082,30 @@
   // Mirrors prop_outcomes._dressed_with_zero: he is a real 0 only when BOTH
   // teams have published the game-day inactive list, he is not on it, and he
   // is on one of the two 53-man rosters. Anything unclear stays DNP (a void).
+  // ⚠️ LIVE BENCH TAG (Dec 4 2026). While a game is in progress ESPN marks
+  // EVERY bench player who has not checked in yet as didNotPlay with reason
+  // "COACH'S DECISION" (Wiggins, Q1 6:49: 7 Hawks bench players tagged so).
+  // That is "0 so far", not a scratch. Only for a game still in progress; at
+  // the final whistle didNotPlay is a real DNP again (graded void), and any
+  // other reason (injury, not with team) is never read as playing.
+  function benchNotYetIn(summary, playerName) {
+    var pool = [];
+    var groups = (summary.boxscore || {}).players || [];
+    for (var t = 0; t < groups.length; t++) {
+      var sg = groups[t].statistics || [];
+      for (var s = 0; s < sg.length; s++) {
+        var ath = sg[s].athletes || [];
+        for (var a = 0; a < ath.length; a++) {
+          if (!ath[a].didNotPlay) continue;
+          if (!/coach/i.test(String(ath[a].reason || ""))) continue;
+          var nm = (ath[a].athlete || {}).displayName || "";
+          if (nm && pool.indexOf(nm) === -1) pool.push(nm);
+        }
+      }
+    }
+    return propResolveName(playerName, pool) !== null;
+  }
+
   var BOX_LISTS_ONLY_INVOLVED = { NFL: true };
   var _ROSTER_ACTIVE_GROUPS = { offense: 1, defense: 1, specialteam: 1 };
   var _rosterCache = {};   // url -> array of names, or "pending"
@@ -3444,6 +3468,7 @@
       }
     }
     if (stat === null && _sportKeys && dressedWithZero(summary, player, sport)) stat = 0;
+    if (stat === null && !isFinal && _sportKeys && benchNotYetIn(summary, player)) stat = 0;
     if (stat === null) {
       // Player not found in a completed game = DNP (scratched / inactive)
       if (isFinal) {

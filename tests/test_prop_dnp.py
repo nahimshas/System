@@ -176,3 +176,29 @@ class TestNflActiveZero:
                              capture_output=True, text=True, timeout=20)
         assert out.returncode == 0, out.stderr
         assert json.loads(out.stdout) == [True, False, False, False, False]
+
+
+def test_live_bench_coach_decision_is_not_a_scratch():
+    """Dec 4 2026: ESPN tags every bench player not yet checked in as
+    didNotPlay / COACH'S DECISION during a live game (Wiggins, Q1)."""
+    import shutil, subprocess
+    if not shutil.which("node"):
+        import pytest; pytest.skip("node not installed")
+    from tests.test_prop_hit_rate import _js_func, _JS_PATH
+    src = open(_JS_PATH, encoding="utf-8").read()
+    i = src.index("var PROP_NAME_SUFFIX")
+    pre = [src[i:src.index(";", i) + 1]]
+    pre += [_js_func(src, f) for f in ("stripAccents", "propNameKey", "propTranslit",
+                                       "propResolveName", "benchNotYetIn")]
+    box = {"boxscore": {"players": [{"statistics": [{"athletes": [
+        {"athlete": {"displayName": "Aaron Wiggins"}, "didNotPlay": True, "reason": "COACH'S DECISION", "stats": []},
+        {"athlete": {"displayName": "Hurt Guy"}, "didNotPlay": True, "reason": "INJURY/ILLNESS", "stats": []},
+    ]}]}]}}
+    body = (f"var S={json.dumps(box)};console.log(JSON.stringify(["
+            "benchNotYetIn(S,'Aaron Wiggins'), benchNotYetIn(S,'Hurt Guy'), benchNotYetIn(S,'Nobody')]))")
+    out = subprocess.run(["node", "-e", "\n".join(pre) + "\n" + body],
+                         capture_output=True, text=True, timeout=20)
+    assert out.returncode == 0, out.stderr
+    assert json.loads(out.stdout) == [True, False, False]
+    # and it is only consulted for a game still in progress
+    assert "!isFinal && _sportKeys && benchNotYetIn(" in src
