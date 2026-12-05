@@ -653,7 +653,7 @@
   </style>
 </head>
 <body>
-<div id="spa-wrap" data-report-date="2026-12-04" data-fresh-odds="true">
+<div id="spa-wrap" data-report-date="2026-12-04" data-fresh-odds="false">
 
 <!-- Header (stats bar) -->
 <div class="app-header">
@@ -739,7 +739,7 @@
             <span class="badge badge-nhl">NHL</span>
             
             <span class="alloc-edge" style="color:var(--green);">+15.0%</span>
-            
+            <span class="lock-badge">🔒</span>
           </div>
           <div class="alloc-pick">New York Islanders (ML)<span class="pick-live-pill live-pill" style="display:none;margin-left:6px;font-size:0.68rem;">● LIVE</span></div>
           <div class="alloc-game short-game">San Jose Sharks @ New York Islanders</div>
@@ -883,7 +883,7 @@
             <span class="badge badge-nba">NBA</span>
             
             <span class="alloc-edge" style="color:var(--green);">+7.3%</span>
-            
+            <span class="lock-badge">🔒</span>
           </div>
           <div class="alloc-pick">Atlanta Hawks +1.5<span class="pick-live-pill live-pill" style="display:none;margin-left:6px;font-size:0.68rem;">● LIVE</span></div>
           <div class="alloc-game short-game">Philadelphia 76ers @ Atlanta Hawks</div>
@@ -1032,7 +1032,7 @@
       <div class="card-time"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       
       <span class="badge badge-conf-MEDIUM">MEDIUM</span>
       <span class="badge badge-oncard">CARD #5</span>
@@ -1146,7 +1146,7 @@
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-HIGH">HIGH</span>
     </div>
   </div>
@@ -1226,7 +1226,7 @@
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-HIGH">HIGH</span>
     </div>
   </div>
@@ -1384,7 +1384,7 @@
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-HIGH">HIGH</span>
     </div>
   </div>
@@ -1598,7 +1598,7 @@
       <div class="card-time"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       
       <span class="badge badge-conf-HIGH">HIGH</span>
       <span class="badge badge-oncard">CARD #1</span>
@@ -4213,7 +4213,7 @@
         
         <div style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;">
           <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:3px;">Last Run</div>
-          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 04, 2026 at 08:29 AM PST</div>
+          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 04, 2026 at 04:28 PM PST</div>
         </div>
         
       </div>
@@ -8355,6 +8355,30 @@ function toggleCtx(el) {
   // Mirrors prop_outcomes._dressed_with_zero: he is a real 0 only when BOTH
   // teams have published the game-day inactive list, he is not on it, and he
   // is on one of the two 53-man rosters. Anything unclear stays DNP (a void).
+  // ⚠️ LIVE BENCH TAG (Dec 4 2026). While a game is in progress ESPN marks
+  // EVERY bench player who has not checked in yet as didNotPlay with reason
+  // "COACH'S DECISION" (Wiggins, Q1 6:49: 7 Hawks bench players tagged so).
+  // That is "0 so far", not a scratch. Only for a game still in progress; at
+  // the final whistle didNotPlay is a real DNP again (graded void), and any
+  // other reason (injury, not with team) is never read as playing.
+  function benchNotYetIn(summary, playerName) {
+    var pool = [];
+    var groups = (summary.boxscore || {}).players || [];
+    for (var t = 0; t < groups.length; t++) {
+      var sg = groups[t].statistics || [];
+      for (var s = 0; s < sg.length; s++) {
+        var ath = sg[s].athletes || [];
+        for (var a = 0; a < ath.length; a++) {
+          if (!ath[a].didNotPlay) continue;
+          if (!/coach/i.test(String(ath[a].reason || ""))) continue;
+          var nm = (ath[a].athlete || {}).displayName || "";
+          if (nm && pool.indexOf(nm) === -1) pool.push(nm);
+        }
+      }
+    }
+    return propResolveName(playerName, pool) !== null;
+  }
+
   var BOX_LISTS_ONLY_INVOLVED = { NFL: true };
   var _ROSTER_ACTIVE_GROUPS = { offense: 1, defense: 1, specialteam: 1 };
   var _rosterCache = {};   // url -> array of names, or "pending"
@@ -8717,6 +8741,7 @@ function toggleCtx(el) {
       }
     }
     if (stat === null && _sportKeys && dressedWithZero(summary, player, sport)) stat = 0;
+    if (stat === null && !isFinal && _sportKeys && benchNotYetIn(summary, player)) stat = 0;
     if (stat === null) {
       // Player not found in a completed game = DNP (scratched / inactive)
       if (isFinal) {
