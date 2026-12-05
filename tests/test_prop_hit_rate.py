@@ -1272,3 +1272,40 @@ class TestJerseyNumber:
     def test_template_shows_it_only_when_known(self):
         src = open("src/report/templates/report_spa.html", encoding="utf-8").read()
         assert '{% if prop.jersey %}<span class="prop-jersey">#{{ prop.jersey }}</span>{% endif %}' in src
+
+
+class TestPropDetailLine:
+    """Dec 4 2026: '4/7 FG · 1/3 3PT' style supporting stats on live prop cards."""
+    FNS = ("stripAccents", "propNameKey", "propTranslit", "propResolveName",
+           "propBoxTarget", "_pdMadeAtt", "_pdNum", "propBoxRaw", "propDetailLine")
+
+    def _run(self, box, sport, prop):
+        src = open(_JS_PATH, encoding="utf-8").read()
+        i = src.index("var PROP_NAME_SUFFIX")
+        pre = src[i:src.index(";", i) + 1]
+        a = src.index("  var _PD = {"); b = src.index("  // Raw box-score string")
+        body = (pre + "\n" + "\n".join(_js_func(src, f) for f in self.FNS) + "\n" +
+                src[a:b] + f"\nconsole.log(JSON.stringify(propDetailLine({_json.dumps(box)}, "
+                f"'Some Player', '{sport}', '{prop}')))")
+        out = _subprocess.run([_shutil.which("node") or "node", "-e", body],
+                              capture_output=True, text=True, timeout=20)
+        assert out.returncode == 0, out.stderr
+        return _json.loads(out.stdout)
+
+    def test_nba_points_and_nfl_receptions(self):
+        if not _shutil.which("node"):
+            pytest.skip("node not installed")
+        nba = {"boxscore": {"players": [{"statistics": [{"keys": [
+            "minutes", "points", "fieldGoalsMade-fieldGoalsAttempted",
+            "threePointFieldGoalsMade-threePointFieldGoalsAttempted",
+            "freeThrowsMade-freeThrowsAttempted", "fouls"],
+            "athletes": [{"athlete": {"displayName": "Some Player"},
+                          "stats": ["22", "12", "4-7", "1-3", "3-4", "1"]}]}]}]}}
+        assert self._run(nba, "NBA", "Points Over") == "4/7 FG · 1/3 3PT · 3/4 FT · 22 min · 1 foul"
+        nfl = {"boxscore": {"players": [{"statistics": [{"name": "receiving", "keys": [
+            "receptions", "receivingYards", "yardsPerReception", "receivingTouchdowns",
+            "longReception", "receivingTargets"],
+            "athletes": [{"athlete": {"displayName": "Some Player"},
+                          "stats": ["4", "52", "13.0", "0", "21", "6"]}]}]}]}}
+        assert self._run(nfl, "NFL", "Receptions Over") == "4/6 catches/targets · 52 rec yds · long 21"
+        assert self._run(nfl, "NFL", "Unknown Over") == ""
