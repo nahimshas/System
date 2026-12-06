@@ -151,6 +151,14 @@
   {%- set _notable = (_r - 1)|abs >= 0.03 %}
   <div class="prop-team-scoring" style="margin-top:4px;font-size:0.78rem;color:var(--muted);">Team scoring: {{ prop.team }} expected <b style="color:var(--text)">{{ '%.1f'|format(mu.team_scoring_expected) }} {{ _unit }}</b> · {{ '%.1f'|format(mu.team_scoring_usual) }} in his games{% if mu.team_context == 'current_team' %} with them{% endif %} <b style="color:{% if not _notable %}var(--muted){% elif _good %}var(--green){% else %}var(--red){% endif %}">({{ '%+d'|format(((_r - 1) * 100)|round|int) }}%)</b>{% if mu.team_context == 'includes_old_team' %} · <span style="color:var(--yellow)">traded: includes old team ({{ mu.games_with_team }} game{{ '' if mu.games_with_team == 1 else 's' }} with them)</span>{% endif %}</div>
   {% endif %}
+  {% if mu and mu.player_injury is defined and mu.player_injury and mu.player_injury.status %}
+  {%- set _pi = mu.player_injury %}
+  <div class="prop-injury" style="margin-top:4px;font-size:0.78rem;color:{% if _pi.status|lower == 'out' %}var(--red){% else %}var(--yellow){% endif %};">🩹 Injury report: <b>{{ _pi.status }}</b>{% if _pi.type %} · {{ (_pi.side ~ ' ' if _pi.side else '')|lower }}{{ _pi.type|lower }}{% endif %}{% if _pi.comment %}<div style="color:var(--muted);margin-top:2px;">{{ _pi.comment }}</div>{% endif %}</div>
+  {% endif %}
+  {% if mu and mu.teammates_out_detail is defined and mu.teammates_out_detail %}
+  <div class="prop-teammates-out" style="margin-top:4px;font-size:0.78rem;color:var(--muted);">Teammates out: {{ mu.teammates_out_detail | join(', ') }}</div>
+  {% endif %}
+  <div class="prop-live-injury" style="margin-top:4px;font-size:0.78rem;color:var(--red);"></div>
   {% if last %}
   <div style="margin-top:8px;font-size:0.78rem;padding:6px 10px;border-radius:6px;background:{% if last.result == 'HIT' %}rgba(34,197,94,0.1){% else %}rgba(239,68,68,0.1){% endif %};color:{% if last.result == 'HIT' %}var(--green){% else %}var(--red){% endif %};">
     Last: {{ last.result }} (actual {{ last.actual }}, proj {{ last.projected }}) — {{ last.date }}
@@ -695,6 +703,7 @@
     .prop-live-chance:empty { display: none; }
     .prop-live-detail { font-size: 0.78rem; margin-top: 3px; color: var(--muted); }
     .prop-live-detail:empty { display: none; }
+    .prop-live-injury:empty { display: none; }
     .prop-game-line .pgl-clock { color: var(--teal); font-weight: 600; margin-left: 6px; }
     .prop-game-line .pgl-final { color: var(--muted); font-weight: 600; margin-left: 6px; }
 

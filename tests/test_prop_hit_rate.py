@@ -1309,3 +1309,49 @@ class TestPropDetailLine:
                           "stats": ["4", "52", "13.0", "0", "21", "6"]}]}]}]}}
         assert self._run(nfl, "NFL", "Receptions Over") == "4/6 catches/targets · 52 rec yds · long 21"
         assert self._run(nfl, "NFL", "Unknown Over") == ""
+
+
+class TestInjuryOnCard:
+    """Dec 5 2026: injury report + in-game injuries shown on prop cards."""
+
+    def test_live_injury_during_game(self):
+        if not _shutil.which("node"):
+            pytest.skip("node not installed")
+        src = open(_JS_PATH, encoding="utf-8").read()
+        i = src.index("var PROP_NAME_SUFFIX")
+        pre = src[i:src.index(";", i) + 1]
+        fns = ("stripAccents", "propNameKey", "propTranslit", "propResolveName", "propLiveInjury")
+        summ = {"injuries": [{"injuries": [
+            {"status": "Day-To-Day", "date": "2026-12-06T02:16Z", "athlete": {"displayName": "Paul Reed"},
+             "details": {"type": "Ankle", "side": "Right"}},
+            {"status": "Out", "date": "2026-12-04T22:19Z", "athlete": {"displayName": "Cade Cunningham"},
+             "details": {"type": "Knee"}}]}]}
+        body = (pre + "\n" + "\n".join(_js_func(src, f) for f in fns) +
+                f"\nvar S={_json.dumps(summ)};console.log(JSON.stringify(["
+                "propLiveInjury(S,'Paul Reed','2026-12-06T00:30Z'),"
+                "propLiveInjury(S,'Cade Cunningham','2026-12-06T00:30Z'),"
+                "propLiveInjury(S,'Nobody','2026-12-06T00:30Z')]))")
+        out = _subprocess.run(["node", "-e", body], capture_output=True, text=True, timeout=20)
+        assert out.returncode == 0, out.stderr
+        assert _json.loads(out.stdout) == [
+            "🩹 Hurt during the game: Day-To-Day · right ankle",
+            "🩹 Injury report: Out · knee", ""]
+
+    def test_morning_detail_reaches_features(self, monkeypatch):
+        from src.models import prop_matchup as pm
+        pm._injury_cache.clear(); pm._injury_detail.clear()
+        class R:
+            def __init__(self, d): self.d = d
+            def read(self): return _json.dumps(self.d).encode()
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        data = {"injuries": [{"displayName": "Detroit Pistons", "injuries": [
+            {"status": "Questionable", "athlete": {"displayName": "Paul Reed"},
+             "shortComment": "Reed is questionable with an ankle sprain.",
+             "details": {"type": "Ankle", "side": "Right"}},
+            {"status": "Out", "athlete": {"displayName": "Cade Cunningham"}, "details": {"type": "Knee"}}]}]}
+        monkeypatch.setattr(pm.urllib.request, "urlopen", lambda *a, **k: R(data))
+        inj = pm.injuries("NBA")
+        assert inj and pm._injury_detail[("NBA", "paul reed")]["type"] == "Ankle"
+        src = open("src/report/templates/report_spa.html", encoding="utf-8").read()
+        assert "🩹 Injury report:" in src and "Teammates out:" in src

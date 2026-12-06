@@ -3507,6 +3507,31 @@
     return null;
   }
 
+  // ── Injury from the game's own summary (Dec 5 2026, user request) ──────
+  // Paul Reed twisted his ankle in the 3rd quarter on Dec 5; ESPN added him
+  // to the game summary's injuries block mid-game (date after tip-off). The
+  // card says "hurt during the game" when the entry is dated after the
+  // scheduled start, otherwise "injury report". Display only.
+  function propLiveInjury(summary, player, commenceIso) {
+    var pool = [], rows = [];
+    (summary.injuries || []).forEach(function (blk) {
+      (blk.injuries || []).forEach(function (inj) {
+        var nm = (inj.athlete || {}).displayName || "";
+        if (nm) { pool.push(nm); rows.push(inj); }
+      });
+    });
+    var hit = propResolveName(player, pool);
+    if (hit === null) return "";
+    var inj = rows[pool.indexOf(hit)];
+    var st = String(inj.status || "");
+    if (!st || /^active$/i.test(st)) return "";
+    var det = inj.details || {};
+    var what = ((det.side ? det.side + " " : "") + (det.type || "")).toLowerCase().trim();
+    var during = false;
+    try { during = !!(commenceIso && inj.date && new Date(inj.date) > new Date(commenceIso)); } catch (e) {}
+    return "🩹 " + (during ? "Hurt during the game" : "Injury report") + ": " + st + (what ? " · " + what : "");
+  }
+
   function propDetailLine(summary, player, sport, propType) {
     var spec = (PROP_DETAIL[sport] || {})[propType];
     if (!spec) return "";
@@ -3596,6 +3621,8 @@
     if (_pc) _pc.setAttribute("data-prop-current", stat);
     var _pdBox = _pc && _pc.querySelector(".prop-live-detail");
     if (_pdBox) _pdBox.textContent = propDetailLine(summary, player, sport, propType);
+    var _piBox = _pc && _pc.querySelector(".prop-live-injury");
+    if (_piBox) _piBox.textContent = propLiveInjury(summary, player, _pc.getAttribute("data-commence-time"));
     var statDisplayLabel = statLabel || propType.replace(" Over (1+)", "").replace(" Over", "");
 
     // ── Update progress bar ──────────────────────────────────────────────────

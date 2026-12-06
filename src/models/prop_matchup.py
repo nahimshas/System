@@ -103,6 +103,10 @@ _GROUP_WORDS = {
     ("NFL", "TE"): "tight ends", ("MLB", "P"): "pitchers", ("MLB", "H"): "hitters",
 }
 _injury_cache: Dict[str, Dict[str, List[Tuple[str, str]]]] = {}
+# (sport, name_key) -> {"name", "status", "type", "side", "comment", "date"}.
+# Display detail for the card (Dec 5 2026, user request); the tuple lists
+# above stay (name, status) because selection-side code unpacks them.
+_injury_detail: Dict[Tuple[str, str], Dict[str, str]] = {}
 
 # Stats where a proportional multiplier is meaningless (binary/derived counts).
 _NO_SCALE_STATS = {"dd_categories"}
@@ -141,6 +145,15 @@ def injuries(sport: str) -> Dict[str, List[Tuple[str, str]]]:
                     nm = player_logs.name_key(a.get("displayName")
                           or f"{a.get('firstName', '')} {a.get('lastName', '')}")
                     rows.append((nm, str(inj.get("status") or "")))
+                    _det = inj.get("details") or {}
+                    _injury_detail[(sport, nm)] = {
+                        "name": a.get("displayName") or nm,
+                        "status": str(inj.get("status") or ""),
+                        "type": str(_det.get("type") or ""),
+                        "side": str(_det.get("side") or ""),
+                        "comment": str(inj.get("shortComment") or "")[:240],
+                        "date": str(inj.get("date") or ""),
+                    }
                 if nick:
                     out[nick] = rows
     except Exception as e:
@@ -628,6 +641,18 @@ def _features(sport, log, row, game, is_home, opp_id, player_team, opponent,
     f["teammates_out"] = sum(1 for n, s in mine if n != me and s.lower() == "out")
     f["teammates_out_names"] = [n for n, s in mine if n != me and s.lower() == "out"][:8]
     f["opponents_out"] = sum(1 for n, s in theirs if s.lower() == "out")
+    # Card display (Dec 5 2026): his own injury-report entry and teammates out,
+    # with the injury, in ESPN's own spelling. Display only, never selects.
+    if me:
+        _d = _injury_detail.get((sport.upper(), me))
+        if _d:
+            f["player_injury"] = dict(_d)
+    _tm = []
+    for n, s in mine:
+        if n != me and s.lower() == "out":
+            _d = _injury_detail.get((sport.upper(), n)) or {}
+            _tm.append(_d.get("name", n) + (f" ({_d['type'].lower()})" if _d.get("type") else ""))
+    f["teammates_out_detail"] = _tm[:8]
 
     # ── Option A: matchup-adjusted record ──
     opp_part = _clamp(f.get("opp_factor_used", 1.0), PART_CLAMP)
