@@ -2961,7 +2961,8 @@ def analyze_nhl_game(game: Dict, nhl_ctx: Dict, nhl_injuries: Dict, min_edge: fl
         # probability points on top of the CDF, which overshoots in the tails.
         # The puck-line block below derives its margin from this prob via
         # inverse-CDF, so it stays consistent automatically.
-        _nhl_raw_home = _nhl_margin_to_prob(base_margin + adj * _NHL_PROB_TO_MARGIN)
+        _nhl_raw_home = _nhl_margin_to_prob(base_margin + goalie_margin
+                                            + adj * _NHL_PROB_TO_MARGIN)
         _nhl_hardcap_fired = (_nhl_raw_home > 0.90) or (_nhl_raw_home < 0.10)
         adjusted_home_prob = min(0.90, max(0.10, _nhl_raw_home))
         adjusted_away_prob = 1 - adjusted_home_prob
