@@ -9,8 +9,11 @@ HOW A RUNG IS PRICED
            ladder (probit fit of rung price against rung line);
   centre = OUR model's projected total / margin (the numbers the analyzer
            already stamps into the decision log);
-  P(rung) = normal CDF with our centre and the market's width, then clamped
-           with the same per-market credibility cap as the main line.
+  P(rung) = the rung's market price + [normal CDF at our centre - normal CDF
+           at the market's centre], both at the market's width; then clamped
+           with the same per-market credibility cap as the main line. Only the
+           DIFFERENCE of the curves is used, so the normal's misfit to
+           whole-number scores cancels and agreeing with the market scores 0.
 
 WHY THE MARKET'S WIDTH, measured Dec 6 2026 on live ladders: Kalshi implies a
 wider outcome spread than our constants (NHL puck line ~2.8 vs 2.4 goals, NHL
@@ -66,7 +69,7 @@ def _fit(points: List[Tuple[float, float]]) -> Optional[Tuple[float, float]]:
     if sxx <= 0:
         return None
     b = sum((x - mx) * (z - mz) for x, z in pts) / sxx
-    return mz - b * mx, b
+    return float(mz - b * mx), float(b)
 
 
 def market_total_shape(ladder: List[Dict]) -> Optional[Tuple[float, float]]:
@@ -103,7 +106,7 @@ def _clamp(q: float, mid: float, cap: Optional[float]) -> float:
 
 def _row(sport, game, market, side, line, raw, mid, ask, ticker, kside, cap,
          is_main, centre, mkt_centre, width) -> Dict[str, Any]:
-    from src.models.prop_hit_rate import kelly_growth, meets_profit_target
+    from src.models.prop_hit_rate import kelly_growth, meets_profit_target, prop_profit
     q = _clamp(raw, mid, cap)
     edge = (q - ask) if ask else None
     return {
@@ -118,9 +121,10 @@ def _row(sport, game, market, side, line, raw, mid, ask, ticker, kside, cap,
         "edge": round(edge, 4) if edge is not None else None,
         "growth": (round(kelly_growth(q, ask), 6) if ask and edge and edge > 0 else None),
         "pays": bool(ask) and meets_profit_target(ask),
+        "profit_25": round(prop_profit(ask), 2) if ask else None,
         "is_main": is_main,
-        "model_centre": round(centre, 3), "market_centre": round(mkt_centre, 3),
-        "market_width": round(width, 3),
+        "model_centre": round(float(centre), 3), "market_centre": round(float(mkt_centre), 3),
+        "market_width": round(float(width), 3),
     }
 
 
@@ -129,6 +133,8 @@ def score_game(sport: str, game: Dict[str, Any]) -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     try:
         feats = ((game.get("_decision") or {}).get("features")) or {}
+        if _started(game.get("commence_time")):
+            return out        # an in-play ladder is not a pre-game price
         home, away = game.get("home_team"), game.get("away_team")
 
         tl = game.get("total_ladder") or []
@@ -139,7 +145,13 @@ def score_game(sport: str, game: Dict[str, Any]) -> List[Dict[str, Any]]:
             cap = _cap(sport, "Total")
             main = (game.get("total") or {}).get("line")
             for r in tl:
-                p_over = 1.0 - float(norm.cdf(r["line"], mu_k, sd))
+                # Market price + the shift our centre makes. The normal curve
+                # misfits integer-scored ladders by up to ~3pp at single rungs
+                # (NHL fit RMS 0.02-0.03, Dec 6 2026); taking only the
+                # DIFFERENCE of two equal-width curves cancels that misfit, so
+                # a model that agrees with the market scores exactly zero.
+                shift = float(norm.cdf(r["line"], mu_m, sd) - norm.cdf(r["line"], mu_k, sd))
+                p_over = min(0.99, max(0.01, r["over_prob"] + shift))
                 for side, raw, mid, ask, ks in (
                         ("Over", p_over, r["over_prob"], r.get("over_ask"), "yes"),
                         ("Under", 1 - p_over, 1 - r["over_prob"], r.get("under_ask"), "no")):
@@ -156,7 +168,8 @@ def score_game(sport: str, game: Dict[str, Any]) -> List[Dict[str, Any]]:
             main = (game.get("spread") or {}).get("home_spread")
             for r in sl:
                 hs = r["home_spread"]
-                p_home = float(norm.cdf((mg_k + hs) / sd))
+                shift = float(norm.cdf((mg_k + hs) / sd) - norm.cdf((mu_m + hs) / sd))
+                p_home = min(0.99, max(0.01, r["home_prob"] + shift))
                 hside = r.get("home_side") or "yes"
                 aside = "no" if hside == "yes" else "yes"
                 for side, line, raw, mid, ask, ks in (
@@ -170,6 +183,14 @@ def score_game(sport: str, game: Dict[str, Any]) -> List[Dict[str, Any]]:
     return out
 
 
+def _started(ct: Any) -> bool:
+    try:
+        from datetime import datetime, timezone
+        return datetime.fromisoformat(str(ct).replace("Z", "+00:00")) <= datetime.now(timezone.utc)
+    except Exception:
+        return False
+
+
 def _direction(r: Dict[str, Any]) -> str:
     return r["side"] if r["market"] == "Spread" else r["side"].lower()
 
@@ -178,7 +199,8 @@ def select(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Mark qualifying rows and the shown ones in place; returns the shown rows.
 
     Qualifies: edge vs ask >= ALT_MIN_EDGE, price in [ALT_MIN_PRICE, pay cap].
-    Best rung (Kelly growth) per game x market x direction; top
+    Best rung (Kelly growth) per game x market x direction, skipped when that
+    best rung IS the main line (the regular card already shows it); top
     ALT_TOP_PER_SPORT per sport among ALT_DISPLAY_MARKETS.
     """
     for r in rows:
@@ -197,6 +219,10 @@ def select(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     shown: List[Dict[str, Any]] = []
     by_sport: Dict[str, List[Dict[str, Any]]] = {}
     for r in best.values():
+        if r.get("is_main"):
+            # The main line is already priced on the regular game card. When
+            # it is the best rung for this side, there is no better alternate.
+            continue
         by_sport.setdefault(r["sport"], []).append(r)
     for sp, lst in by_sport.items():
         lst.sort(key=lambda r: -r["growth"])

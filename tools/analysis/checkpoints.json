@@ -719,6 +719,21 @@
       "status": "resolved",
       "resolved": "2026-12-06",
       "resolution": "NO. Ask prices 1-5h BEFORE the card were slightly HIGHER, not cheaper (+0.03 to +0.22c overall, NBA up to +0.49c at -4h), and slightly lower 2h after (-0.13c). All effects are far smaller than the ~1.1c bid-ask width. The card time stays. Note: picks are chosen when the 8:30 price looks cheap, which biases this toward the current time, but the after-card prices kept falling, so the conclusion holds."
+    },
+    {
+      "id": "alt_lines",
+      "title": "Alternate lines on the Kalshi ladder: do the shown alternates beat their price?",
+      "created": "2026-12-06",
+      "evaluate_after": "2027-02-15",
+      "data_window_start": "2026-12-07",
+      "type": "note",
+      "rules": {
+        "min_graded_shown": 100,
+        "pass": "Shown alternates (state/alt_log, shown=True, graded): win rate minus mean ask_at_first >= 0 AND ROI at ask_at_first >= 0. Report the same for ALL qualifying rungs per (sport, market), including the logged-only ones (NBA spread, NFL), to see whether ALT_DISPLAY_MARKETS should change.",
+        "fail": "shown alternates lose to their price -> remove the section (it is display-only, nothing else depends on it)"
+      },
+      "rationale": "User idea, Dec 6 2026. Every Kalshi spread/total rung is priced: the rung's market price plus the shift our projected centre makes, with the width taken from the market's own ladder. Why the market's width: Kalshi implies wider outcome spreads than our constants (NHL puck line ~2.8 vs 2.4, NHL total ~2.35 vs 2.1, NBA spread ~13 vs 12, NFL total ~12 vs 10), so our width would make every far rung look mispriced in the same direction. Why only the difference of curves: normal curves misfit whole-number NHL ladders by ~2-3pp per rung. Shown only for NBA total, NHL spread and NHL total, the markets where our model carried information beyond the price (Oct 28-Dec 5 blend weights 0.25/0.35/0.20). Best rung per game x market x direction by Kelly growth at the ask; skipped when the best rung is the main line. Edge >= 3pp vs ask, price 15c to the $25-wins-$4 cap; top 5 per sport. Logged: state/alt_log/YYYY-MM-DD.json (every rung, both sides), graded each morning. Kalshi CLV is NOT captured for alt rows yet; add it if the verdict needs it.",
+      "status": "open"
     }
   ]
 }

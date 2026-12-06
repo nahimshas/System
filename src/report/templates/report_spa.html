@@ -63,6 +63,32 @@
 </div>
 {% endmacro %}
 
+{% macro alt_card(a, badge_class, badge_label) %}
+{%- set lbl = (a.side ~ ' ' ~ ('%+g' % a.line)) if a.market == 'Spread' else (a.side ~ ' ' ~ ('%g' % a.line)) -%}
+<div class="card alt-card">
+  <div class="card-row">
+    <div style="flex:1;min-width:0;">
+      <div class="card-pick">{% if a.rank %}<span class="prop-rank" title="Rank among today's {{ a.sport }} alternate lines">#{{ a.rank }}</span>{% endif %}{{ lbl }}</div>
+      <div class="card-game short-game">{{ a.game }} · {% if a.is_main %}main {{ a.market|lower }} line{% else %}alt {{ a.market|lower }}{% endif %}</div>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
+      <span class="badge {{ badge_class }}">ALT</span>
+    </div>
+  </div>
+  <div class="proj-score context-toggle" onclick="toggleCtx(this)" data-target="alt-{{ a.sport }}-{{ a.rank }}"><span class="ctx-arrow">›</span> Buy at {{ (a.ask * 100) | round | int }}¢ · {% if a.profit_25 %}$25 wins ${{ '%.2f' % a.profit_25 }}{% endif %}</div>
+  <div class="edge-row">
+    <span class="mkt-mdl">Price {{ (a.ask * 100) | round | int }}% → Model <b style="color:var(--blue)">{{ (a.model_prob * 100) | round(1) }}%</b></span>
+    <div class="edge-bar-wrap"><div class="edge-bar" style="width:{{ [a.edge * 600, 95] | min | int }}%;{% if a.edge < 0.07 %}background:var(--yellow);{% endif %}"></div></div>
+    <span class="edge-pct{% if a.edge < 0.07 %} yellow{% endif %}">+{{ (a.edge * 100) | round(1) }}%</span>
+  </div>
+  <div class="context-body" id="alt-{{ a.sport }}-{{ a.rank }}">
+    <div class="context-item">{% if a.market == 'Total' %}Model projects {{ '%.1f' % a.model_centre }} total; the ladder centres on {{ '%.1f' % a.market_centre }}{% else %}{%- macro _by(c) -%}{% if c >= 0 %}{{ a.home_team }} by {{ '%.1f' % c }}{% else %}{{ a.away_team }} by {{ '%.1f' % (-c) }}{% endif %}{%- endmacro -%}Model has {{ _by(a.model_centre) }}; the market has {{ _by(a.market_centre) }}{% endif %}</div>
+    <div class="context-item">Priced with the market's own spread of outcomes (±{{ '%.1f' % a.market_width }}), so only where the game lands differs from the price</div>
+    <div class="context-item">The best line for this side of the game, ranked by long-run growth at the price you pay{% if a.cap_fired %} · model capped at the market ± limit{% endif %}</div>
+    <div class="context-item" style="color:var(--muted);">Display and log only · tracking since Dec 7</div>
+  </div>
+</div>
+{% endmacro %}
 {% macro prop_card(prop, badge_class, badge_label) %}
 {% set last = report.prop_last_result.get((prop.player, prop.prop_type)) %}
 <div class="card prop-card"
@@ -1056,7 +1082,7 @@
     </div>
     {% if not report.has_nba %}
     <div class="empty-state"><div class="icon">🏀</div>No NBA games scheduled today.</div>
-    {% elif not (report.nba_top_singles or report.nba_props) %}
+    {% elif not (report.nba_top_singles or report.nba_props or (report.alt_lines or {}).get('NBA')) %}
     <div class="empty-state"><div class="icon">😕</div>No picks with edge &gt; 3% today.</div>
     {% else %}
     {% if report.nba_top_singles %}
@@ -1072,6 +1098,15 @@
     <summary class="sec-label" style="cursor:pointer;list-style:none;display:flex;align-items:center;"><span class="det-arrow">▶</span>Props</summary>
     {% for prop in report.nba_props %}
     {{ prop_card(prop, "badge-nba", "NBA") }}
+    {% endfor %}
+    </details>
+    {% endif %}
+    {% set _alts = (report.alt_lines or {}).get('NBA') %}
+    {% if _alts %}
+    <details id="sect-nba-alt" open>
+    <summary class="sec-label" style="cursor:pointer;list-style:none;display:flex;align-items:center;"><span class="det-arrow">▶</span>Alternate lines</summary>
+    {% for a in _alts %}
+    {{ alt_card(a, "badge-nba", "NBA") }}
     {% endfor %}
     </details>
     {% endif %}
@@ -1094,7 +1129,7 @@
     </div>
     {% if not report.has_mlb %}
     <div class="empty-state"><div class="icon">⚾</div>No MLB games scheduled today.</div>
-    {% elif not (report.mlb_top_singles or report.mlb_props) %}
+    {% elif not (report.mlb_top_singles or report.mlb_props or (report.alt_lines or {}).get('MLB')) %}
     <div class="empty-state"><div class="icon">😕</div>No picks with edge &gt; 3% today.</div>
     {% else %}
     {% if report.mlb_top_singles %}
@@ -1123,6 +1158,15 @@
     <summary class="sec-label" style="cursor:pointer;list-style:none;display:flex;align-items:center;"><span class="det-arrow">▶</span>Props</summary>
     {% for prop in report.mlb_props %}
     {{ prop_card(prop, "badge-mlb", "MLB") }}
+    {% endfor %}
+    </details>
+    {% endif %}
+    {% set _alts = (report.alt_lines or {}).get('MLB') %}
+    {% if _alts %}
+    <details id="sect-mlb-alt" open>
+    <summary class="sec-label" style="cursor:pointer;list-style:none;display:flex;align-items:center;"><span class="det-arrow">▶</span>Alternate lines</summary>
+    {% for a in _alts %}
+    {{ alt_card(a, "badge-mlb", "MLB") }}
     {% endfor %}
     </details>
     {% endif %}
@@ -1171,7 +1215,7 @@
     </div>
     {% if not report.has_nhl %}
     <div class="empty-state"><div class="icon">🏒</div>No NHL games scheduled today.</div>
-    {% elif not (report.nhl_top_singles or report.nhl_props) %}
+    {% elif not (report.nhl_top_singles or report.nhl_props or (report.alt_lines or {}).get('NHL')) %}
     <div class="empty-state"><div class="icon">😕</div>No picks with edge &gt; 3% today.</div>
     {% else %}
     {% if report.nhl_top_singles %}
@@ -1187,6 +1231,15 @@
     <summary class="sec-label" style="cursor:pointer;list-style:none;display:flex;align-items:center;"><span class="det-arrow">▶</span>Props</summary>
     {% for prop in report.nhl_props %}
     {{ prop_card(prop, "badge-nhl", "NHL") }}
+    {% endfor %}
+    </details>
+    {% endif %}
+    {% set _alts = (report.alt_lines or {}).get('NHL') %}
+    {% if _alts %}
+    <details id="sect-nhl-alt" open>
+    <summary class="sec-label" style="cursor:pointer;list-style:none;display:flex;align-items:center;"><span class="det-arrow">▶</span>Alternate lines</summary>
+    {% for a in _alts %}
+    {{ alt_card(a, "badge-nhl", "NHL") }}
     {% endfor %}
     </details>
     {% endif %}
@@ -1235,7 +1288,7 @@
     </div>
     {% if not report.has_nfl %}
     <div class="empty-state"><div class="icon">🏈</div>No NFL games scheduled today.</div>
-    {% elif not (report.nfl_top_singles or report.nfl_props) %}
+    {% elif not (report.nfl_top_singles or report.nfl_props or (report.alt_lines or {}).get('NFL')) %}
     <div class="empty-state"><div class="icon">😕</div>No picks with edge &gt; 3% today.</div>
     {% else %}
     {% if report.nfl_top_singles %}
@@ -1251,6 +1304,15 @@
     <summary class="sec-label" style="cursor:pointer;list-style:none;display:flex;align-items:center;"><span class="det-arrow">▶</span>Props</summary>
     {% for prop in report.nfl_props %}
     {{ prop_card(prop, "badge-nfl", "NFL") }}
+    {% endfor %}
+    </details>
+    {% endif %}
+    {% set _alts = (report.alt_lines or {}).get('NFL') %}
+    {% if _alts %}
+    <details id="sect-nfl-alt" open>
+    <summary class="sec-label" style="cursor:pointer;list-style:none;display:flex;align-items:center;"><span class="det-arrow">▶</span>Alternate lines</summary>
+    {% for a in _alts %}
+    {{ alt_card(a, "badge-nfl", "NFL") }}
     {% endfor %}
     </details>
     {% endif %}

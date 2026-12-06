@@ -585,6 +585,13 @@ def run(leagues: list[str], send_email: bool = True, reevaluate: bool = False,
         _settle_prop_log(today)
     except Exception as e:
         logger.warning(f"Prop candidate log settlement failed (non-fatal): {e}")
+    # Alternate-line log (every Kalshi spread/total rung priced). Analysis
+    # and display only. Dec 6 2026.
+    try:
+        from src.state.alt_log import settle as _settle_alt_log
+        _settle_alt_log(today)
+    except Exception as e:
+        logger.warning(f"Alt-line log settlement failed (non-fatal): {e}")
     # Prop Kalshi CLV self-heal: the nightly snapshot captures most of it, this
     # repairs late-finishing games and failed nights (3-day window, 3 attempts
     # per row). Display/analysis only. Dec 2 2026.
@@ -843,6 +850,23 @@ def run(leagues: list[str], send_email: bool = True, reevaluate: bool = False,
                 )
         except Exception as _dec_err:
             logger.warning(f"Decision-log capture failed (non-fatal): {_dec_err}")
+
+        # Alternate lines (Dec 6 2026) — price every Kalshi spread/total rung
+        # with our projected centre and the market's own width; display-and-log
+        # only (src/models/alt_lines.py). Needs the ladders the Kalshi price
+        # path attaches, so Odds-API-priced sports simply score nothing.
+        try:
+            from src.models.alt_lines import score_game as _alt_score, select as _alt_select
+            from src.state.alt_log import record as _alt_record
+            _alt_rows = [r for _g in games for r in _alt_score(slug.upper(), _g)]
+            if _alt_rows:
+                _alt_shown = _alt_select(_alt_rows)
+                _alt_record(today, _alt_rows)
+                logger.info(f"{slug.upper()} alternate lines: {len(_alt_rows)} rung-sides "
+                            f"priced, {sum(r['qualifies'] for r in _alt_rows)} qualify, "
+                            f"{len(_alt_shown)} shown")
+        except Exception as _alt_err:
+            logger.warning(f"Alternate-line scoring failed (non-fatal): {_alt_err}")
 
         # Kalshi pricing trial (Oct 2026) — BEHIND THE SCENES, logs only.
         # The card above is priced by the Odds API exactly as before; this

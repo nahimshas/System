@@ -311,6 +311,23 @@ def _now_pacific_str() -> str:
     return pacific.strftime(f"%B %d, %Y at %I:%M %p {label}")
 
 
+def _load_alt_lines(run_date: date) -> Dict[str, List[Dict]]:
+    """Today's shown alternate lines by sport label, from state/alt_log/.
+
+    Read from the log rather than threaded through the picks state, so a
+    code-only redeploy renders the same alternate lines the morning run chose.
+    Never raises: an unreadable log only hides the section.
+    """
+    try:
+        from src.state.alt_log import shown_for
+        out: Dict[str, List[Dict]] = {}
+        for r in shown_for(run_date):
+            out.setdefault(str(r.get("sport") or "").upper(), []).append(r)
+        return out
+    except Exception:
+        return {}
+
+
 def build_report(
     run_date: date,
     singles: List[Dict],          # budget-qualifying picks (edge >= MIN_EDGE), for allocation table
@@ -951,6 +968,7 @@ def build_report(
         "calibration":             _load_calibration_panel(),
         "cap_state":               _load_cap_panel(),
         "clv":                     _load_clv_panel(),
+        "alt_lines":               _load_alt_lines(run_date),
         "prop_market":             _load_prop_market_panel(),
     }
 
