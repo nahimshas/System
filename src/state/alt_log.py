@@ -85,7 +85,10 @@ def record(run_date: date, rows: List[Dict[str, Any]]) -> int:
         n = 0
         # A rung shown earlier today but no longer shown is demoted only if its
         # game has not started; a started game keeps what the user saw.
+        sports = {r.get("sport") for r in rows}
         for k, e in ent.items():
+            if e.get("sport") not in sports:
+                continue          # called once per sport: never touch the others
             if not (e.get("game_locked") or _started(e.get("commence_time", ""))):
                 e["shown"], e["rank"] = False, None
         for r in rows:
