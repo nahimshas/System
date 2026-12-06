@@ -2750,6 +2750,9 @@ NHL_TOTAL_STD    = 2.1   # was 1.5; measured total SD ≈ 2.19
 NHL_HOME_ADV     = 0.020   # ~2% residual beyond market
 NHL_B2B_PENALTY  = 0.025   # back-to-back (1 day rest) penalty
 NHL_RECENT_WEIGHT = 0.40   # NHL form is more volatile, weight recent more
+# Starting-goalie goals saved/game enter the margin 1:1 (natural rate, not
+# fitted). Dec 6 2026 — see src/data/nhl_goalies.py; checkpoint nhl_starting_goalies.
+NHL_GOALIE_MARGIN_WEIGHT = 1.0
 
 
 def _is_nhl_playoff(dt=None) -> bool:
