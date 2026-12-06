@@ -39,3 +39,13 @@ class TestBacktestLiveSync:
         assert LIVE["INJ"] == _source_const("_INJ_RUNS_PER_PCT")
         assert LIVE["OFF"] == _source_const("_OFF_W")
         assert LIVE["PITCH"] == _source_const("_PITCH_COEFF")
+
+
+def test_nfl_decision_log_records_season_and_recent_nets():
+    """Dec 6 2026: the blended NFL strength cannot be decomposed afterwards,
+    so both halves (and the weight used) are logged per game."""
+    src = open("src/models/edge_finder.py", encoding="utf-8").read()
+    for k in ("home_season_net", "away_season_net", "home_recent_net",
+              "away_recent_net", "home_recent_games", "away_recent_games",
+              "recent_weight"):
+        assert f'"{k}"' in src, k

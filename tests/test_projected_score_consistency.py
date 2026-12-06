@@ -226,3 +226,28 @@ class TestNflAnalyzerEmitsIt:
         margin = nums[0] - nums[1]                      # home - away
         p_home = r.model_prob if r.pick == r.home_team else 1 - r.model_prob
         assert norm.cdf(margin / NFL_SPREAD_STD) == pytest.approx(p_home, abs=0.02)
+
+
+def test_nfl_decision_features_carry_both_strength_halves():
+    """Dec 6 2026: season and last-14-day nets are logged separately."""
+    from src.data.nfl_stats import normalize
+    from src.models.edge_finder import analyze_nfl_game, NFL_RECENT_WEIGHT
+    h, a = normalize("Minnesota Vikings"), normalize("Carolina Panthers")
+    game = {"home_team": "Minnesota Vikings", "away_team": "Carolina Panthers",
+            "commence_time": "2026-12-06T21:25:00Z",
+            "moneyline": {"home_prob": 0.735, "away_prob": 0.265},
+            "bookmakers": []}
+    ctx = {"season_stats": {h: {"ppg": 19.5, "oppg": 15.9, "net_rtg": 3.5},
+                            a: {"ppg": 26.5, "oppg": 26.3, "net_rtg": 0.3}},
+           "rest_days": {h: 7, a: 6},
+           "recent_form": {h: {"recent_net_rtg": -5.5, "recent_games": 2},
+                           a: {"recent_net_rtg": 10.0, "recent_games": 2}}}
+    analyze_nfl_game(game, ctx, {}, min_edge=0.0)
+    f = game["_decision"]["features"]
+    assert (f["home_season_net"], f["away_season_net"]) == (3.5, 0.3)
+    assert (f["home_recent_net"], f["away_recent_net"]) == (-5.5, 10.0)
+    assert (f["home_recent_games"], f["away_recent_games"]) == (2, 2)
+    assert f["recent_weight"] == NFL_RECENT_WEIGHT
+    # and they reconstruct the logged blend exactly
+    w = f["recent_weight"]
+    assert f["home_strength"] == pytest.approx((1 - w) * 3.5 + w * -5.5)

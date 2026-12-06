@@ -230,6 +230,7 @@ def _fetch_recent_form(team_map: Dict[str, Dict]) -> Dict[str, Dict]:
         recent[name] = {
             "recent_net_rtg": avg_margin,
             "recent_w_pct":   w_pct,
+            "recent_games":   len(entries),   # logged only (Dec 6 2026)
         }
 
     # Fill gaps with season stats
@@ -238,6 +239,7 @@ def _fetch_recent_form(team_map: Dict[str, Dict]) -> Dict[str, Dict]:
             recent[name] = {
                 "recent_net_rtg": stats.get("net_rtg", 0.0),
                 "recent_w_pct":   stats.get("win_pct", 0.5),
+                "recent_games":   0,          # no recent games: season stands in
             }
 
     return recent

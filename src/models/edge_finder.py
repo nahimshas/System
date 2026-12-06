@@ -2700,6 +2700,16 @@ def analyze_nfl_game(game: Dict, nfl_ctx: Dict, nfl_injuries: Dict, min_edge: fl
         "playoff": _lv.get("playoff"), "stats_available": stats_available,
         "home_warm_start_weight": nfl_ctx["season_stats"].get(home, {}).get("warm_start_weight"),
         "away_warm_start_weight": nfl_ctx["season_stats"].get(away, {}).get("warm_start_weight"),
+        # Dec 6 2026: the two halves of the blended strength, logged separately
+        # so the NFL_RECENT_WEIGHT question (season vs last-14-day form) can
+        # ever be answered — the blend alone cannot be decomposed afterwards.
+        "home_season_net": nfl_ctx["season_stats"].get(home, {}).get("net_rtg"),
+        "away_season_net": nfl_ctx["season_stats"].get(away, {}).get("net_rtg"),
+        "home_recent_net": nfl_ctx["recent_form"].get(home, {}).get("recent_net_rtg"),
+        "away_recent_net": nfl_ctx["recent_form"].get(away, {}).get("recent_net_rtg"),
+        "home_recent_games": nfl_ctx["recent_form"].get(home, {}).get("recent_games"),
+        "away_recent_games": nfl_ctx["recent_form"].get(away, {}).get("recent_games"),
+        "recent_weight": 0.50 if _lv.get("playoff") else NFL_RECENT_WEIGHT,
     }, [
         ("Moneyline", home, _lv.get("adjusted_home_prob"), _nfl_rh, _lv.get("market_home_prob"), None),
         ("Moneyline", away, _lv.get("adjusted_away_prob"),
