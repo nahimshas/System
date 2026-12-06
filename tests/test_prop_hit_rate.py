@@ -1263,15 +1263,26 @@ class TestJerseyNumber:
         player_logs.roster("NBA", "13")
         assert player_logs.jersey("NBA", "1966") == "23"
         assert player_logs.jersey("NBA", "999") is None
+        assert player_logs.position("NBA", "1966") == "F"
         pk = PropPick(sport="NBA", player="LeBron James", team="x", opponent="y",
                       prop_type="Points Over", model_line=0, market_line=25,
                       market_prob=0.5, model_prob=0.6, edge=0.1, odds_display="",
-                      book="kalshi", confidence="HIGH", note="", jersey="23")
+                      book="kalshi", confidence="HIGH", note="", jersey="23",
+                      position="F")
         assert prop_to_dict(pk)["jersey"] == "23"
+        assert prop_to_dict(pk)["position"] == "F"
 
     def test_template_shows_it_only_when_known(self):
         src = open("src/report/templates/report_spa.html", encoding="utf-8").read()
-        assert '{% if prop.jersey %}<span class="prop-jersey">#{{ prop.jersey }}</span>{% endif %}' in src
+        assert '{% if prop.jersey %}#{{ prop.jersey }}{% endif %}' in src
+        assert "{% if prop.jersey and prop.position %}•{% endif %}{{ prop.position or '' }}" in src
+
+    def test_renders_jersey_dot_position(self):
+        from jinja2 import Template
+        t = Template('{% if prop.jersey or prop.position %}<span class="prop-jersey">{% if prop.jersey %}#{{ prop.jersey }}{% endif %}{% if prop.jersey and prop.position %}•{% endif %}{{ prop.position or \'\' }}</span>{% endif %}')
+        assert t.render(prop={"jersey": "9", "position": "G"}).endswith(">#9•G</span>")
+        assert t.render(prop={"jersey": "9", "position": None}).endswith(">#9</span>")
+        assert t.render(prop={"jersey": None, "position": None}) == ""
 
 
 class TestPropDetailLine:

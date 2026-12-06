@@ -81,6 +81,7 @@ class PropPick:
     volume:            Optional[float] = None
     open_interest:     Optional[float] = None
     jersey:            Optional[str]   = None   # ESPN roster, card display only
+    position:          Optional[str]   = None   # ESPN roster abbreviation (F, G, LW, WR ...), card display only
 
 
 # ---------------------------------------------------------------------------
