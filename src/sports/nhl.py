@@ -69,6 +69,15 @@ class NHLModule:
             logger.warning(f"NHL injuries unavailable: {e}")
             ctx["injuries"] = {}
 
+        # Tonight's starting goalies (Dec 6 2026). Empty dict on failure, and
+        # the model then prices the game exactly as before.
+        try:
+            from src.data.nhl_goalies import slate_goalies
+            ctx["goalies"] = slate_goalies(today)
+        except Exception as e:
+            logger.warning(f"NHL starting goalies unavailable: {e}")
+            ctx["goalies"] = {}
+
         return ctx
 
     # ------------------------------------------------------------------
