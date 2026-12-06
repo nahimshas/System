@@ -473,19 +473,22 @@ def evaluate_checkpoints(today=None):
     results = []
     games_cache = backtest.load_games()
     for cp in cfg["checkpoints"]:
-        res = {"id": cp["id"], "title": cp["title"], "status": cp.get("status", "open")}
+        # .get, not [...]: one malformed entry must not take down the whole
+        # weekly report (Dec 6 2026: three entries without "title" did).
+        res = {"id": cp.get("id", "?"), "title": cp.get("title") or cp.get("id", "?"),
+               "status": cp.get("status", "open")}
         if cp.get("status") != "open":
             res["verdict"] = "resolved"
             results.append(res)
             continue
-        if today < cp["evaluate_after"]:
+        if today < cp.get("evaluate_after", "9999-12-31"):
             res["verdict"] = f"not_due (evaluate after {cp['evaluate_after']})"
             results.append(res)
             continue
         win = cp.get("data_window_start", "0000-00-00")
         rules = cp.get("rules", {})
         try:
-            if cp["type"] == "backtest_variant":
+            if cp.get("type") == "backtest_variant":
                 base = backtest.simulate({}, since=win, games=games_cache)
                 var = backtest.simulate(cp["overrides"], since=win, games=games_cache)
                 if not base or base["n"] < rules.get("min_picks", 40):
