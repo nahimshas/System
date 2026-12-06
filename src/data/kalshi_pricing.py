@@ -166,7 +166,62 @@ def _price_entry(sport: str, code: str, home: str, away: str,
         books.get(series.get("Spread") or "", []), code, home_abbr,
         ml_home_prob=(entry["moneyline"] or {}).get("home_prob"))
     entry["total"] = _best_total(books.get(series.get("Total") or "", []), code)
+    # Every quoted rung, for the alternate-lines scorer (src/models/alt_lines.py,
+    # Dec 6 2026). Additive keys: no analyzer reads them, so the main-line
+    # pricing above is unchanged. Dropped with the spread when the main spread
+    # failed the favourite-agreement guard, for the same reason.
+    entry["spread_ladder"] = (_spread_ladder(books.get(series.get("Spread") or "", []),
+                                             code, home_abbr)
+                              if entry["spread"] is not None else [])
+    entry["total_ladder"] = _total_ladder(books.get(series.get("Total") or "", []), code)
     return entry
+
+
+def _ask_pair(m: Dict) -> Tuple[Optional[float], Optional[float]]:
+    """(Yes ask, No ask) — what each side actually costs to buy."""
+    b, a = _f(m.get("yes_bid_dollars")), _f(m.get("yes_ask_dollars"))
+    return (a if a and 0 < a < 1 else None,
+            round(1 - b, 4) if b and 0 < b < 1 else None)
+
+
+def _spread_ladder(markets: List[Dict], code: str,
+                   home_abbr: Optional[str]) -> List[Dict[str, Any]]:
+    """Every quoted spread rung, oriented to the HOME team.
+
+    Same orientation rule as `_best_spread` (the rung's ticker names the
+    favoured side): `home_spread` is the home team's handicap, `home_prob` the
+    chance the home team covers it. `home_ask`/`away_ask` are the prices to buy
+    each side of that rung.
+    """
+    out: List[Dict[str, Any]] = []
+    for pt, m in _rungs(markets, code):
+        mid = _mid(m)
+        if mid is None:
+            continue
+        fav_is_home = bool(home_abbr) and _fav_abbr(m) == home_abbr
+        ya, na = _ask_pair(m)
+        out.append({
+            "ticker": m.get("ticker"),
+            "home_spread": -pt if fav_is_home else pt,
+            "home_prob": round(mid if fav_is_home else 1 - mid, 4),
+            "home_ask": ya if fav_is_home else na,
+            "away_ask": na if fav_is_home else ya,
+            "home_side": "yes" if fav_is_home else "no",
+        })
+    return out
+
+
+def _total_ladder(markets: List[Dict], code: str) -> List[Dict[str, Any]]:
+    """Every quoted total rung: over_prob is the chance of going over `line`."""
+    out: List[Dict[str, Any]] = []
+    for pt, m in _rungs(markets, code):
+        mid = _mid(m)
+        if mid is None:
+            continue
+        ya, na = _ask_pair(m)
+        out.append({"ticker": m.get("ticker"), "line": pt,
+                    "over_prob": round(mid, 4), "over_ask": ya, "under_ask": na})
+    return out
 
 
 def _cfb_side(markets: List[Dict], name: str, abbr: str) -> Optional[Dict]:
