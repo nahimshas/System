@@ -692,6 +692,33 @@
       },
       "rationale": "Found during the Dec 6 2026 nba_reaudit, while slicing a model with no overall edge. Cap-fired NBA totals went 64.5% vs a 51.4% market price (n=62, z +2.1); cap-fired picks overall were +8.1pp (n=154). Several slices were examined, so z=2 is expected by chance about once. CLV on the same rows was NEGATIVE (-0.51pp), which argues against a real edge. Evaluate ONLY on games from Dec 7 onward (out of sample). Display-and-log only; never route money on it before this passes.",
       "status": "open"
+    },
+    {
+      "id": "nhl_starting_goalies",
+      "title": "NHL model now knows tonight's starting goalies. Did NHL picks get better?",
+      "created": "2026-12-06",
+      "evaluate_after": "2027-02-15",
+      "data_window_start": "2026-12-07",
+      "type": "note",
+      "rules": {
+        "min_graded_games": 250,
+        "pass": "On NHL games from 2026-12-07 (decision log, home Moneyline rows with goalie features): (a) the goalie-only adjustment p = market + 0.21*goalie_gap beats the 9am Kalshi price on log-loss, AND (b) made NHL Moneyline+Spread picks beat their 9am price by at least as much as the Oct 28-Dec 5 baseline (+2.2pp on all edge>3pp candidates)",
+        "fail": "(a) fails -> remove the goalie term (set NHL_GOALIE_MARGIN_WEIGHT=0); (a) passes but (b) fails -> keep, investigate"
+      },
+      "rationale": "Shipped Dec 6 2026. The NHL model priced every game without knowing who was in net. Measured on 480 games (Oct 1-Dec 5) with actual starters from NHL game logs. The 9am price moves with goalie quality (+20.8pp per goal/game, t 8.4) but not enough: outcome minus price rose +21pp per goal (t 1.8), stable across halves (+18.6/+21.1). A goalie-only adjustment fitted on the first half beat the market log-loss on the second half (+4.3 milli), where our ML model alone added 0. Inside our model, at the natural 1 goal saved = 1 goal of margin (NOT fitted), edge>3pp candidates went from +2.2pp to +3.9pp vs price. Sources: ESPN probables (Expected/Confirmed) + NHL stats API goalie summary; shrink = 1200 league-average shots + last season at half weight. Fail-open: no feed means a zero goalie term (byte-identical to before). Totals do NOT use goalies yet; goalie features are logged so that can be tested. Caveat: the test used actual starters, but at 9am some are only 'Expected', so live performance may be a little weaker.",
+      "status": "open"
+    },
+    {
+      "id": "card_timing_earlier_run",
+      "title": "Would an earlier morning card get cheaper prices?",
+      "created": "2026-12-06",
+      "evaluate_after": "2026-12-06",
+      "type": "note",
+      "rules": {},
+      "rationale": "User bets at card time to beat the close. Measured on 1,105 past picks (Oct 28-Dec 5), using Kalshi 1-minute candles around the 8:30am PT card.",
+      "status": "resolved",
+      "resolved": "2026-12-06",
+      "resolution": "NO. Ask prices 1-5h BEFORE the card were slightly HIGHER, not cheaper (+0.03 to +0.22c overall, NBA up to +0.49c at -4h), and slightly lower 2h after (-0.13c). All effects are far smaller than the ~1.1c bid-ask width. The card time stays. Note: picks are chosen when the 8:30 price looks cheap, which biases this toward the current time, but the after-card prices kept falling, so the conclusion holds."
     }
   ]
 }
