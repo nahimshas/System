@@ -153,3 +153,29 @@ def test_card_renders():
     a.update(model_centre=-0.7, market_centre=0.2)
     html = t.render(a=a)
     assert "Model has CBJ by 0.7" in html and "the market has TBL by 0.2" in html
+
+
+def test_every_display_sport_stamps_a_centre():
+    """alt_lines reads effective_margin / expected_total from the decision-log
+    features. MLB stamped neither and CFB used its own name until Dec 6 2026,
+    so their ladders could never be priced. Source check, per analyzer."""
+    src = open("src/models/edge_finder.py", encoding="utf-8").read()
+    mlb = src[src.index("def analyze_mlb_game"):src.index("# NFL Edge Finder")]
+    assert '"effective_margin": _lv.get("effective_margin")' in mlb
+    assert '"expected_total": _lv.get("blended_total")' in mlb
+    cfb = src[src.index("def analyze_cfb_game"):]
+    # Priced games carry the centre; the skipped-game stamp must NOT, or the
+    # scorer would price a game the model refused.
+    priced = cfb[cfb.index("markets_for_log, recs)") - 900:cfb.index("markets_for_log, recs)")]
+    assert '"effective_margin": margin' in priced
+    skipped = cfb[:cfb.index('"cfb_skipped": reason')+400]
+    assert '"effective_margin"' not in skipped[skipped.rindex("_stamp_decision"):]
+    for sp, mk in (("NFL", "Spread"), ("NFL", "Total"), ("CFB", "Spread"),
+                   ("MLB", "Spread"), ("MLB", "Total")):
+        assert (sp, mk) in al.ALT_DISPLAY_MARKETS
+
+
+def test_cfb_tab_has_alt_section():
+    src = open("src/report/templates/report_spa.html", encoding="utf-8").read()
+    for sp in ("nba", "mlb", "nhl", "nfl", "cfb"):
+        assert f'id="sect-{sp}-alt"' in src, sp

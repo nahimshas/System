@@ -1413,13 +1413,24 @@
     </div>
     {% if not report.has_cfb %}
     <div class="empty-state"><div class="icon">🏈</div>No college football games scheduled today.</div>
-    {% elif not report.cfb_watchlist %}
+    {% elif not (report.cfb_watchlist or (report.alt_lines or {}).get('CFB')) %}
     <div class="empty-state"><div class="icon">😕</div>No picks with enough edge today.</div>
     {% else %}
+    {% if report.cfb_watchlist %}
     <div class="sec-label">Watchlist</div>
+    {% endif %}
     {% for bet in report.cfb_watchlist %}
     {{ watchlist_card(bet, "badge-cfb", "🏈 CFB", "cfb-" + loop.index|string, "CFB", "Watchlist only — Elo-margin model, zero money at risk. Kalshi's college books are thin (8-cent moneyline spreads; spread/total open interest near zero), so this measures whether the model has signal, not whether it is bettable.", "cfb-watchlist-card") }}
     {% endfor %}
+    {% set _alts = (report.alt_lines or {}).get('CFB') %}
+    {% if _alts %}
+    <details id="sect-cfb-alt" open>
+    <summary class="sec-label" style="cursor:pointer;list-style:none;display:flex;align-items:center;"><span class="det-arrow">▶</span>Alternate lines</summary>
+    {% for a in _alts %}
+    {{ alt_card(a, "badge-cfb", "CFB") }}
+    {% endfor %}
+    </details>
+    {% endif %}
     {% endif %}
     <div style="height:16px;"></div>
   </div><!-- /tab-cfb -->

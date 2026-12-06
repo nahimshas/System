@@ -49,7 +49,15 @@ logger = logging.getLogger(__name__)
 #: 0.35, NBA total 0.25, NHL total 0.20; NBA moneyline/spread and CFB were 0.
 #: A property set like BUDGET_EXCLUDED_MARKETS, not a "which sports exist"
 #: list: every sport with ladders is still scored and logged.
-ALT_DISPLAY_MARKETS = frozenset({("NBA", "Total"), ("NHL", "Spread"), ("NHL", "Total")})
+ALT_DISPLAY_MARKETS = frozenset({
+    ("NBA", "Total"), ("NHL", "Spread"), ("NHL", "Total"),
+    # Added Dec 6 2026 at the user's request, knowing the model has shown no
+    # information beyond the price in these (CFB failed cfb_validation, MLB
+    # full-game is closed, NFL is too small to tell): shown so the alt_lines
+    # review measures them on the cards, not to signal confidence.
+    ("NFL", "Spread"), ("NFL", "Total"), ("CFB", "Spread"),
+    ("MLB", "Spread"), ("MLB", "Total"),
+})
 
 ALT_MIN_EDGE = 0.03          # vs the ASK, in probability points
 ALT_MIN_PRICE = 0.15         # below this, the normal tail is doing the work

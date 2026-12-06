@@ -2114,6 +2114,11 @@ def analyze_mlb_game(game: Dict, home_pitcher_stats: Dict, away_pitcher_stats: D
             "expected_away_runs": _lv.get("expected_away_runs"),
             "run_diff": _lv.get("run_diff"),
             "run_diff_capped": _lv.get("run_diff_capped"),
+            # The centre the run line and total are priced from (Dec 6 2026):
+            # read by src/models/alt_lines.py, logged like every other sport.
+            "effective_margin": _lv.get("effective_margin"),
+            "expected_total": _lv.get("blended_total"),
+            "total_std": MLB_TOTAL_STD if _lv.get("blended_total") is not None else None,
             "park_factor": _lv.get("park_factor"),
             "home_ops": _lv.get("home_ops"),
             "away_ops": _lv.get("away_ops"),
@@ -5284,5 +5289,9 @@ def analyze_cfb_game(
         "cfb_projected_margin": margin, "cfb_ramp": ramp,
         "cfb_neutral_site": neutral,
         "stats_available": stats_available,
+        # Same home margin under the cross-sport name src/models/alt_lines.py
+        # reads. Only on priced games: skipped games keep no centre, so the
+        # alternate-line scorer cannot price a game the model refused.
+        "effective_margin": margin,
     }, markets_for_log, recs)
     return recs
