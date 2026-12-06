@@ -2930,6 +2930,29 @@ def analyze_nhl_game(game: Dict, nhl_ctx: Dict, nhl_injuries: Dict, min_edge: fl
         if not home_inj_list and not away_inj_list:
             research.append("No significant injuries reported for either team")
 
+        # Starting goalies (Dec 6 2026, checkpoint nhl_starting_goalies).
+        # Goals saved per game above league average, added 1:1 to the goal
+        # margin. A side with no listed or unrated starter counts as average
+        # (0.0), so a missing feed reproduces the pre-goalie price exactly.
+        _gl = nhl_ctx.get("goalies") or {}
+        _hg = _gl.get(home) or {}
+        _ag = _gl.get(away) or {}
+        _hg_q = _hg.get("gsaa_pg")
+        _ag_q = _ag.get("gsaa_pg")
+        goalie_margin = NHL_GOALIE_MARGIN_WEIGHT * ((_hg_q or 0.0) - (_ag_q or 0.0))
+        if _hg.get("name") or _ag.get("name"):
+            def _gdesc(g, q):
+                if not g.get("name"):
+                    return "not announced"
+                st_ = f" ({g['status'].lower()})" if g.get("status") else ""
+                qq = f", {q:+.2f} goals saved/game vs avg" if q is not None else ", unrated"
+                return f"{g['name']}{st_}{qq}"
+            research.append(f"Starting goalies: {home}: {_gdesc(_hg, _hg_q)} | "
+                            f"{away}: {_gdesc(_ag, _ag_q)}")
+        if abs(goalie_margin) >= 0.10:
+            _better = home if goalie_margin > 0 else away
+            signals.append(f"Goalie edge: {_better} (+{abs(goalie_margin):.2f} goals/game in net)")
+
         # Projected score (pre-computed above; same formula as Total block)
 
         # Calibration capture: raw prob + cap firing trackers.
