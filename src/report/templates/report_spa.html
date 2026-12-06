@@ -158,6 +158,9 @@
   {% if mu and mu.teammates_out_detail is defined and mu.teammates_out_detail %}
   <div class="prop-teammates-out" style="margin-top:4px;font-size:0.78rem;color:var(--muted);">Teammates out: {{ mu.teammates_out_detail | join(', ') }}</div>
   {% endif %}
+  {% if mu and mu.weather is defined and mu.weather and not mu.weather.indoor and mu.weather.line %}
+  <div class="prop-weather" style="margin-top:4px;font-size:0.78rem;color:{% if mu.weather.rough %}var(--yellow){% else %}var(--muted){% endif %};">Weather at kickoff: {{ mu.weather.line }}{% if mu.weather.venue %} <span style="color:var(--muted)">({{ mu.weather.venue }}, open air)</span>{% endif %}</div>
+  {% endif %}
   <div class="prop-live-injury" style="margin-top:4px;font-size:0.78rem;color:var(--red);"></div>
   {% if last %}
   <div style="margin-top:8px;font-size:0.78rem;padding:6px 10px;border-radius:6px;background:{% if last.result == 'HIT' %}rgba(34,197,94,0.1){% else %}rgba(239,68,68,0.1){% endif %};color:{% if last.result == 'HIT' %}var(--green){% else %}var(--red){% endif %};">

@@ -360,6 +360,11 @@ def _stamp_and_log(sport: str, games: List[Dict[str, Any]], game_date: Optional[
              for i, p in enumerate(picks)}
     pick_by_key = {(p.player, p.prop_type, p.side, float(p.market_line)): p for p in picks}
 
+    # Kickoff weather per game (Dec 6 2026, display + log only). Open-air
+    # venues only — decided by ESPN's venue.indoor flag, not a sport list.
+    from src.data import game_weather
+    _wx: Dict[str, Any] = {}
+
     rows_out: List[Dict[str, Any]] = []
     for c in candidates:
         row, ev = c["row"], c["ev"]
@@ -376,6 +381,12 @@ def _stamp_and_log(sport: str, games: List[Dict[str, Any]], game_date: Optional[
             position=player_logs.position(sport, c.get("aid") or ""),
             position_group=player_logs.position_group(sport, c.get("aid") or ""),
             team_id=c.get("tid"))
+        _gk = str(row.get("game"))
+        if _gk not in _wx:
+            _wx[_gk] = game_weather.for_game(sport, row.get("commence_time") or "",
+                                             row.get("home_team") or "", row.get("away_team") or "")
+        if _wx[_gk] is not None and isinstance(feats, dict):
+            feats["weather"] = _wx[_gk]
         # Option A re-applies both gates to the adjusted estimate.
         if "adj_model_prob" in feats:
             q_adj = feats["adj_model_prob"]

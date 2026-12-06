@@ -221,10 +221,20 @@ def for_game(sport: str, kickoff_iso: str, home: str, away: str) -> Optional[Dic
         wx = forecast(ll[0], ll[1], ev.get("date") or kickoff_iso)
         if not wx:
             return None
-        return {"indoor": False, "venue": venue.get("fullName") or "", **wx}
+        out = {"indoor": False, "venue": venue.get("fullName") or "", **wx}
+        out["rough"] = is_rough(out)
+        out["line"] = card_line(out)
+        return out
     except Exception as e:
         logger.debug(f"weather for {away} @ {home} failed: {e}")
         return None
+
+
+def is_rough(wx: Dict[str, Any]) -> bool:
+    """Weather worth a second look: real wind, or likely rain/snow."""
+    wind, gust, pop = wx.get("wind_mph") or 0, wx.get("gust_mph") or 0, wx.get("precip_pct") or 0
+    wet = (wx.get("condition") or "") not in ("", "Clear", "Mostly clear", "Partly cloudy", "Cloudy", "Fog")
+    return bool(wind >= 15 or gust >= 25 or (wet and pop >= 50))
 
 
 def card_line(wx: Optional[Dict[str, Any]]) -> str:
