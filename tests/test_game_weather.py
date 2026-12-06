@@ -98,3 +98,35 @@ def test_template_shows_open_air_only():
 def test_stamped_onto_matchup_features():
     src = open("src/models/prop_hit_rate.py", encoding="utf-8").read()
     assert 'feats["weather"] = _wx[_gk]' in src
+
+
+def test_international_venue_uses_its_own_country(monkeypatch):
+    """NFL abroad: ESPN gives the real venue; geocode inside that country."""
+    from src.data import game_types
+    gw.clear_caches()
+    ev = _event(False, city="London", state="")
+    ev["competitions"][0]["venue"].update(
+        fullName="Tottenham Hotspur Stadium",
+        address={"city": "London", "country": "England"})
+    ev["competitions"][0]["neutralSite"] = True
+    monkeypatch.setattr(game_types, "_fetch_events", lambda s, d: [ev])
+    seen = {}
+
+    def fake_get(url, params):
+        if url == gw.GEO_URL:
+            seen.update(params)
+            return {"results": [{"latitude": 51.5, "longitude": -0.13, "admin1": "England"}]}
+        return {"hourly": _hourly()}
+    monkeypatch.setattr(gw, "_get", fake_get)
+    wx = gw.for_game("nfl", "2026-12-06T17:00Z", "Chicago Bears", "Jacksonville Jaguars")
+    assert seen["countryCode"] == "GB"
+    assert wx["city"] == "London" and wx["neutral_site"] is True
+    assert wx["venue"] == "Tottenham Hotspur Stadium"
+
+
+def test_us_state_mismatch_is_not_guessed(monkeypatch):
+    gw.clear_caches()
+    monkeypatch.setattr(gw, "_get", lambda url, params: {"results": [
+        {"latitude": 1, "longitude": 1, "admin1": "Ohio"}]})
+    # no country, state given and not found → None (never another state's city)
+    assert gw.geocode("Springfield", "Illinois", "") is None

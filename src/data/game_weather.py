@@ -46,7 +46,19 @@ _STATE_ABBR = {
     "ON": "Ontario", "QC": "Quebec", "BC": "British Columbia", "AB": "Alberta",
     "MB": "Manitoba",
 }
-_COUNTRY = {"USA": "US", "United States": "US", "Canada": "CA", "Mexico": "MX"}
+# ESPN's venue.address.country → ISO code. ESPN gives the venue the game is
+# ACTUALLY played at (London, Munich, Rio, Melbourne, Mexico City, MLB's Tokyo
+# or Seoul series, Rickwood Field), so international and neutral-site games
+# get their own city's weather — this map only keeps the geocoder from
+# picking a same-named city in another country (Melbourne FL, Dublin OH).
+_COUNTRY = {
+    "USA": "US", "United States": "US", "Canada": "CA", "Mexico": "MX",
+    "England": "GB", "Scotland": "GB", "Wales": "GB", "Northern Ireland": "GB",
+    "United Kingdom": "GB", "Ireland": "IE", "Germany": "DE", "France": "FR",
+    "Spain": "ES", "Italy": "IT", "Brazil": "BR", "Australia": "AU",
+    "Japan": "JP", "South Korea": "KR", "Korea": "KR", "Puerto Rico": "PR",
+    "Dominican Republic": "DO", "Argentina": "AR", "Netherlands": "NL",
+}
 
 # WMO weather codes → (short text, emoji). Severity order = code order, so the
 # window's max code is its worst weather.
@@ -108,8 +120,10 @@ def geocode(city: str, state: str = "", country: str = "") -> Optional[Tuple[flo
         res = d.get("results") or []
         want = _STATE_ABBR.get((state or "").upper(), state or "").lower()
         pick = next((r for r in res if want and (r.get("admin1") or "").lower() == want), None)
-        if pick is None and res:
+        if pick is None and res and (cc or not want):
             pick = res[0]           # Open-Meteo orders by relevance/population
+        elif pick is None and res and want:
+            logger.debug(f"geocode: no {city} in {state}; skipping rather than guessing")
         if pick:
             out = (float(pick["latitude"]), float(pick["longitude"]))
     _geo_cache[key] = out
@@ -221,7 +235,9 @@ def for_game(sport: str, kickoff_iso: str, home: str, away: str) -> Optional[Dic
         wx = forecast(ll[0], ll[1], ev.get("date") or kickoff_iso)
         if not wx:
             return None
-        out = {"indoor": False, "venue": venue.get("fullName") or "", **wx}
+        out = {"indoor": False, "venue": venue.get("fullName") or "",
+               "city": addr.get("city") or "", "neutral_site": bool(comp.get("neutralSite")),
+               **wx}
         out["rough"] = is_rough(out)
         out["line"] = card_line(out)
         return out
