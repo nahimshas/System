@@ -49,3 +49,12 @@ def test_nfl_decision_log_records_season_and_recent_nets():
               "away_recent_net", "home_recent_games", "away_recent_games",
               "recent_weight"):
         assert f'"{k}"' in src, k
+
+
+def test_nba_decision_log_records_warm_start():
+    """Dec 6 2026: the nba_warm_start review could not check the ramp because
+    only NFL logged warm_start_weight."""
+    src = open("src/models/edge_finder.py", encoding="utf-8").read()
+    for k in ("home_warm_start_weight", "away_warm_start_weight",
+              "home_games_played", "away_games_played"):
+        assert src.count(f'"{k}"') >= 1, k

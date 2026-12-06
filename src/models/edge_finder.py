@@ -1060,6 +1060,13 @@ def analyze_nba_game(game: Dict, nba_ctx: Dict, nba_injuries: Dict, min_edge: fl
         "inj_pts_home": _lv.get("inj_home_pts"), "inj_pts_away": _lv.get("inj_away_pts"),
         "expected_total_raw": _lv.get("expected_total"),
         "playoff": _lv.get("playoff"), "stats_available": stats_available,
+        # Early-season warm start (0 = pure last-season prior, 1 = pure
+        # current). The Dec 6 2026 nba_warm_start review could not read it
+        # back because only NFL logged it.
+        "home_warm_start_weight": (nba_ctx.get("season_stats") or {}).get(home, {}).get("warm_start_weight"),
+        "away_warm_start_weight": (nba_ctx.get("season_stats") or {}).get(away, {}).get("warm_start_weight"),
+        "home_games_played": (nba_ctx.get("season_stats") or {}).get(home, {}).get("games_played"),
+        "away_games_played": (nba_ctx.get("season_stats") or {}).get(away, {}).get("games_played"),
     }, [
         ("Moneyline", home, _lv.get("adjusted_home_prob"), _nba_rh, _lv.get("market_home_prob"), None),
         ("Moneyline", away, _lv.get("adjusted_away_prob"),
