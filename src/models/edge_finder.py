@@ -3223,6 +3223,13 @@ def analyze_nhl_game(game: Dict, nhl_ctx: Dict, nhl_injuries: Dict, min_edge: fl
         "home_rest": _lv.get("home_rest"), "away_rest": _lv.get("away_rest"),
         "home_inj": _lv.get("home_inj"), "away_inj": _lv.get("away_inj"),
         "playoff": _lv.get("playoff"), "stats_available": stats_available,
+        # Starting goalies (Dec 6 2026, checkpoint nhl_starting_goalies).
+        "home_goalie": (_lv.get("_hg") or {}).get("name"),
+        "away_goalie": (_lv.get("_ag") or {}).get("name"),
+        "home_goalie_status": (_lv.get("_hg") or {}).get("status"),
+        "away_goalie_status": (_lv.get("_ag") or {}).get("status"),
+        "home_goalie_gsaa_pg": _lv.get("_hg_q"), "away_goalie_gsaa_pg": _lv.get("_ag_q"),
+        "goalie_margin": _lv.get("goalie_margin"),
     }, [
         ("Moneyline", home, _lv.get("adjusted_home_prob"), _nhl_rh, _lv.get("market_home_prob"), None),
         ("Moneyline", away, _lv.get("adjusted_away_prob"),
