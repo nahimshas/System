@@ -1,374 +1,6 @@
 {
   "entries": [
     {
-      "date": "2026-10-07",
-      "generated_at": "2026-10-08T14:03:54Z",
-      "generated_by": "workflow",
-      "headline": "1-5 on budget (-$12.50), avg CLV +0.30%",
-      "budget_record": "1-5",
-      "watchlist_record": "5-4",
-      "budget_pnl": -12.5,
-      "avg_budget_clv": 0.3,
-      "snapshot_timeout": false,
-      "picks": [
-        {
-          "game": "Colorado Avalanche @ Winnipeg Jets",
-          "sport": "NHL",
-          "pick": "Colorado Avalanche",
-          "bet_type": "Moneyline",
-          "confidence": "HIGH",
-          "result": "LOST",
-          "score": "Colorado Avalanche 2, Winnipeg Jets 3",
-          "pnl": "-$1.29",
-          "clv_pct": 0.9,
-          "why_picked": "Primary signal: Rating Edge. (Home ice advantage: Winnipeg Jets (+2%))",
-          "what_happened": "Kyle Connor scores twice, Jets beat Avalanche 3-2 for 3rd straight victory.",
-          "signals": [
-            "Rating Edge"
-          ],
-          "signal_verdict": "INCORRECT \u2014 lost; line movement flat (+0.9%)",
-          "key_insight": "",
-          "in_budget": true
-        },
-        {
-          "game": "Edmonton Oilers @ Anaheim Ducks",
-          "sport": "NHL",
-          "pick": "Edmonton Oilers",
-          "bet_type": "Moneyline",
-          "confidence": "HIGH",
-          "result": "WON",
-          "score": "Edmonton Oilers 5, Anaheim Ducks 2",
-          "pnl": "+$0.87",
-          "clv_pct": 0.0,
-          "why_picked": "Primary signal: Rating Edge. (Home ice advantage: Anaheim Ducks (+2%))",
-          "what_happened": "Evan Bouchard continues historic start, Oilers pummel Ducks in 2nd period in 5-2 win.",
-          "signals": [
-            "Rating Edge",
-            "Injury Impact"
-          ],
-          "signal_verdict": "CORRECT \u2014 won; line movement flat (+0.0%, noise range)",
-          "key_insight": "",
-          "in_budget": true
-        },
-        {
-          "game": "Pittsburgh Penguins @ Washington Capitals",
-          "sport": "NHL",
-          "pick": "Pittsburgh Penguins",
-          "bet_type": "Moneyline",
-          "confidence": "HIGH",
-          "result": "LOST",
-          "score": "Pittsburgh Penguins 3, Washington Capitals 5",
-          "pnl": "-$0.85",
-          "clv_pct": 0.0,
-          "why_picked": "Primary signal: Rating Edge. (Home ice advantage: Washington Capitals (+2%))",
-          "what_happened": "Capitals top Penguins 5-3 in Alex Ovechkin's final home opener in Washington.",
-          "signals": [
-            "Rating Edge",
-            "Injury Impact"
-          ],
-          "signal_verdict": "INCORRECT \u2014 lost; line movement flat (+0.0%)",
-          "key_insight": "",
-          "in_budget": true
-        },
-        {
-          "game": "Los Angeles Dodgers @ Atlanta Braves",
-          "sport": "MLB",
-          "pick": "Atlanta Braves +1.5",
-          "bet_type": "Spread",
-          "confidence": "MEDIUM",
-          "result": "LOST",
-          "score": "Los Angeles Dodgers 4, Atlanta Braves 1",
-          "pnl": "-$0.58",
-          "clv_pct": 0.3,
-          "why_picked": "Primary signal: Park Factor. (Park factor 1.03 (hitter-friendly: Truist Park))",
-          "what_happened": "Pages delivers go-ahead single in 7th as Dodgers beat Braves 4-1 to clinch NL Division Series.",
-          "signals": [
-            "Park Factor",
-            "Injury Impact",
-            "Recent Form",
-            "Schedule Load"
-          ],
-          "signal_verdict": "INCORRECT \u2014 lost; line movement flat (+0.3%)",
-          "key_insight": "",
-          "in_budget": true
-        },
-        {
-          "game": "Colorado Avalanche @ Winnipeg Jets / Pittsburgh Penguins @ Washington Capitals",
-          "pick": "Colorado Avalanche (ML) + Pittsburgh Penguins +1.5",
-          "sport": "PARLAY",
-          "bet_type": "Parlay",
-          "result": "LOST",
-          "pnl": "-$6.52",
-          "legs": [
-            {
-              "pick": "Colorado Avalanche",
-              "sport": "NHL",
-              "result": "LOST"
-            },
-            {
-              "pick": "Pittsburgh Penguins +1.5",
-              "sport": "NHL",
-              "result": "LOST"
-            }
-          ],
-          "signals": [
-            "Model Projection"
-          ],
-          "signal_verdict": "INCORRECT \u2014 a leg missed",
-          "key_insight": "",
-          "in_budget": true
-        },
-        {
-          "game": "Pittsburgh Penguins @ Washington Capitals / Edmonton Oilers @ Anaheim Ducks",
-          "pick": "Pittsburgh Penguins (ML) + Edmonton Oilers (ML)",
-          "sport": "PARLAY",
-          "bet_type": "Parlay",
-          "result": "LOST",
-          "pnl": "-$4.13",
-          "legs": [
-            {
-              "pick": "Pittsburgh Penguins",
-              "sport": "NHL",
-              "result": "LOST"
-            },
-            {
-              "pick": "Edmonton Oilers",
-              "sport": "NHL",
-              "result": "WON"
-            }
-          ],
-          "signals": [
-            "Model Projection"
-          ],
-          "signal_verdict": "INCORRECT \u2014 a leg missed",
-          "key_insight": "",
-          "in_budget": true
-        },
-        {
-          "game": "Tampa Bay Rays @ New York Yankees",
-          "sport": "MLB",
-          "pick": "Over 3.5",
-          "bet_type": "F5 Total",
-          "confidence": "MEDIUM",
-          "result": "WON",
-          "score": "Tampa Bay Rays 2, New York Yankees 2 (through 5)",
-          "pnl": "",
-          "clv_pct": -1.0,
-          "why_picked": "Primary signal: Model Projection.",
-          "what_happened": "Rays beat Yankees 4-3 for 3-game Division Series sweep behind Mesa homer, fan interference call.",
-          "signals": [
-            "Model Projection"
-          ],
-          "signal_verdict": "MIXED \u2014 won, but the market moved -1.0% against this pick",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Cleveland Guardians @ Chicago White Sox",
-          "sport": "MLB",
-          "pick": "Cleveland Guardians +0.5",
-          "bet_type": "F5 Spread",
-          "confidence": "MEDIUM",
-          "result": "WON",
-          "score": "Cleveland Guardians 5, Chicago White Sox 2 (through 5)",
-          "pnl": "",
-          "clv_pct": 0.9,
-          "why_picked": "Primary signal: Model Projection. (F5 starter edge: Cleveland Guardians (1.04 quality gap over 5 innings))",
-          "what_happened": "Jo Adell and Jos  Ram rez star as the Guardians beat the White Sox 9-3 to avoid elimination.",
-          "signals": [
-            "Model Projection"
-          ],
-          "signal_verdict": "CORRECT \u2014 won; line movement flat (+0.9%, noise range)",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Tampa Bay Rays @ New York Yankees",
-          "sport": "MLB",
-          "pick": "Tampa Bay Rays +0.5",
-          "bet_type": "F5 Spread",
-          "confidence": "MEDIUM",
-          "result": "WON",
-          "score": "Tampa Bay Rays 2, New York Yankees 2 (through 5)",
-          "pnl": "",
-          "clv_pct": 0.0,
-          "why_picked": "Primary signal: Model Projection.",
-          "what_happened": "Rays beat Yankees 4-3 for 3-game Division Series sweep behind Mesa homer, fan interference call.",
-          "signals": [
-            "Model Projection"
-          ],
-          "signal_verdict": "CORRECT \u2014 won; line movement flat (+0.0%, noise range)",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Cleveland Guardians @ Chicago White Sox",
-          "sport": "MLB",
-          "pick": "Under 4.5",
-          "bet_type": "F5 Total",
-          "confidence": "MEDIUM",
-          "result": "LOST",
-          "score": "Cleveland Guardians 5, Chicago White Sox 2 (through 5)",
-          "pnl": "",
-          "clv_pct": 3.0,
-          "why_picked": "Primary signal: Model Projection. (F5 starter edge: Cleveland Guardians (1.04 quality gap over 5 innings))",
-          "what_happened": "Jo Adell and Jos  Ram rez star as the Guardians beat the White Sox 9-3 to avoid elimination.",
-          "signals": [
-            "Model Projection"
-          ],
-          "signal_verdict": "CORRECT \u2014 beat the close (+3.0%), lost on variance",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Milwaukee Brewers @ San Diego Padres",
-          "sport": "MLB",
-          "pick": "San Diego Padres +1.5",
-          "bet_type": "Spread",
-          "confidence": "MEDIUM",
-          "result": "LOST",
-          "score": "Milwaukee Brewers 3, San Diego Padres 1",
-          "pnl": "",
-          "clv_pct": -1.0,
-          "why_picked": "Primary signal: Park Factor. (Park factor 0.93 (pitcher-friendly: Petco Park))",
-          "what_happened": "Brewers eliminate Padres with 3-1 win in Game 4, advance to NLCS rematch with Dodgers.",
-          "signals": [
-            "Park Factor",
-            "Injury Impact",
-            "Recent Form",
-            "Starter Edge"
-          ],
-          "signal_verdict": "INCORRECT \u2014 lost AND the market moved -1.0% against us",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Los Angeles Dodgers @ Atlanta Braves",
-          "sport": "MLB",
-          "pick": "Over 3.5",
-          "bet_type": "F5 Total",
-          "confidence": "MEDIUM",
-          "result": "LOST",
-          "score": "Los Angeles Dodgers 1, Atlanta Braves 1 (through 5)",
-          "pnl": "",
-          "clv_pct": 0.4,
-          "why_picked": "Primary signal: Model Projection. (F5 starter edge: Los Angeles Dodgers (0.64 quality gap over 5 innings))",
-          "what_happened": "Pages delivers go-ahead single in 7th as Dodgers beat Braves 4-1 to clinch NL Division Series.",
-          "signals": [
-            "Model Projection"
-          ],
-          "signal_verdict": "INCORRECT \u2014 lost; line movement flat (+0.4%)",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Tampa Bay Rays @ New York Yankees",
-          "sport": "MLB",
-          "pick": "Tampa Bay Rays",
-          "bet_type": "Moneyline",
-          "confidence": "MEDIUM",
-          "result": "WON",
-          "score": "Tampa Bay Rays 4, New York Yankees 3",
-          "pnl": "",
-          "clv_pct": 0.0,
-          "why_picked": "Primary signal: Park Factor. (Park factor 1.07 (hitter-friendly: Yankee Stadium))",
-          "what_happened": "Rays beat Yankees 4-3 for 3-game Division Series sweep behind Mesa homer, fan interference call.",
-          "signals": [
-            "Park Factor",
-            "Injury Impact",
-            "Recent Form"
-          ],
-          "signal_verdict": "CORRECT \u2014 won; line movement flat (+0.0%, noise range)",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Milwaukee Brewers @ San Diego Padres",
-          "sport": "MLB",
-          "pick": "San Diego Padres +0.5",
-          "bet_type": "F5 Spread",
-          "confidence": "MEDIUM",
-          "result": "LOST",
-          "score": "Milwaukee Brewers 2, San Diego Padres 1 (through 5)",
-          "pnl": "",
-          "clv_pct": 1.0,
-          "why_picked": "Primary signal: Model Projection.",
-          "what_happened": "Brewers eliminate Padres with 3-1 win in Game 4, advance to NLCS rematch with Dodgers.",
-          "signals": [
-            "Model Projection"
-          ],
-          "signal_verdict": "CORRECT \u2014 beat the close (+1.0%), lost on variance",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Las Vegas Aces @ Golden State Valkyries",
-          "sport": "WNBA",
-          "pick": "Golden State Valkyries",
-          "bet_type": "Moneyline",
-          "confidence": "HIGH",
-          "result": "WON",
-          "score": "Las Vegas Aces 81, Golden State Valkyries 83",
-          "pnl": "",
-          "clv_pct": 0.0,
-          "why_picked": "Primary signal: Injury Impact. (Home court: Golden State Valkyries (+2%))",
-          "what_happened": "Final: Las Vegas Aces 81, Golden State Valkyries 83.",
-          "signals": [
-            "Injury Impact"
-          ],
-          "signal_verdict": "CORRECT \u2014 won; line movement flat (+0.0%, noise range)",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Jacksonville State Gamecocks @ Kennesaw State Owls",
-          "sport": "CFB",
-          "pick": "Kennesaw State Owls +2.5",
-          "bet_type": "Spread",
-          "confidence": "MEDIUM",
-          "result": "PENDING",
-          "score": "Score not available",
-          "pnl": "",
-          "why_picked": "Primary signal: Model Projection. (Power ratings +1.1 vs +2.8 (points vs average) \u2192 projected margin +0.9 for Kennesaw State Owls)",
-          "what_happened": "",
-          "signals": [
-            "Model Projection"
-          ],
-          "signal_verdict": "",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "New Mexico State Aggies @ Florida International Panthers",
-          "sport": "CFB",
-          "pick": "New Mexico State Aggies +6.5",
-          "bet_type": "Spread",
-          "confidence": "MEDIUM",
-          "result": "PENDING",
-          "score": "Score not available",
-          "pnl": "",
-          "why_picked": "Primary signal: Model Projection. (Power ratings +0.7 vs -1.3 (points vs average) \u2192 projected margin +4.5 for Florida International Panthers)",
-          "what_happened": "",
-          "signals": [
-            "Model Projection"
-          ],
-          "signal_verdict": "",
-          "key_insight": "",
-          "in_budget": false
-        }
-      ],
-      "patterns": [
-        "HIGH confidence: 1-2 today",
-        "MEDIUM confidence: 0-1 today",
-        "NHL Moneyline: 1-2",
-        "MLB Spread: 0-1"
-      ],
-      "model_observations": [
-        "Rating Edge picks: 1-2 with avg CLV +0.3%",
-        "Injury Impact picks: 1-2 with avg CLV +0.1%"
-      ]
-    },
-    {
       "date": "2026-10-08",
       "generated_at": "2026-10-09T13:48:53Z",
       "generated_by": "workflow",
@@ -24693,6 +24325,728 @@
       "model_observations": [
         "Rating Edge picks: 3-2 with avg CLV -0.9%",
         "Injury Impact picks: 2-1 with avg CLV -0.0%"
+      ]
+    },
+    {
+      "date": "2026-12-06",
+      "generated_at": "2026-12-07T06:55:34Z",
+      "generated_by": "workflow",
+      "headline": "7-0 on budget (+$8.95), avg CLV +0.04%",
+      "budget_record": "7-0",
+      "watchlist_record": "6-8",
+      "budget_pnl": 8.95,
+      "avg_budget_clv": 0.04,
+      "snapshot_timeout": false,
+      "picks": [
+        {
+          "game": "Los Angeles Lakers @ Oklahoma City Thunder",
+          "sport": "NBA",
+          "pick": "Los Angeles Lakers",
+          "bet_type": "Moneyline",
+          "confidence": "HIGH",
+          "result": "WON",
+          "score": "Los Angeles Lakers 117, Oklahoma City Thunder 113",
+          "pnl": "+$1.47",
+          "clv_pct": -0.5,
+          "why_picked": "Primary signal: Rating Edge. (Home court advantage: Oklahoma City Thunder (+2%))",
+          "what_happened": "Doncic and Reaves lead the Lakers past the Thunder 117-113 in first meeting since the playoffs.",
+          "signals": [
+            "Rating Edge",
+            "Injury Impact"
+          ],
+          "signal_verdict": "CORRECT \u2014 won; line movement flat (-0.5%, noise range)",
+          "key_insight": "",
+          "in_budget": true
+        },
+        {
+          "game": "Ottawa Senators @ Montreal Canadiens",
+          "sport": "NHL",
+          "pick": "Ottawa Senators",
+          "bet_type": "Moneyline",
+          "confidence": "HIGH",
+          "result": "WON",
+          "score": "Ottawa Senators 2, Montreal Canadiens 1",
+          "pnl": "+$1.46",
+          "clv_pct": -2.0,
+          "why_picked": "Primary signal: Rating Edge. (Home ice advantage: Montreal Canadiens (+2%))",
+          "what_happened": "Senators score twice in a 39-second span in the 3rd period to beat the Canadiens 2-1.",
+          "signals": [
+            "Rating Edge",
+            "Rest Advantage",
+            "Injury Impact"
+          ],
+          "signal_verdict": "MIXED \u2014 won, but the market moved -2.0% against this pick",
+          "key_insight": "",
+          "in_budget": true
+        },
+        {
+          "game": "Nashville Predators @ St Louis Blues",
+          "sport": "NHL",
+          "pick": "Nashville Predators +1.5",
+          "bet_type": "Spread",
+          "confidence": "HIGH",
+          "result": "WON",
+          "score": "Nashville Predators 4, St. Louis Blues 5",
+          "pnl": "+$1.03",
+          "clv_pct": 3.2,
+          "why_picked": "Primary signal: Rating Edge. (Home ice advantage: St Louis Blues (+2%))",
+          "what_happened": "Justin Barron scores in overtime to lift the Blues past the Predators, 5-4.",
+          "signals": [
+            "Rating Edge",
+            "Rest Advantage"
+          ],
+          "signal_verdict": "CORRECT \u2014 won and beat the close (+3.2%)",
+          "key_insight": "",
+          "in_budget": true
+        },
+        {
+          "game": "Phoenix Suns @ Houston Rockets",
+          "sport": "NBA",
+          "pick": "Houston Rockets -9.5",
+          "bet_type": "Spread",
+          "confidence": "HIGH",
+          "result": "WON",
+          "score": "Phoenix Suns 110, Houston Rockets 121",
+          "pnl": "+$1.41",
+          "clv_pct": -0.5,
+          "why_picked": "Primary signal: Rating Edge. (Home court advantage: Houston Rockets (+2%))",
+          "what_happened": "Rockets beat Suns to sweep 6-game homestand and improve to an NBA-best 13-1 at home.",
+          "signals": [
+            "Rating Edge",
+            "Injury Impact"
+          ],
+          "signal_verdict": "CORRECT \u2014 won; line movement flat (-0.5%, noise range)",
+          "key_insight": "",
+          "in_budget": true
+        },
+        {
+          "game": "Los Angeles Chargers @ Tampa Bay Buccaneers",
+          "sport": "NFL",
+          "pick": "Tampa Bay Buccaneers -5.5",
+          "bet_type": "Spread",
+          "confidence": "HIGH",
+          "result": "WON",
+          "score": "Los Angeles Chargers 12, Tampa Bay Buccaneers 20",
+          "pnl": "+$0.91",
+          "clv_pct": 0.0,
+          "why_picked": "Primary signal: Rating Edge. (Home field advantage: Tampa Bay Buccaneers (+2%))",
+          "what_happened": "Baker Mayfield throws for a TD, runs for another to pace Buccaneers' 20-12 win over Chargers.",
+          "signals": [
+            "Rating Edge",
+            "Injury Impact"
+          ],
+          "signal_verdict": "CORRECT \u2014 won; line movement flat (+0.0%, noise range)",
+          "key_insight": "",
+          "in_budget": true
+        },
+        {
+          "game": "Phoenix Suns @ Houston Rockets / Nashville Predators @ St Louis Blues",
+          "pick": "Houston Rockets (ML) + Nashville Predators +1.5",
+          "sport": "PARLAY",
+          "bet_type": "Parlay",
+          "result": "WON",
+          "pnl": "+$0.48",
+          "legs": [
+            {
+              "pick": "Houston Rockets",
+              "sport": "NBA",
+              "result": "WON"
+            },
+            {
+              "pick": "Nashville Predators +1.5",
+              "sport": "NHL",
+              "result": "WON"
+            }
+          ],
+          "signals": [
+            "Model Projection"
+          ],
+          "signal_verdict": "CORRECT \u2014 all legs hit",
+          "key_insight": "",
+          "in_budget": true
+        },
+        {
+          "game": "Los Angeles Lakers @ Oklahoma City Thunder / Ottawa Senators @ Montreal Canadiens",
+          "pick": "Los Angeles Lakers +1.5 + Ottawa Senators (ML)",
+          "sport": "PARLAY",
+          "bet_type": "Parlay",
+          "result": "WON",
+          "pnl": "+$2.19",
+          "legs": [
+            {
+              "pick": "Los Angeles Lakers +1.5",
+              "sport": "NBA",
+              "result": "WON"
+            },
+            {
+              "pick": "Ottawa Senators",
+              "sport": "NHL",
+              "result": "WON"
+            }
+          ],
+          "signals": [
+            "Model Projection"
+          ],
+          "signal_verdict": "CORRECT \u2014 all legs hit",
+          "key_insight": "",
+          "in_budget": true
+        },
+        {
+          "game": "Carolina Panthers @ Minnesota Vikings",
+          "sport": "NFL",
+          "pick": "Carolina Panthers",
+          "bet_type": "Moneyline",
+          "confidence": "HIGH",
+          "result": "LOST",
+          "score": "Carolina Panthers 17, Minnesota Vikings 30",
+          "pnl": "",
+          "clv_pct": 1.0,
+          "why_picked": "Primary signal: Injury Impact. (Home field advantage: Minnesota Vikings (+2%))",
+          "what_happened": "Vikings jump-start their offense behind Justin Jefferson's 219 yards, cruise past the Panthers 30-17.",
+          "signals": [
+            "Injury Impact"
+          ],
+          "signal_verdict": "CORRECT \u2014 beat the close (+1.0%), lost on variance",
+          "key_insight": "",
+          "in_budget": false
+        },
+        {
+          "game": "San Jose Sharks @ Pittsburgh Penguins",
+          "sport": "NHL",
+          "pick": "Pittsburgh Penguins",
+          "bet_type": "Moneyline",
+          "confidence": "HIGH",
+          "result": "WON",
+          "score": "San Jose Sharks 2, Pittsburgh Penguins 3",
+          "pnl": "",
+          "clv_pct": 0.0,
+          "why_picked": "Primary signal: Rating Edge. (Home ice advantage: Pittsburgh Penguins (+2%))",
+          "what_happened": "Crosby scores twice, including OT winner as Penguins beat Sharks, 3-2.",
+          "signals": [
+            "Rating Edge",
+            "Rest Advantage"
+          ],
+          "signal_verdict": "CORRECT \u2014 won; line movement flat (+0.0%, noise range)",
+          "key_insight": "",
+          "in_budget": false
+        },
+        {
+          "game": "Detroit Lions @ Atlanta Falcons",
+          "sport": "NFL",
+          "pick": "Detroit Lions -6.5",
+          "bet_type": "Spread",
+          "confidence": "MEDIUM",
+          "result": "WON",
+          "score": "Detroit Lions 20, Atlanta Falcons 12",
+          "pnl": "",
+          "clv_pct": -1.0,
+          "why_picked": "Primary signal: Rating Edge. (Home field advantage: Atlanta Falcons (+2%))",
+          "what_happened": "Gibbs runs for touchdown and Lions defense dominates in 20-12 win over reeling Falcons.",
+          "signals": [
+            "Rating Edge",
+            "Injury Impact"
+          ],
+          "signal_verdict": "MIXED \u2014 won, but the market moved -1.0% against this pick",
+          "key_insight": "",
+          "in_budget": false
+        },
+        {
+          "game": "LA Clippers @ Minnesota Timberwolves",
+          "sport": "NBA",
+          "pick": "Minnesota Timberwolves -8.5",
+          "bet_type": "Spread",
+          "confidence": "MEDIUM",
+          "result": "LOST",
+          "score": "LA Clippers 104, Minnesota Timberwolves 105",
+          "pnl": "",
+          "clv_pct": -10.5,
+          "why_picked": "Primary signal: Rating Edge. (Home court advantage: Minnesota Timberwolves (+2%))",
+          "what_happened": "Kuminga's dunk with 6.4 seconds left lifts Timberwolves to 105-104 win over Clippers.",
+          "signals": [
+            "Rating Edge",
+            "Injury Impact"
+          ],
+          "signal_verdict": "INCORRECT \u2014 lost AND the market moved -10.5% against us",
+          "key_insight": "",
+          "in_budget": false
+        },
+        {
+          "game": "Washington Commanders @ Tennessee Titans",
+          "sport": "NFL",
+          "pick": "Washington Commanders -3.5",
+          "bet_type": "Spread",
+          "confidence": "MEDIUM",
+          "result": "LOST",
+          "score": "Washington Commanders 20, Tennessee Titans 27",
+          "pnl": "",
+          "clv_pct": 1.0,
+          "why_picked": "Primary signal: Rating Edge. (Home field advantage: Tennessee Titans (+2%))",
+          "what_happened": "Cam Ward sparks Titans with an 83-yard TD on first play in a 27-20 win over Commanders.",
+          "signals": [
+            "Rating Edge",
+            "Injury Impact"
+          ],
+          "signal_verdict": "CORRECT \u2014 beat the close (+1.0%), lost on variance",
+          "key_insight": "",
+          "in_budget": false
+        },
+        {
+          "game": "Philadelphia Eagles @ Arizona Cardinals",
+          "sport": "NFL",
+          "pick": "Philadelphia Eagles -3.5",
+          "bet_type": "Spread",
+          "confidence": "MEDIUM",
+          "result": "LOST",
+          "score": "Philadelphia Eagles 38, Arizona Cardinals 39",
+          "pnl": "",
+          "clv_pct": 0.0,
+          "why_picked": "Primary signal: Rating Edge. (Home field advantage: Arizona Cardinals (+2%))",
+          "what_happened": "Wilson picks off 2 passes in 4th quarter, Cardinals stun Eagles 39-38.",
+          "signals": [
+            "Rating Edge",
+            "Injury Impact"
+          ],
+          "signal_verdict": "INCORRECT \u2014 lost; line movement flat (+0.0%)",
+          "key_insight": "",
+          "in_budget": false
+        },
+        {
+          "game": "Milwaukee Bucks @ Utah Jazz",
+          "sport": "NBA",
+          "pick": "Milwaukee Bucks +2.5",
+          "bet_type": "Spread",
+          "confidence": "MEDIUM",
+          "result": "LOST",
+          "score": "Milwaukee Bucks 109, Utah Jazz 136",
+          "pnl": "",
+          "clv_pct": 0.4,
+          "why_picked": "Primary signal: Injury Impact. (Home court advantage: Utah Jazz (+2%))",
+          "what_happened": "Jazz snap Bucks' 3-game winning streak with 136-109 victory.",
+          "signals": [
+            "Injury Impact"
+          ],
+          "signal_verdict": "INCORRECT \u2014 lost; line movement flat (+0.4%)",
+          "key_insight": "",
+          "in_budget": false
+        },
+        {
+          "game": "Cincinnati Bengals @ Cleveland Browns",
+          "sport": "NFL",
+          "pick": "Cincinnati Bengals -7.5",
+          "bet_type": "Spread",
+          "confidence": "MEDIUM",
+          "result": "LOST",
+          "score": "Cincinnati Bengals 10, Cleveland Browns 27",
+          "pnl": "",
+          "clv_pct": -1.6,
+          "why_picked": "Primary signal: Rating Edge. (Home field advantage: Cleveland Browns (+2%))",
+          "what_happened": "Shedeur Sanders throws 2 TD passes and Browns sack Joe Burrow 5 times in 27-10 win over Bengals.",
+          "signals": [
+            "Rating Edge",
+            "Injury Impact"
+          ],
+          "signal_verdict": "INCORRECT \u2014 lost AND the market moved -1.6% against us",
+          "key_insight": "",
+          "in_budget": false
+        },
+        {
+          "game": "Buffalo Bills @ New England Patriots",
+          "sport": "NFL",
+          "pick": "Buffalo Bills -7.5",
+          "bet_type": "Spread",
+          "confidence": "MEDIUM",
+          "result": "LOST",
+          "score": "Buffalo Bills 24, New England Patriots 26",
+          "pnl": "",
+          "clv_pct": 0.7,
+          "why_picked": "Primary signal: Injury Impact. (Home field advantage: New England Patriots (+2%))",
+          "what_happened": "DeVito throws 2 TD passes, Patriots stuff Allen at goal line to preserve 26-24 win over Bills.",
+          "signals": [
+            "Injury Impact"
+          ],
+          "signal_verdict": "INCORRECT \u2014 lost; line movement flat (+0.7%)",
+          "key_insight": "",
+          "in_budget": false
+        },
+        {
+          "game": "Houston Texans @ Pittsburgh Steelers",
+          "sport": "NFL",
+          "pick": "Pittsburgh Steelers +1.5",
+          "bet_type": "Spread",
+          "confidence": "MEDIUM",
+          "result": "WON",
+          "score": "Houston Texans 10, Pittsburgh Steelers 13",
+          "pnl": "",
+          "clv_pct": 1.0,
+          "why_picked": "Primary signal: Injury Impact. (Home field advantage: Pittsburgh Steelers (+2%))",
+          "what_happened": "Rudolph leads Steelers to another win as Boswell hits last-second FG to beat Texans 13-10.",
+          "signals": [
+            "Injury Impact"
+          ],
+          "signal_verdict": "CORRECT \u2014 won and beat the close (+1.0%)",
+          "key_insight": "",
+          "in_budget": false
+        },
+        {
+          "game": "Jacksonville Jaguars @ Chicago Bears",
+          "sport": "NFL",
+          "pick": "Jacksonville Jaguars",
+          "bet_type": "Moneyline",
+          "confidence": "MEDIUM",
+          "result": "LOST",
+          "score": "Jacksonville Jaguars 9, Chicago Bears 27",
+          "pnl": "",
+          "clv_pct": 0.0,
+          "why_picked": "Primary signal: Rating Edge. (Home field advantage: Chicago Bears (+2%))",
+          "what_happened": "Caleb Williams passes for 3 TDs in rainy conditions as the Bears beat the Jaguars 27-9.",
+          "signals": [
+            "Rating Edge",
+            "Injury Impact"
+          ],
+          "signal_verdict": "INCORRECT \u2014 lost; line movement flat (+0.0%)",
+          "key_insight": "",
+          "in_budget": false
+        },
+        {
+          "game": "San Francisco 49ers @ NY Giants",
+          "sport": "NFL",
+          "pick": "San Francisco 49ers -7.5",
+          "bet_type": "Spread",
+          "confidence": "MEDIUM",
+          "result": "PENDING",
+          "score": "Score not available",
+          "pnl": "",
+          "clv_pct": -0.4,
+          "why_picked": "Primary signal: Rating Edge. (Home field advantage: NY Giants (+2%))",
+          "what_happened": "",
+          "signals": [
+            "Rating Edge",
+            "Injury Impact"
+          ],
+          "signal_verdict": "",
+          "key_insight": "",
+          "in_budget": false
+        },
+        {
+          "game": "Orlando Magic @ Cleveland Cavaliers",
+          "sport": "NBA",
+          "pick": "Orlando Magic +1.5",
+          "bet_type": "Spread",
+          "confidence": "MEDIUM",
+          "result": "WON",
+          "score": "Orlando Magic 118, Cleveland Cavaliers 105",
+          "pnl": "",
+          "clv_pct": -2.9,
+          "why_picked": "Primary signal: Injury Impact. (Home court advantage: Cleveland Cavaliers (+2%))",
+          "what_happened": "Franz Wagner scores 21 points in 4th quarter, Magic pull away for 118-105 win over Cavaliers.",
+          "signals": [
+            "Injury Impact"
+          ],
+          "signal_verdict": "MIXED \u2014 won, but the market moved -2.9% against this pick",
+          "key_insight": "",
+          "in_budget": false
+        },
+        {
+          "game": "Sacramento Kings @ Denver Nuggets",
+          "sport": "NBA",
+          "pick": "Sacramento Kings +14.5",
+          "bet_type": "Spread",
+          "confidence": "MEDIUM",
+          "result": "WON",
+          "score": "Sacramento Kings 102, Denver Nuggets 115",
+          "pnl": "",
+          "clv_pct": -2.1,
+          "why_picked": "Primary signal: Rating Edge. (Home court advantage: Denver Nuggets (+2%))",
+          "what_happened": "Nikola Jokic has a 30-point triple-double to lead Nuggets past Kings, 115-102.",
+          "signals": [
+            "Rating Edge",
+            "Injury Impact"
+          ],
+          "signal_verdict": "MIXED \u2014 won, but the market moved -2.1% against this pick",
+          "key_insight": "",
+          "in_budget": false
+        },
+        {
+          "game": "Miami Dolphins @ Denver Broncos",
+          "sport": "NFL",
+          "pick": "Denver Broncos -16.5",
+          "bet_type": "Spread",
+          "confidence": "MEDIUM",
+          "result": "WON",
+          "score": "Miami Dolphins 10, Denver Broncos 41",
+          "pnl": "",
+          "clv_pct": 0.0,
+          "why_picked": "Primary signal: Rating Edge. (Home field advantage: Denver Broncos (+2%))",
+          "what_happened": "Broncos push through grief, roll past Dolphins 41-10 as they pay tribute to Jamar Cain.",
+          "signals": [
+            "Rating Edge",
+            "Injury Impact"
+          ],
+          "signal_verdict": "CORRECT \u2014 won; line movement flat (+0.0%, noise range)",
+          "key_insight": "",
+          "in_budget": false
+        },
+        {
+          "game": "Monterrey @ Guadalajara",
+          "sport": "LIGAMX",
+          "pick": "Guadalajara",
+          "bet_type": "Moneyline",
+          "confidence": "HIGH",
+          "result": "PENDING",
+          "score": "Score not available",
+          "pnl": "",
+          "clv_pct": 2.7,
+          "why_picked": "Primary signal: Elo Edge. (Home advantage: Guadalajara (+70 Elo))",
+          "what_happened": "",
+          "signals": [
+            "Elo Edge"
+          ],
+          "signal_verdict": "",
+          "key_insight": "",
+          "in_budget": false
+        }
+      ],
+      "props": [
+        {
+          "player": "Walker Kessler",
+          "sport": "NBA",
+          "label": "Yes 10+ points",
+          "team": "Los Angeles Lakers",
+          "opponent": "Oklahoma City Thunder",
+          "price": 0.7,
+          "record": "20/21",
+          "result": "LOST",
+          "actual": 6.0,
+          "clv_pct": -5.8,
+          "stake_line": "$25 bet: -$25.00",
+          "matchup_flag": "neutral",
+          "story": "Low volume: only 5 shots. Finished with 6; the bet needed 10+."
+        },
+        {
+          "player": "Brook Lopez",
+          "sport": "NBA",
+          "label": "Yes 1+ threes",
+          "team": "Los Angeles Clippers",
+          "opponent": "Minnesota Timberwolves",
+          "price": 0.75,
+          "record": "20/21",
+          "result": "LOST",
+          "actual": 0.0,
+          "clv_pct": -1.4,
+          "stake_line": "$25 bet: -$25.00",
+          "matchup_flag": "tough",
+          "story": "Cold from deep: 0-of-3. Missed by one."
+        },
+        {
+          "player": "Austin Reaves",
+          "sport": "NBA",
+          "label": "Yes 15+ points",
+          "team": "Los Angeles Lakers",
+          "opponent": "Oklahoma City Thunder",
+          "price": 0.82,
+          "record": "16/16",
+          "result": "WON",
+          "actual": 26.0,
+          "clv_pct": -0.3,
+          "stake_line": "$25 bet: +$5.08",
+          "matchup_flag": "neutral",
+          "story": "Cleared it easily (26 vs 15+)."
+        },
+        {
+          "player": "Jordan Eberle",
+          "sport": "NHL",
+          "label": "No 2+ points",
+          "team": "Seattle Kraken",
+          "opponent": "Buffalo Sabres",
+          "price": 0.82,
+          "record": "26/27",
+          "result": "WON",
+          "actual": 0.0,
+          "clv_pct": 0.9,
+          "stake_line": "$25 bet: +$5.08",
+          "matchup_flag": "neutral",
+          "story": "1 shot on goal."
+        },
+        {
+          "player": "Kyshawn George",
+          "sport": "NBA",
+          "label": "Yes 10+ points",
+          "team": "Washington Wizards",
+          "opponent": "New York Knicks",
+          "price": 0.81,
+          "record": "21/22",
+          "result": "WON",
+          "actual": 19.0,
+          "clv_pct": 1.4,
+          "stake_line": "$25 bet: +$5.36",
+          "matchup_flag": "tough",
+          "story": "Cleared it easily (19 vs 10+)."
+        },
+        {
+          "player": "Connor McDavid",
+          "sport": "NHL",
+          "label": "Yes 1+ points",
+          "team": "Edmonton Oilers",
+          "opponent": "Chicago Blackhawks",
+          "price": 0.84,
+          "record": "30/31",
+          "result": "WON",
+          "actual": 2.0,
+          "clv_pct": 2.5,
+          "stake_line": "$25 bet: +$4.36",
+          "matchup_flag": "neutral",
+          "story": "0 goals, 2 assists, 4 shots on goal, 3 min on the power play."
+        },
+        {
+          "player": "Miles Bridges",
+          "sport": "NBA",
+          "label": "Yes 4+ rebounds",
+          "team": "Phoenix Suns",
+          "opponent": "Houston Rockets",
+          "price": 0.83,
+          "record": "20/21",
+          "result": "WON",
+          "actual": 8.0,
+          "clv_pct": -2.8,
+          "stake_line": "$25 bet: +$4.63",
+          "matchup_flag": "tough",
+          "story": "Cleared it easily (8 vs 4+)."
+        },
+        {
+          "player": "Rasmus Dahlin",
+          "sport": "NHL",
+          "label": "No 2+ assists",
+          "team": "Buffalo Sabres",
+          "opponent": "Seattle Kraken",
+          "price": 0.81,
+          "record": "24/26",
+          "result": "WON",
+          "actual": 0.0,
+          "clv_pct": 1.8,
+          "stake_line": "$25 bet: +$5.36",
+          "matchup_flag": "neutral",
+          "story": "2 shots on goal, 5 min on the power play."
+        },
+        {
+          "player": "Chris Rodriguez Jr.",
+          "sport": "NFL",
+          "label": "No 60+ rush + rec yards",
+          "team": "Jacksonville Jaguars",
+          "opponent": "Chicago Bears",
+          "price": 0.61,
+          "record": "11/11",
+          "result": "WON",
+          "actual": 22.0,
+          "clv_pct": -4.5,
+          "stake_line": "$25 bet: +$15.00",
+          "matchup_flag": "favourable",
+          "story": "7 carries for 17 yards."
+        },
+        {
+          "player": "Nate Boerkircher",
+          "sport": "NFL",
+          "label": "No 3+ receptions",
+          "team": "Jacksonville Jaguars",
+          "opponent": "Chicago Bears",
+          "price": 0.63,
+          "record": "11/11",
+          "result": "WON",
+          "actual": 2.0,
+          "clv_pct": 0.0,
+          "stake_line": "$25 bet: +$13.50",
+          "matchup_flag": "favourable",
+          "story": "2 catches on 3 targets for 10 yards. One more would have lost it."
+        },
+        {
+          "player": "Rome Odunze",
+          "sport": "NFL",
+          "label": "Yes 30+ receiving yards",
+          "team": "Chicago Bears",
+          "opponent": "Jacksonville Jaguars",
+          "price": 0.7,
+          "record": "11/11",
+          "result": "WON",
+          "actual": 129.0,
+          "clv_pct": 0.0,
+          "stake_line": "$25 bet: +$10.00",
+          "matchup_flag": "tough",
+          "story": "5 catches on 7 targets for 129 yards. Cleared it easily (129 vs 30+)."
+        },
+        {
+          "player": "Christian McCaffrey",
+          "sport": "NFL",
+          "label": "No 80+ rushing yards",
+          "team": "San Francisco 49ers",
+          "opponent": "New York Giants",
+          "price": 0.7,
+          "record": "11/11",
+          "result": "LOST",
+          "actual": 95.0,
+          "clv_pct": 0.0,
+          "stake_line": "$25 bet: -$25.00",
+          "matchup_flag": "favourable",
+          "story": "15 carries for 95 yards. Finished with 95; the bet needed 79 or fewer."
+        },
+        {
+          "player": "Trey McBride",
+          "sport": "NFL",
+          "label": "Yes 5+ receptions",
+          "team": "Arizona Cardinals",
+          "opponent": "Philadelphia Eagles",
+          "price": 0.74,
+          "record": "12/12",
+          "result": "LOST",
+          "actual": 3.0,
+          "clv_pct": 0.0,
+          "stake_line": "$25 bet: -$25.00",
+          "matchup_flag": "tough",
+          "story": "3 catches on 4 targets for 64 yards. Finished with 3; the bet needed 5+."
+        },
+        {
+          "player": "Fabian Zetterlund",
+          "sport": "NHL",
+          "label": "No 1+ goals",
+          "team": "Ottawa Senators",
+          "opponent": "Montr\u00e9al Canadiens",
+          "price": 0.85,
+          "record": "29/31",
+          "result": "WON",
+          "actual": 0.0,
+          "clv_pct": -0.5,
+          "stake_line": "$25 bet: +$4.08",
+          "matchup_flag": "favourable",
+          "story": "0 shots on goal."
+        },
+        {
+          "player": "Mason McTavish",
+          "sport": "NHL",
+          "label": "No 2+ points",
+          "team": "St Louis Blues",
+          "opponent": "Nashville Predators",
+          "price": 0.85,
+          "record": "27/29",
+          "result": "WON",
+          "actual": 1.0,
+          "clv_pct": 1.6,
+          "stake_line": "$25 bet: +$4.08",
+          "matchup_flag": "favourable",
+          "story": "0 goals, 1 assist, 3 shots on goal, 5 min on the power play. One more would have lost it."
+        }
+      ],
+      "props_record": "11-4",
+      "avg_props_clv": -0.47,
+      "patterns": [
+        "HIGH confidence: 5-0 today",
+        "NBA Moneyline: 1-0",
+        "NHL Moneyline: 1-0",
+        "NHL Spread: 1-0",
+        "NBA Spread: 1-0",
+        "NFL Spread: 1-0"
+      ],
+      "model_observations": [
+        "Rating Edge picks: 5-0 with avg CLV +0.0%",
+        "Injury Impact picks: 4-0 with avg CLV -0.8%",
+        "Rest Advantage picks: 2-0 with avg CLV +0.6%"
       ]
     }
   ]
