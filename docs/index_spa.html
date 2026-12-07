@@ -4837,7 +4837,7 @@
         
         <div style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;">
           <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:3px;">Last Run</div>
-          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 07, 2026 at 08:59 AM PST</div>
+          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 07, 2026 at 09:17 AM PST</div>
         </div>
         
       </div>
@@ -4878,21 +4878,20 @@
 <script>
 window._tabDots = {
   today:     false,
-  nba:       true,
-  mlb:       false,
-  ipl:       false,
-  nhl:       true,
-  wnba:      false,
-  nfl:       false,
-  mls:       false,
-  wc:        false,
-  ligamx:    false,
-  cfb:       false,
+  nba: true,
+  mlb: false,
+  ipl: false,
+  nhl: true,
+  wnba: false,
+  nfl: true,
+  mls: false,
+  wc: false,
+  ligamx: false,
+  cfb: false,
   analytics: false
 };
-// Sport tabs that have picks in today's report — used to auto-set visibility.
-
-window._srvTabsWithPicks = ["nba","nhl",];
+// Sport tabs with at least one card in today's report — drives auto show/hide.
+window._srvTabsWithPicks = ["nba","nhl","nfl",];
 window._reportDate = "2026-12-07";
 </script>
 
@@ -4970,11 +4969,17 @@ window._reportDate = "2026-12-07";
         .filter(function (m) { return !PINNED_TABS[m.key] && srvPicks.indexOf(m.key) < 0; })
         .map(function (m) { return m.key; });
     } else {
-      // Same day re-run: auto-show any tab that just gained picks.
+      // Same day re-run: auto-show any tab that just gained cards, and
+      // auto-hide any tab that just lost its last card (user, Dec 7 2026).
+      // Tabs whose status did not change keep the user's manual choice.
       var gained = srvPicks.filter(function (k) { return lastPicks.indexOf(k) < 0; });
+      var lost   = lastPicks.filter(function (k) {
+        return srvPicks.indexOf(k) < 0 && !PINNED_TABS[k];
+      });
       if (gained.length) {
         hidden = hidden.filter(function (k) { return gained.indexOf(k) < 0; });
       }
+      lost.forEach(function (k) { if (hidden.indexOf(k) < 0) hidden.push(k); });
     }
 
     setHiddenTabs(hidden);
