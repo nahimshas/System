@@ -208,27 +208,37 @@ def _rank_tuple(model_prob, growth, adj_prob=None) -> Tuple[float, float, float]
     return (round(q, 6), round(a, 6), g)
 
 
-# Card confidence badge (user, Dec 6 2026): banded on h/(n+1), the same number
-# the cards are ranked by. DISPLAY ONLY — selects and sizes nothing.
-# Cutoffs sit inside the range the top-5 cards actually occupy (Dec 2-6: 63
-# shown, 10th-90th pct 0.87-0.95), so the badge separates cards rather than
-# reading HIGH on all of them. The old rule (n >= 15 and edge >= 4pp) won
-# 68.7% vs MEDIUM's 68.8% over 566 graded props — it carried no information.
-# Expected drift: as seasons lengthen, records pick up misses and more cards
-# will land in MEDIUM/LOW. User accepted that; revisit if the badge stops
-# separating cards.
-CONF_HIGH_MIN = 0.93
-CONF_MEDIUM_MIN = 0.90
+# Card confidence badge. DISPLAY ONLY — selects and sizes nothing.
+# Dec 6 2026: banded on h/(n+1) at 93 / 90. The old rule (n >= 15 and
+# edge >= 4pp) won 68.7% vs MEDIUM's 68.8% over 566 graded props — it carried
+# no information.
+# Dec 7 2026 (user): banded on the MATCHUP-ADJUSTED probability (prop_matchup
+# Option A, same h/(n+1) scale) at 92 / 85, falling back to h/(n+1) when the
+# adjusted number is missing. Unproven as a predictor — the matchup review is
+# checkpoint prop_matchup_features (Jan 20 2027). Expected drift: as seasons
+# lengthen, records pick up misses and more cards land in MEDIUM/LOW.
+CONF_HIGH_MIN = 0.92
+CONF_MEDIUM_MIN = 0.85
 
 
 def confidence_label(model_prob: float) -> str:
-    """HIGH / MEDIUM / LOW from the h/(n+1) estimate."""
+    """HIGH / MEDIUM / LOW from a probability on the h/(n+1) scale — the
+    matchup-adjusted one when available (see _card_confidence)."""
     q = round(float(model_prob or 0.0), 4)
     if q >= CONF_HIGH_MIN:
         return "HIGH"
     if q >= CONF_MEDIUM_MIN:
         return "MEDIUM"
     return "LOW"
+
+
+def _card_confidence(pick) -> str:
+    """The badge for one prop (PropPick or saved dict). Used by the selector
+    AND the page, so a saved card re-renders with the current rule."""
+    get = pick.get if isinstance(pick, dict) else (lambda k, d=None: getattr(pick, k, d))
+    mu = get("matchup", None) or {}
+    adj = mu.get("adj_model_prob") if isinstance(mu, dict) else None
+    return confidence_label(adj if adj is not None else (get("model_prob", 0.0) or 0.0))
 
 
 def rank_key(prop) -> Tuple[float, float, float]:
@@ -732,6 +742,7 @@ def select_props(sport: str, games: List[Dict[str, Any]],
     for _c, _pk in scored:
         if isinstance(_c.get("feats"), dict):
             _pk.matchup = _c["feats"]
+        _pk.confidence = _card_confidence(_pk)   # badge on the adjusted %
     for _c, pick in scored:
         key = (pick.player, pick.prop_type)
         _s = rank_key(pick)

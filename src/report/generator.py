@@ -656,6 +656,16 @@ def build_report(
     # subsequent run adds higher-ranked fresh picks to props_display.
     from src.config import MAX_PROPS_PER_SPORT
     _props_pool = props_display if props_display else props
+    # Badge recomputed at render (Dec 7 2026) so a rule change shows on the
+    # saved card too. Hit-rate props only (they carry hit_count); one rule,
+    # defined in prop_hit_rate._card_confidence.
+    try:
+        from src.models.prop_hit_rate import _card_confidence
+        for _p in list(_props_pool) + list(props or []):
+            if isinstance(_p, dict) and _p.get("hit_count") is not None:
+                _p["confidence"] = _card_confidence(_p)
+    except Exception:
+        pass
     _locked_prop_keys = {
         f"{p.get('player')}|{p.get('prop_type')}"
         for p in props

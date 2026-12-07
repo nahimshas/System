@@ -1370,23 +1370,38 @@ class TestInjuryOnCard:
 
 
 class TestConfidenceLabel:
-    """Badge = h/(n+1) banded at 93 / 90 (user, Dec 6 2026). Display only."""
+    """Badge = matchup-adjusted % banded at 92 / 85 (user, Dec 7 2026), falling
+    back to h/(n+1). Display only."""
 
     def test_bands(self):
         from src.models.prop_hit_rate import confidence_label
-        assert confidence_label(14 / 15) == "HIGH"      # 0.9333
-        assert confidence_label(0.93) == "HIGH"
-        assert confidence_label(0.9299) == "MEDIUM"
-        assert confidence_label(9 / 10) == "MEDIUM"      # 0.90 exactly
-        assert confidence_label(8 / 9) == "LOW"          # 8/8 perfect streak
-        assert confidence_label(0.5) == "LOW"
+        assert confidence_label(0.92) == "HIGH"
+        assert confidence_label(0.9199) == "MEDIUM"
+        assert confidence_label(0.85) == "MEDIUM"
+        assert confidence_label(0.8499) == "LOW"
 
-    def test_selector_uses_it(self):
+    def test_uses_adjusted_when_present(self):
+        from types import SimpleNamespace
+        from src.models.prop_hit_rate import _card_confidence
+        # Danny Wolf, Dec 7: card 94.1%, adjusted 90.05% -> MEDIUM, not HIGH.
+        wolf = SimpleNamespace(model_prob=0.9412, matchup={"adj_model_prob": 0.9005})
+        assert _card_confidence(wolf) == "MEDIUM"
+        bare = SimpleNamespace(model_prob=0.9412, matchup={})
+        assert _card_confidence(bare) == "HIGH"
+
+    def test_saved_dict_and_page(self):
+        import inspect
+        from src.models.prop_hit_rate import _card_confidence
+        from src.report import generator
+        assert _card_confidence({"model_prob": 0.9412,
+                                 "matchup": {"adj_model_prob": 0.9005}}) == "MEDIUM"
+        assert "_card_confidence(_p)" in inspect.getsource(generator)
+
+    def test_selector_sets_it_after_matchup(self):
         import inspect
         from src.models import prop_hit_rate
-        src = inspect.getsource(prop_hit_rate)
-        assert 'confidence=confidence_label(ev["model_prob"])' in src
-        assert 'n >= 15 and ev["edge"] >= 0.04' not in src
+        src = inspect.getsource(prop_hit_rate.select_props)
+        assert src.index("_compute_matchup(") < src.index("_card_confidence(")
 
 
 class TestMatchupTieBreak:
