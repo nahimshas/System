@@ -194,6 +194,29 @@ def _rank_tuple(model_prob, growth) -> Tuple[float, float]:
     return (round(q, 6), g)
 
 
+# Card confidence badge (user, Dec 6 2026): banded on h/(n+1), the same number
+# the cards are ranked by. DISPLAY ONLY — selects and sizes nothing.
+# Cutoffs sit inside the range the top-5 cards actually occupy (Dec 2-6: 63
+# shown, 10th-90th pct 0.87-0.95), so the badge separates cards rather than
+# reading HIGH on all of them. The old rule (n >= 15 and edge >= 4pp) won
+# 68.7% vs MEDIUM's 68.8% over 566 graded props — it carried no information.
+# Expected drift: as seasons lengthen, records pick up misses and more cards
+# will land in MEDIUM/LOW. User accepted that; revisit if the badge stops
+# separating cards.
+CONF_HIGH_MIN = 0.93
+CONF_MEDIUM_MIN = 0.90
+
+
+def confidence_label(model_prob: float) -> str:
+    """HIGH / MEDIUM / LOW from the h/(n+1) estimate."""
+    q = round(float(model_prob or 0.0), 4)
+    if q >= CONF_HIGH_MIN:
+        return "HIGH"
+    if q >= CONF_MEDIUM_MIN:
+        return "MEDIUM"
+    return "LOW"
+
+
 def rank_key(prop) -> Tuple[float, float]:
     """THE props ordering — higher is better. Sort with reverse=True.
 
