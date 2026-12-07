@@ -2041,37 +2041,34 @@
 </nav>
 <!-- hasDot flags for carousel (rendered once by Jinja2) -->
 <script>
+{#- ONE definition of "this tab has something to show" (Dec 7 2026, user):
+    a tab is auto-shown after a run if it holds ANY card — game pick, prop, or
+    alternate line — and auto-hidden if it holds none. Both the tab dot and the
+    auto show/hide read this dict, so the two can no longer drift apart (they
+    did twice: CFB missing from one list; NHL/NFL counting game picks only, so
+    a props-only NFL Monday hid the tab). -#}
+{%- set _alt = report.alt_lines or {} %}
+{%- set _tab_cards = {
+  'nba':    (report.nba_top_singles or report.nba_props or _alt.get('NBA')) and true,
+  'mlb':    (report.mlb_top_singles or report.mlb_props or _alt.get('MLB')) and true,
+  'ipl':    (report.ipl_watchlist) and true,
+  'nhl':    (report.nhl_top_singles or report.nhl_props or _alt.get('NHL')) and true,
+  'wnba':   (report.wnba_watchlist) and true,
+  'nfl':    (report.nfl_top_singles or report.nfl_props or _alt.get('NFL')) and true,
+  'mls':    (report.mls_watchlist) and true,
+  'wc':     (report.wc_watchlist) and true,
+  'ligamx': (report.ligamx_watchlist) and true,
+  'cfb':    (report.cfb_watchlist or _alt.get('CFB')) and true,
+} %}
 window._tabDots = {
   today:     false,
-  nba:       {{ 'true' if (report.nba_top_singles or report.nba_props) else 'false' }},
-  mlb:       {{ 'true' if (report.mlb_top_singles or report.mlb_props) else 'false' }},
-  ipl:       {{ 'true' if report.ipl_watchlist else 'false' }},
-  nhl:       {{ 'true' if report.nhl_top_singles else 'false' }},
-  wnba:      {{ 'true' if report.wnba_watchlist else 'false' }},
-  nfl:       {{ 'true' if report.nfl_top_singles else 'false' }},
-  mls:       {{ 'true' if report.mls_watchlist else 'false' }},
-  wc:        {{ 'true' if report.wc_watchlist else 'false' }},
-  ligamx:    {{ 'true' if report.ligamx_watchlist else 'false' }},
-  cfb:       {{ 'true' if report.cfb_watchlist else 'false' }},
+{%- for k, v in _tab_cards.items() %}
+  {{ k }}: {{ 'true' if v else 'false' }},
+{%- endfor %}
   analytics: false
 };
-// Sport tabs that have picks in today's report — used to auto-set visibility.
-{# ⚠️ KEEP IN SYNC WITH window._tabDots ABOVE AND TABS_META_ALL BELOW.
-   _tabDots only draws the dot; THIS list drives auto show/hide. CFB was added
-   to _tabDots but not here, so its tab stayed hidden all day despite having
-   picks — the tab existed, rendered, and was unreachable. #}
-window._srvTabsWithPicks = [{% for k,v in [
-  ('nba',  report.nba_top_singles or report.nba_props),
-  ('mlb',  report.mlb_top_singles or report.mlb_props),
-  ('ipl',  report.ipl_watchlist),
-  ('nhl',  report.nhl_top_singles),
-  ('wnba', report.wnba_watchlist),
-  ('nfl',  report.nfl_top_singles),
-  ('mls',  report.mls_watchlist),
-  ('wc',   report.wc_watchlist),
-  ('ligamx', report.ligamx_watchlist),
-  ('cfb',  report.cfb_watchlist)
-] if v %}"{{ k }}",{% endfor %}];
+// Sport tabs with at least one card in today's report — drives auto show/hide.
+window._srvTabsWithPicks = [{% for k, v in _tab_cards.items() if v %}"{{ k }}",{% endfor %}];
 window._reportDate = "{{ report.run_date_iso }}";
 </script>
 
@@ -2149,11 +2146,17 @@ window._reportDate = "{{ report.run_date_iso }}";
         .filter(function (m) { return !PINNED_TABS[m.key] && srvPicks.indexOf(m.key) < 0; })
         .map(function (m) { return m.key; });
     } else {
-      // Same day re-run: auto-show any tab that just gained picks.
+      // Same day re-run: auto-show any tab that just gained cards, and
+      // auto-hide any tab that just lost its last card (user, Dec 7 2026).
+      // Tabs whose status did not change keep the user's manual choice.
       var gained = srvPicks.filter(function (k) { return lastPicks.indexOf(k) < 0; });
+      var lost   = lastPicks.filter(function (k) {
+        return srvPicks.indexOf(k) < 0 && !PINNED_TABS[k];
+      });
       if (gained.length) {
         hidden = hidden.filter(function (k) { return gained.indexOf(k) < 0; });
       }
+      lost.forEach(function (k) { if (hidden.indexOf(k) < 0) hidden.push(k); });
     }
 
     setHiddenTabs(hidden);

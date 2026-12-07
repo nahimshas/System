@@ -357,16 +357,30 @@ def test_cfb_card_matches_the_other_sports():
 
 def test_tab_autoshow_list_includes_every_sport_with_a_tab():
     """CFB was added to _tabDots (the dot) but NOT to _srvTabsWithPicks (auto
-    show/hide), so its tab stayed hidden all day despite having picks — it
-    rendered and was unreachable."""
+    show/hide), so its tab stayed hidden all day despite having picks. Since
+    Dec 7 2026 both read ONE dict, _tab_cards."""
     tpl = open("src/report/templates/report_spa.html").read()
     import re
-    srv = re.search(r"_srvTabsWithPicks = \[\{% for k,v in \[(.*?)\] if v", tpl, re.S)
-    dots = re.search(r"window\._tabDots = \{(.*?)\};", tpl, re.S)
-    assert srv and dots
+    cards = re.search(r"set _tab_cards = \{(.*?)\} %\}", tpl, re.S)
+    assert cards
     for key in ("nba", "mlb", "ipl", "nhl", "wnba", "nfl", "mls", "wc", "ligamx", "cfb"):
-        assert f"'{key}'" in srv.group(1), f"{key} missing from the auto-show list"
-        assert f"{key}:" in dots.group(1), f"{key} missing from the dot list"
+        assert f"'{key}'" in cards.group(1), f"{key} missing from _tab_cards"
+    assert "for k, v in _tab_cards.items() %}" in tpl          # dots
+    assert "for k, v in _tab_cards.items() if v %}" in tpl     # auto show/hide
+
+
+def test_props_alone_keep_a_tab_visible():
+    """User, Dec 7 2026: a Monday-night NFL slate had props but no qualifying
+    game pick, and the NFL tab auto-hid. Any card counts: game pick, prop or
+    alternate line."""
+    tpl = open("src/report/templates/report_spa.html").read()
+    import re
+    cards = re.search(r"set _tab_cards = \{(.*?)\} %\}", tpl, re.S).group(1)
+    for sp in ("nba", "mlb", "nhl", "nfl"):
+        line = re.search(rf"'{sp}':\s*\((.*?)\) and true", cards).group(1)
+        assert f"report.{sp}_props" in line, f"{sp} props do not keep the tab visible"
+        assert f"_alt.get('{sp.upper()}')" in line
+    assert "var lost" in tpl   # same-day: a tab that loses its last card hides
 
 
 class TestRatingEvidenceAndArchive:
