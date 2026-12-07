@@ -1366,3 +1366,23 @@ class TestInjuryOnCard:
         assert inj and pm._injury_detail[("NBA", "paul reed")]["type"] == "Ankle"
         src = open("src/report/templates/report_spa.html", encoding="utf-8").read()
         assert "🩹 Injury report:" in src and "Teammates out:" in src
+
+
+class TestConfidenceLabel:
+    """Badge = h/(n+1) banded at 93 / 90 (user, Dec 6 2026). Display only."""
+
+    def test_bands(self):
+        from src.models.prop_hit_rate import confidence_label
+        assert confidence_label(14 / 15) == "HIGH"      # 0.9333
+        assert confidence_label(0.93) == "HIGH"
+        assert confidence_label(0.9299) == "MEDIUM"
+        assert confidence_label(9 / 10) == "MEDIUM"      # 0.90 exactly
+        assert confidence_label(8 / 9) == "LOW"          # 8/8 perfect streak
+        assert confidence_label(0.5) == "LOW"
+
+    def test_selector_uses_it(self):
+        import inspect
+        from src.models import prop_hit_rate
+        src = inspect.getsource(prop_hit_rate)
+        assert 'confidence=confidence_label(ev["model_prob"])' in src
+        assert 'n >= 15 and ev["edge"] >= 0.04' not in src
