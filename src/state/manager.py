@@ -216,6 +216,7 @@ def prop_to_dict(prop) -> Dict:
         "matchup":           getattr(prop, "matchup", None) or {},
         "jersey":            getattr(prop, "jersey", None),
         "position":          getattr(prop, "position", None),
+        "role":              getattr(prop, "role", None),
         # logged only, never a selection input (see kalshi_props.fetch_prop_ladder)
         "depth":             getattr(prop, "depth", None),
         "volume":            getattr(prop, "volume", None),

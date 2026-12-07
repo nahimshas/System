@@ -340,6 +340,9 @@ def _game_meta(meta: Dict[str, Any], stats: List[Any], idx: Dict[str, int],
     """Context for one logged game. Never raises — missing fields stay None."""
     out: Dict[str, Any] = {"date": day, "vals": dict(vals)}
     try:
+        # ESPN event id (Dec 7 2026) — lets the card look up that game's box
+        # score (starter flag). Display only.
+        out["event_id"] = str(meta.get("id") or "") or None
         # `date` above is the UTC day (what freshness compares against, kept
         # as is). Rest days need the LOCAL (US Eastern) day: a 7pm ET tip is
         # already tomorrow in UTC, which made every player read as a

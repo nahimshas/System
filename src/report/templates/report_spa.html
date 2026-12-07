@@ -112,7 +112,7 @@
      {%- if _rv %} data-record-vals="{{ _rv | tojson | forceescape }}"{% endif %}>
   <div class="card-row">
     <div style="flex:1;min-width:0;">
-      <div class="card-pick">{% if prop.display_rank %}<span class="prop-rank" title="Rank among today's {{ prop.sport }} props">#{{ prop.display_rank }}</span>{% endif %}{{ prop.player }}{% if prop.jersey or prop.position %}<span class="prop-jersey">{% if prop.jersey %}#{{ prop.jersey }}{% endif %}{% if prop.jersey and prop.position %}•{% endif %}{{ prop.position or '' }}</span>{% endif %}</div>
+      <div class="card-pick">{% if prop.display_rank %}<span class="prop-rank" title="Rank among today's {{ prop.sport }} props">#{{ prop.display_rank }}</span>{% endif %}{{ prop.player }}{% if prop.jersey or prop.position %}<span class="prop-jersey">{% if prop.jersey %}#{{ prop.jersey }}{% endif %}{% if prop.jersey and prop.position %}•{% endif %}{{ prop.position or '' }}</span>{% endif %}{% if prop.role %}<span class="prop-role">{{ prop.role }}</span>{% endif %}</div>
       <div class="card-game short-team">{% if prop.side and prop.prop_type == 'Double Double' %}{{ prop.side }} double-double{% elif prop.side %}{{ prop.side }} {{ prop.market_line | round | int }}+ {{ prop.prop_type.replace(' Over','')|lower }}{% if prop.team %} · {{ prop.team }}{% endif %}{% else %}{{ prop.team }}{% if prop.opponent %} vs {{ prop.opponent }}{% endif %} · {{ prop.prop_type }}{% endif %}</div>
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
@@ -729,6 +729,7 @@
     .prop-game-line:empty { display: none; }
     .prop-live-chance { font-size: 0.8rem; margin-top: 4px; color: var(--muted); }
     .prop-jersey { margin-left: 6px; }   /* same size, weight and colour as the name (user, Dec 5) */
+    .prop-role { margin-left: 6px; font-size: 0.72rem; font-weight: 400; color: var(--muted); }   /* Starter / Bench (user, Dec 7) */
     .prop-live-chance:empty { display: none; }
     .prop-live-detail { font-size: 0.78rem; margin-top: 3px; color: var(--muted); }
     .prop-live-detail:empty { display: none; }

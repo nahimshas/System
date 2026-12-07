@@ -769,6 +769,17 @@ def select_props(sport: str, games: List[Dict[str, Any]],
         if len(picks) >= max_picks:
             break
 
+    # Starter / bench label for the card (Dec 7 2026, display only). Looked up
+    # for the shown picks only, so it costs a handful of cached requests.
+    try:
+        from src.data import player_roles
+        _cand_of = {id(_pk): _c for _c, _pk in scored}
+        for _pk in picks:
+            _c = _cand_of.get(id(_pk)) or {}
+            _pk.role = player_roles.role(sport, _c.get("aid"), _c.get("log"), _c.get("tid"))
+    except Exception as e:
+        logger.warning(f"{sport} starter/bench labels failed (non-fatal): {e}")
+
     # ── Matchup features + prop candidate log (Dec 2 2026) ──────────────────
     # LOG-ONLY: nothing below changes which props are picked or their order.
     # Every scored candidate (made and rejected) is stamped with the matchup
