@@ -180,18 +180,32 @@ def kelly_growth(q: float, price: float) -> float:
         return float("-inf")
 
 
-def _rank_tuple(model_prob, growth) -> Tuple[float, float]:
+def _rank_tuple(model_prob, growth, adj_prob=None) -> Tuple[float, float, float]:
+    """(one-miss-added prob, matchup-adjusted prob, growth) — higher is better.
+
+    Tie-breaker order (user, Dec 6 2026): record first; among EQUAL records the
+    matchup-adjusted probability (prop_matchup Option A, same h/(n+1) scale);
+    growth last. A candidate without an adjusted number uses its own record
+    there, i.e. it is treated as a neutral matchup. Replayed over Dec 2-6
+    before shipping: 7 of 59 cards changed, out 4-3, in 6-1 (small sample).
+    Making the adjusted number the PRIMARY key was tested too and was not
+    better — do not promote it without the Jan 20 matchup review.
+    """
     try:
         q = float(model_prob)
     except (TypeError, ValueError):
         q = 0.0
     try:
+        a = float(adj_prob) if adj_prob is not None else q
+    except (TypeError, ValueError):
+        a = q
+    try:
         g = float(growth)
     except (TypeError, ValueError):
         g = float("-inf")
     # Rounded so two equal records (15/16 vs 15/16) tie exactly and fall
-    # through to growth instead of differing in the 15th decimal place.
-    return (round(q, 6), g)
+    # through to the next key instead of differing in the 15th decimal place.
+    return (round(q, 6), round(a, 6), g)
 
 
 # Card confidence badge (user, Dec 6 2026): banded on h/(n+1), the same number
@@ -217,18 +231,21 @@ def confidence_label(model_prob: float) -> str:
     return "LOW"
 
 
-def rank_key(prop) -> Tuple[float, float]:
+def rank_key(prop) -> Tuple[float, float, float]:
     """THE props ordering — higher is better. Sort with reverse=True.
 
     User's spec (Dec 2 2026): order by the "add one miss" probability
-    h/(n+1) (stored as `model_prob`), then by Kelly growth. This replaced
+    h/(n+1) (stored as `model_prob`), then (Dec 6) the matchup-adjusted
+    probability, then Kelly growth. This replaced
     growth-only ranking. Every place that orders props — the selector's top 5,
     the re-run merge in manager.py and the page in generator.py — goes through
     this one function; the page previously sorted by HIGH/MEDIUM then edge, a
     leftover from the projection model, and silently reordered the card.
     """
     get = prop.get if isinstance(prop, dict) else (lambda k, d=None: getattr(prop, k, d))
-    return _rank_tuple(get("model_prob", 0.0), get("growth", None))
+    mu = get("matchup", None) or {}
+    adj = mu.get("adj_model_prob") if isinstance(mu, dict) else None
+    return _rank_tuple(get("model_prob", 0.0), get("growth", None), adj)
 
 
 def evaluate(h: int, n: int, price: float) -> Dict[str, float]:
@@ -350,11 +367,11 @@ def _home_flag(row: Dict, player_team_name: str) -> Optional[bool]:
     return None
 
 
-def _stamp_and_log(sport: str, games: List[Dict[str, Any]], game_date: Optional[str],
-                   candidates: List[Dict[str, Any]], picks: List["PropPick"],
-                   team_names: Dict[str, str], player_team: Dict[str, str]) -> None:
+def _compute_matchup(sport: str, games: List[Dict[str, Any]], game_date: Optional[str],
+                     candidates: List[Dict[str, Any]], team_names: Dict[str, str],
+                     player_team: Dict[str, str]) -> None:
+    """Stamp c["feats"] (matchup features + Option A) on every candidate."""
     from src.models import prop_matchup
-    from src.state import prop_log
 
     by_game = {str(g.get("game") or g.get("game_id")): g for g in games}
     nick_to_tid = {str(n or "").strip().split(" ")[-1].lower(): tid
@@ -379,18 +396,13 @@ def _stamp_and_log(sport: str, games: List[Dict[str, Any]], game_date: Optional[
         opp_f = prop_matchup.opponent_factors(logs, min_games=MIN_GAMES, dispersion=disp)
         opp_f_pos = {}
 
-    shown = {(p.player, p.prop_type, p.side, float(p.market_line)): i + 1
-             for i, p in enumerate(picks)}
-    pick_by_key = {(p.player, p.prop_type, p.side, float(p.market_line)): p for p in picks}
-
     # Kickoff weather per game (Dec 6 2026, display + log only). Open-air
     # venues only — decided by ESPN's venue.indoor flag, not a sport list.
     from src.data import game_weather
     _wx: Dict[str, Any] = {}
 
-    rows_out: List[Dict[str, Any]] = []
     for c in candidates:
-        row, ev = c["row"], c["ev"]
+        row = c["row"]
         tname = (team_names or {}).get(c.get("tid") or "", "")
         team, opp = _orient_teams(row, tname)
         is_home = _home_flag(row, tname)
@@ -418,6 +430,26 @@ def _stamp_and_log(sport: str, games: List[Dict[str, Any]], game_date: Optional[
             feats["adj_growth"] = round(g_adj, 6) if g_adj != float("-inf") else None
             feats["adj_passes"] = bool(q_adj - c["price"] >= MIN_EDGE_PP
                                        and meets_profit_target(c["price"]))
+        c["feats"] = feats
+        c["team_opp"] = (team, opp)
+
+
+def _stamp_and_log(sport: str, games: List[Dict[str, Any]], game_date: Optional[str],
+                   candidates: List[Dict[str, Any]], picks: List["PropPick"],
+                   team_names: Dict[str, str], player_team: Dict[str, str]) -> None:
+    from src.state import prop_log
+    if not all("feats" in c for c in candidates):
+        _compute_matchup(sport, games, game_date, candidates, team_names, player_team)
+
+    shown = {(p.player, p.prop_type, p.side, float(p.market_line)): i + 1
+             for i, p in enumerate(picks)}
+    pick_by_key = {(p.player, p.prop_type, p.side, float(p.market_line)): p for p in picks}
+
+    rows_out: List[Dict[str, Any]] = []
+    for c in candidates:
+        row, ev = c["row"], c["ev"]
+        feats = c.get("feats") or {}
+        team, opp = c.get("team_opp") or (None, None)
         k = (row["player"], row["prop_type"], row["side"], float(row["threshold"]))
         if k in pick_by_key:
             pick_by_key[k].matchup = feats
@@ -489,9 +521,10 @@ def select_props(sport: str, games: List[Dict[str, Any]],
     # {(player, prop_type): best candidate} — the spec's only dedupe rule:
     # one rung per player-stat, so a single player cannot fill the card and a
     # single sample error cannot repeat six times on one slate.
-    best: Dict[Tuple[str, str], Tuple[float, PropPick]] = {}
+    best: Dict[Tuple[str, str], Tuple[Tuple[float, float, float], PropPick]] = {}
     seen = matched = fresh_ok = passed = too_pricey = 0
     candidates: List[Dict[str, Any]] = []   # every scored candidate, for the prop log
+    scored: List[Tuple[Dict[str, Any], PropPick]] = []   # passed both gates
     gaps: List[float] = []
     gaps_shrunk: List[float] = []
 
@@ -684,10 +717,27 @@ def select_props(sport: str, games: List[Dict[str, Any]],
         if blended == 2:
             pick.context.append("Sample includes last season (thin this year)")
 
-        key = (row["player"], row["prop_type"])
+        scored.append((_cand, pick))
+
+    # ── Matchup features BEFORE ranking (Dec 6 2026) ────────────────────────
+    # The matchup-adjusted probability is the tie-breaker among equal records,
+    # so it must exist before the top 5 is chosen. Fails open: without it every
+    # candidate ties on its own record and growth decides, as before.
+    _feats_ok = False
+    try:
+        _compute_matchup(sport, games, game_date, candidates, team_names, player_team)
+        _feats_ok = True
+    except Exception as e:
+        logger.warning(f"{sport} prop matchup step failed (non-fatal, tie-break by growth): {e}")
+    for _c, _pk in scored:
+        if isinstance(_c.get("feats"), dict):
+            _pk.matchup = _c["feats"]
+    for _c, pick in scored:
+        key = (pick.player, pick.prop_type)
+        _s = rank_key(pick)
         prior = best.get(key)
-        if prior is None or ev["score"] > prior[0]:
-            best[key] = (ev["score"], pick)
+        if prior is None or _s > prior[0]:
+            best[key] = (_s, pick)
 
     # ⚠️ ONE PICK PER PLAYER. The spec's only dedupe rule is per (player,
     # stat), which on the live Dec 1 board gave Reed Sheppard three of the five

@@ -301,16 +301,16 @@ def _parlay_label(d) -> str:
 def _prop_beats(new_key, old_key, margin: float = 0.005) -> bool:
     """Does a fresh prop earn an existing pregame prop's slot on a re-run?
 
-    Keys come from prop_hit_rate.rank_key: (one-miss-added prob, growth).
-    A higher probability must clear `margin` (0.5pp, the same hysteresis the
-    singles use) so a re-run does not churn the card over rounding; at an
-    equal probability the higher growth wins.
+    Keys come from prop_hit_rate.rank_key: (one-miss-added prob,
+    matchup-adjusted prob, growth). A higher probability must clear `margin`
+    (0.5pp, the same hysteresis the singles use) so a re-run does not churn the
+    card over rounding; at an equal probability the rest of the key decides
+    (matchup-adjusted, then growth).
     """
-    nq, ng = new_key
-    oq, og = old_key
+    nq, oq = new_key[0], old_key[0]
     if nq > oq + margin:
         return True
-    return abs(nq - oq) < 1e-9 and ng > og
+    return abs(nq - oq) < 1e-9 and tuple(new_key[1:]) > tuple(old_key[1:])
 
 
 def _prop_key(d) -> str:

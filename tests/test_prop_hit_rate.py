@@ -65,7 +65,8 @@ class TestEstimator:
         """User's spec (Dec 2 2026): rank by h/(n+1) first, Kelly growth only
         to break ties. Edge still GATES and never ranks."""
         ev = evaluate(19, 19, 0.76)
-        assert ev["score"] == (pytest.approx(19 / 20), pytest.approx(ev["growth"]))
+        assert ev["score"] == (pytest.approx(19 / 20), pytest.approx(19 / 20),
+                               pytest.approx(ev["growth"]))
         # Higher one-miss-added probability wins even on a lower growth score.
         a = evaluate(20, 20, 0.79)   # 0.952, smaller edge
         b = evaluate(15, 15, 0.73)   # 0.9375, bigger growth
@@ -81,7 +82,7 @@ class TestEstimator:
         from types import SimpleNamespace
         d = {"model_prob": 0.9, "growth": 0.05}
         o = SimpleNamespace(model_prob=0.9, growth=0.05)
-        assert rank_key(d) == rank_key(o) == (0.9, 0.05)
+        assert rank_key(d) == rank_key(o) == (0.9, 0.9, 0.05)
         assert rank_key({"model_prob": 0.9}) < rank_key(d)   # missing growth ranks last
 
 
@@ -1386,3 +1387,44 @@ class TestConfidenceLabel:
         src = inspect.getsource(prop_hit_rate)
         assert 'confidence=confidence_label(ev["model_prob"])' in src
         assert 'n >= 15 and ev["edge"] >= 0.04' not in src
+
+
+class TestMatchupTieBreak:
+    """User, Dec 6 2026: record first, then matchup-adjusted %, then growth."""
+
+    def test_adjusted_breaks_equal_records_before_growth(self):
+        from src.models.prop_hit_rate import rank_key
+        cheap_tough = {"model_prob": 0.9091, "growth": 0.08,
+                       "matchup": {"adj_model_prob": 0.82}}
+        dear_good = {"model_prob": 0.9091, "growth": 0.02,
+                     "matchup": {"adj_model_prob": 0.93}}
+        assert rank_key(dear_good) > rank_key(cheap_tough)
+
+    def test_record_still_comes_first(self):
+        from src.models.prop_hit_rate import rank_key
+        better_record = {"model_prob": 0.92, "growth": 0.01,
+                         "matchup": {"adj_model_prob": 0.70}}
+        worse_record = {"model_prob": 0.91, "growth": 0.09,
+                        "matchup": {"adj_model_prob": 0.95}}
+        assert rank_key(better_record) > rank_key(worse_record)
+
+    def test_missing_adjusted_counts_as_neutral(self):
+        from src.models.prop_hit_rate import rank_key
+        none = {"model_prob": 0.9, "growth": 0.05}
+        down = {"model_prob": 0.9, "growth": 0.05, "matchup": {"adj_model_prob": 0.85}}
+        up = {"model_prob": 0.9, "growth": 0.05, "matchup": {"adj_model_prob": 0.91}}
+        assert rank_key(up) > rank_key(none) > rank_key(down)
+
+    def test_rerun_merge_uses_the_tie_break(self):
+        from src.models.prop_hit_rate import rank_key
+        from src.state.manager import _prop_beats
+        old = {"model_prob": 0.9, "growth": 0.08, "matchup": {"adj_model_prob": 0.82}}
+        new = {"model_prob": 0.9, "growth": 0.02, "matchup": {"adj_model_prob": 0.92}}
+        assert _prop_beats(rank_key(new), rank_key(old))
+        assert not _prop_beats(rank_key(old), rank_key(new))
+
+    def test_selector_computes_matchup_before_choosing(self):
+        import inspect
+        from src.models import prop_hit_rate
+        src = inspect.getsource(prop_hit_rate.select_props)
+        assert src.index("_compute_matchup(") < src.index("ranked = sorted(")
