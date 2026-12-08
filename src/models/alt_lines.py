@@ -215,10 +215,17 @@ def _direction(r: Dict[str, Any]) -> str:
 def select(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Mark qualifying rows and the shown ones in place; returns the shown rows.
 
-    Qualifies: edge vs ask >= ALT_MIN_EDGE, price in [ALT_MIN_PRICE, pay cap].
-    Best rung (Kelly growth) per game x market x direction, skipped when that
-    best rung IS the main line (the regular card already shows it); top
-    ALT_TOP_PER_SPORT per sport among ALT_DISPLAY_MARKETS.
+    Qualifies: edge vs ask >= ALT_MIN_EDGE, price in [ALT_MIN_PRICE, pay cap]
+    (pay cap = $25 wins >= $4, ~85c), and not the main line (the regular game
+    card already prices that one).
+
+    ⚠️ RANKED BY PROBABILITY OF WINNING, highest first (user, Dec 8 2026) — the
+    props rule. It was ranked by Kelly growth Dec 6-7, which rewards the
+    biggest gap between our number and the price, and those gaps live on cheap
+    rungs: the card filled with 25-45c long shots when the user wanted the
+    alternates most likely to win. Growth now only breaks ties. One alternate
+    per GAME (not per market/direction): two rungs of one game are one view of
+    that game. Top ALT_TOP_PER_SPORT per sport among ALT_DISPLAY_MARKETS.
     """
     for r in rows:
         r["qualifies"] = bool(
@@ -226,23 +233,24 @@ def select(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             and r["ask"] >= ALT_MIN_PRICE and r.get("pays") and r.get("growth"))
         r["shown"] = False
         r["rank"] = None
+
+    def _key(r):
+        return (round(float(r.get("model_prob") or 0.0), 6), float(r.get("growth") or 0.0))
+
     best: Dict[tuple, Dict[str, Any]] = {}
     for r in rows:
-        if not r["qualifies"] or (r["sport"], r["market"]) not in ALT_DISPLAY_MARKETS:
+        if (not r["qualifies"] or r.get("is_main")
+                or (r["sport"], r["market"]) not in ALT_DISPLAY_MARKETS):
             continue
-        k = (r["sport"], r["game"], r["market"], _direction(r))
-        if k not in best or r["growth"] > best[k]["growth"]:
+        k = (r["sport"], r["game"])
+        if k not in best or _key(r) > _key(best[k]):
             best[k] = r
     shown: List[Dict[str, Any]] = []
     by_sport: Dict[str, List[Dict[str, Any]]] = {}
     for r in best.values():
-        if r.get("is_main"):
-            # The main line is already priced on the regular game card. When
-            # it is the best rung for this side, there is no better alternate.
-            continue
         by_sport.setdefault(r["sport"], []).append(r)
     for sp, lst in by_sport.items():
-        lst.sort(key=lambda r: -r["growth"])
+        lst.sort(key=_key, reverse=True)
         for i, r in enumerate(lst[:ALT_TOP_PER_SPORT], 1):
             r["shown"], r["rank"] = True, i
             shown.append(r)

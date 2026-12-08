@@ -195,3 +195,21 @@ def test_alt_card_is_wired_to_the_live_scoreboard():
     assert "data-in-budget=" not in body
     js = open("src/report/templates/_report_js.html").read()
     assert '.card[data-home-team]' in js          # applyCard's selector covers .alt-card
+
+
+def test_select_ranks_by_probability_not_growth():
+    """User, Dec 8 2026: the alternates most likely to win (props rule), not
+    the biggest gap. One per game; the main line never shows."""
+    from src.models.alt_lines import select
+
+    def r(game, line, q, ask, growth, main=False):
+        return {"sport": "NHL", "market": "Spread", "game": game, "side": "X",
+                "line": line, "ask": ask, "edge": q - ask, "model_prob": q,
+                "growth": growth, "pays": True, "is_main": main}
+    rows = [r("A@B", -2.5, 0.40, 0.25, 0.09),      # long shot, biggest growth
+            r("A@B", 1.5, 0.82, 0.78, 0.02),       # most likely -> chosen
+            r("A@B", -1.5, 0.60, 0.50, 0.05, main=True),
+            r("C@D", 2.5, 0.75, 0.70, 0.03)]
+    shown = select(rows)
+    assert [(x["game"], x["line"]) for x in shown] == [("A@B", 1.5), ("C@D", 2.5)]
+    assert shown[0]["rank"] == 1

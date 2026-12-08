@@ -100,13 +100,14 @@
   <div class="context-body" id="alt-{{ a.sport }}-{{ a.rank }}">
     <div class="context-item">{% if a.market == 'Total' %}Model projects {{ '%.1f' % a.model_centre }} total; the ladder centres on {{ '%.1f' % a.market_centre }}{% else %}{%- macro _by(c) -%}{% if c >= 0 %}{{ a.home_team }} by {{ '%.1f' % c }}{% else %}{{ a.away_team }} by {{ '%.1f' % (-c) }}{% endif %}{%- endmacro -%}Model has {{ _by(a.model_centre) }}; the market has {{ _by(a.market_centre) }}{% endif %}</div>
     <div class="context-item">Priced with the market's own spread of outcomes (±{{ '%.1f' % a.market_width }}), so only where the game lands differs from the price</div>
-    <div class="context-item">The best line for this side of the game, ranked by long-run growth at the price you pay{% if a.cap_fired %} · model capped at the market ± limit{% endif %}</div>
+    <div class="context-item">The most likely line to win in this game that still beats its price (up to 85¢){% if a.cap_fired %} · model capped at the market ± limit{% endif %}</div>
     <div class="context-item" style="color:var(--muted);">Display and log only · tracking since Dec 7</div>
   </div>
 </div>
 {% endmacro %}
 {% macro prop_card(prop, badge_class, badge_label) %}
-{% set last = report.prop_last_result.get((prop.player, prop.prop_type)) %}
+{#- "Last: HIT/MISS" label removed Dec 8 2026 (user): it showed this card's previous
+    pick on the same player+stat, not his last game, and the last-10 row already covers it. -#}
 <div class="card prop-card"
      data-home-team="{{ prop.team }}"
      data-away-team="{{ prop.opponent }}"
@@ -205,11 +206,6 @@
   <div class="prop-weather" style="margin-top:4px;font-size:0.78rem;color:{% if mu.weather.rough %}var(--yellow){% else %}var(--muted){% endif %};">Weather at kickoff: {{ mu.weather.line }}{% if mu.weather.venue %} <span style="color:var(--muted)">({{ mu.weather.venue }}{% if mu.weather.city %}, {{ mu.weather.city }}{% endif %}, open air{% if mu.weather.neutral_site %}, neutral site{% endif %})</span>{% endif %}</div>
   {% endif %}
   <div class="prop-live-injury" style="margin-top:4px;font-size:0.78rem;color:var(--red);"></div>
-  {% if last %}
-  <div style="margin-top:8px;font-size:0.78rem;padding:6px 10px;border-radius:6px;background:{% if last.result == 'HIT' %}rgba(34,197,94,0.1){% else %}rgba(239,68,68,0.1){% endif %};color:{% if last.result == 'HIT' %}var(--green){% else %}var(--red){% endif %};">
-    Last: {{ last.result }} (actual {{ last.actual }}, proj {{ last.projected }}) — {{ last.date }}
-  </div>
-  {% endif %}
   {% if has_pctx %}
   <div class="context-body" id="{{ prop_ctx_id }}">
     {% if prop.note %}<div class="context-item" style="color:var(--yellow);border-left-color:var(--yellow);">{{ prop.note }}</div>{% endif %}
