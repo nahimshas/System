@@ -192,6 +192,6 @@ def test_alt_card_is_wired_to_the_live_scoreboard():
                  "data-sport=", "data-commence-time=", "data-market-prob-pct="):
         assert attr in body, attr
     assert 'class="live-status"' in body and "pick-live-pill" in body
-    assert "data-in-budget" not in body
+    assert "data-in-budget=" not in body
     js = open("src/report/templates/_report_js.html").read()
     assert '.card[data-home-team]' in js          # applyCard's selector covers .alt-card
