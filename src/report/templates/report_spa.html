@@ -65,16 +65,30 @@
 
 {% macro alt_card(a, badge_class, badge_label) %}
 {%- set lbl = (a.side ~ ' ' ~ ('%+g' % a.line)) if a.market == 'Spread' else (a.side ~ ' ' ~ ('%g' % a.line)) -%}
-<div class="card alt-card">
+{#- Live scoreboard + WON/LOST (Dec 7 2026): the same data attributes a game
+    card carries, so applyCard() renders the score, live win probability and
+    the final result. Display only — no data-in-budget, and no tally selector
+    matches .alt-card, so these never enter W/L, P&L or Today's Profit. -#}
+<div class="card alt-card"
+     data-home-team="{{ a.home_team }}"
+     data-away-team="{{ a.away_team }}"
+     data-bet-type="{{ a.market }}"
+     data-pick="{{ lbl }}"
+     data-sport="{{ a.sport }}"
+     data-commence-time="{{ a.commence_time }}"
+     data-model-prob-pct="{{ (a.model_prob * 100) | round(1) }}"
+     data-market-prob-pct="{{ ((a.mid or a.ask) * 100) | round(1) }}">
   <div class="card-row">
     <div style="flex:1;min-width:0;">
-      <div class="card-pick">{% if a.rank %}<span class="prop-rank" title="Rank among today's {{ a.sport }} alternate lines">#{{ a.rank }}</span>{% endif %}{{ lbl }}</div>
+      <div class="card-pick">{% if a.rank %}<span class="prop-rank" title="Rank among today's {{ a.sport }} alternate lines">#{{ a.rank }}</span>{% endif %}{{ lbl }}<span class="pick-live-pill live-pill" style="display:none;margin-left:6px;font-size:0.68rem;">● LIVE</span></div>
       <div class="card-game short-game">{{ a.game }} · {% if a.is_main %}main {{ a.market|lower }} line{% else %}alt {{ a.market|lower }}{% endif %}</div>
+      <div class="card-time"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
       <span class="badge {{ badge_class }}">ALT</span>
     </div>
   </div>
+  <div class="live-status" style="min-height:0;"></div>
   <div class="proj-score context-toggle" onclick="toggleCtx(this)" data-target="alt-{{ a.sport }}-{{ a.rank }}"><span class="ctx-arrow">›</span> Buy at {{ (a.ask * 100) | round | int }}¢ · {% if a.profit_25 %}$25 wins ${{ '%.2f' % a.profit_25 }}{% endif %}</div>
   <div class="edge-row">
     <span class="mkt-mdl">Price {{ (a.ask * 100) | round | int }}% → Model <b style="color:var(--blue)">{{ (a.model_prob * 100) | round(1) }}%</b></span>

@@ -179,3 +179,19 @@ def test_cfb_tab_has_alt_section():
     src = open("src/report/templates/report_spa.html", encoding="utf-8").read()
     for sp in ("nba", "mlb", "nhl", "nfl", "cfb"):
         assert f'id="sect-{sp}-alt"' in src, sp
+
+
+def test_alt_card_is_wired_to_the_live_scoreboard():
+    """User, Dec 7 2026: alt cards showed no live score, win probability or
+    final WON/LOST. They carry a game card's data attributes so applyCard()
+    handles them, and never data-in-budget (no W/L or P&L tallies)."""
+    src = open("src/report/templates/report_spa.html").read()
+    i = src.index("{% macro alt_card")
+    body = src[i:src.index("{% endmacro %}", i)]
+    for attr in ("data-home-team=", "data-away-team=", "data-bet-type=", "data-pick=",
+                 "data-sport=", "data-commence-time=", "data-market-prob-pct="):
+        assert attr in body, attr
+    assert 'class="live-status"' in body and "pick-live-pill" in body
+    assert "data-in-budget" not in body
+    js = open("src/report/templates/_report_js.html").read()
+    assert '.card[data-home-team]' in js          # applyCard's selector covers .alt-card
