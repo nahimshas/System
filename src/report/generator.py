@@ -749,6 +749,7 @@ def build_report(
             # Needed by JS for win-prob / WON-LOST
             "market_prob_pct": rec.get("market_prob_pct", 50),
             "bet_type":      rec["bet_type"],
+            "game_note":     rec.get("game_note", "") or "",
             "pick":          rec["pick"],
             "contract_price_cents": rec.get("contract_price_cents", 0),
             "loss_if_lose":         rec.get("loss_if_lose", rec.get("total_cost", 0)),

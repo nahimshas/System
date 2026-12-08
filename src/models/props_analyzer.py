@@ -82,6 +82,7 @@ class PropPick:
     open_interest:     Optional[float] = None
     jersey:            Optional[str]   = None   # ESPN roster, card display only
     role:              Optional[str]   = None   # Starter/Bench/Backup, card display only
+    game_note:         str             = ""     # "NBA Cup - Semifinals · knockout", card display only
     position:          Optional[str]   = None   # ESPN roster abbreviation (F, G, LW, WR ...), card display only
 
 

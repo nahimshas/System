@@ -71,6 +71,7 @@ def bet_to_dict(rec) -> Dict:
         "sport": rec.sport,
         "game": rec.game,
         "game_time": rec.game_time,
+        "game_note": getattr(rec, "game_note", "") or "",
         "bet_type": rec.bet_type,
         "pick": rec.pick,
         "market_prob_pct": round(rec.market_prob * 100, 1),
@@ -217,6 +218,7 @@ def prop_to_dict(prop) -> Dict:
         "jersey":            getattr(prop, "jersey", None),
         "position":          getattr(prop, "position", None),
         "role":              getattr(prop, "role", None),
+        "game_note":         getattr(prop, "game_note", "") or "",
         # logged only, never a selection input (see kalshi_props.fetch_prop_ladder)
         "depth":             getattr(prop, "depth", None),
         "volume":            getattr(prop, "volume", None),

@@ -166,6 +166,11 @@ def _stamp_recs_calibration(
         rec.hardcap_fired   = hardcap_fired
         rec.stats_available = stats_avail
         rec.game_type       = _gt
+        try:
+            from src.data.game_note import label as _gn_label
+            rec.game_note = _gn_label(game)
+        except Exception:
+            pass
         if _note and not any(_note in r for r in rec.research):
             rec.research.append(f"Game type: {_note}")
         if _gt == "play_in" and not any("Play-In" in r for r in rec.research):
@@ -446,6 +451,7 @@ class BetRecommendation:
     game_pk:               str  = ""            # MLB game primary key — for live pitcher/batter lookup
     dog_better_starter:    bool = False          # MLB run-line dog backed by the stronger starter (validated pattern — confidence-promoted; tracked in shadow/decision logs)
     game_type:             str  = ""            # per-game season type (regular/play_in/postseason/superbowl)
+    game_note:             str  = ""            # card chip for non-ordinary games ("NBA Cup - Semifinals · knockout"), display only
 
 
 def half_point_line(home_line: float, model_home_cover: float) -> float:

@@ -772,6 +772,15 @@ def select_props(sport: str, games: List[Dict[str, Any]],
     # Starter / bench label for the card (Dec 7 2026, display only). Looked up
     # for the shown picks only, so it costs a handful of cached requests.
     try:
+        from src.data.game_note import label as _gn_label
+        _gby = {str(g.get("game") or g.get("game_id")): g for g in games}
+        _cand_of0 = {id(_pk): _c for _c, _pk in scored}
+        for _pk in picks:
+            _row0 = (_cand_of0.get(id(_pk)) or {}).get("row") or {}
+            _pk.game_note = _gn_label(_gby.get(str(_row0.get("game"))))
+    except Exception as e:
+        logger.warning(f"{sport} game-type chips failed (non-fatal): {e}")
+    try:
         from src.data import player_roles
         _cand_of = {id(_pk): _c for _c, _pk in scored}
         for _pk in picks:

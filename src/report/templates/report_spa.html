@@ -20,6 +20,7 @@
     <div style="flex:1;min-width:0;">
       <div class="card-pick">{{ bet.pick }}<span class="pick-live-pill live-pill" style="display:none;margin-left:6px;font-size:0.68rem;">● LIVE</span></div>
       <div class="card-game short-game">{{ bet.game }}{% if bet.bet_type == "Moneyline" %} · ML{% elif bet.bet_type == "Total" %} · Total{% elif bet.bet_type == "Spread" %} · Spread{% endif %}</div>
+      {% if bet.game_note %}<div class="game-note-chip">🏆 {{ bet.game_note }}</div>{% endif %}
       <div class="card-time"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
@@ -82,6 +83,7 @@
     <div style="flex:1;min-width:0;">
       <div class="card-pick">{% if a.rank %}<span class="prop-rank" title="Rank among today's {{ a.sport }} alternate lines">#{{ a.rank }}</span>{% endif %}{{ lbl }}<span class="pick-live-pill live-pill" style="display:none;margin-left:6px;font-size:0.68rem;">● LIVE</span></div>
       <div class="card-game short-game">{{ a.game }} · {% if a.is_main %}main {{ a.market|lower }} line{% else %}alt {{ a.market|lower }}{% endif %}</div>
+      {% if a.game_note %}<div class="game-note-chip">🏆 {{ a.game_note }}</div>{% endif %}
       <div class="card-time"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
@@ -128,6 +130,7 @@
     <div style="flex:1;min-width:0;">
       <div class="card-pick">{% if prop.display_rank %}<span class="prop-rank" title="Rank among today's {{ prop.sport }} props">#{{ prop.display_rank }}</span>{% endif %}{{ prop.player }}{% if prop.jersey or prop.position %}<span class="prop-jersey">{% if prop.jersey %}#{{ prop.jersey }}{% endif %}{% if prop.jersey and prop.position %}•{% endif %}{{ prop.position or '' }}</span>{% endif %}{% if prop.role %}<span class="prop-role">{{ prop.role }}</span>{% endif %}</div>
       <div class="card-game short-team">{% if prop.side and prop.prop_type == 'Double Double' %}{{ prop.side }} double-double{% elif prop.side %}{{ prop.side }} {{ prop.market_line | round | int }}+ {{ prop.prop_type.replace(' Over','')|lower }}{% if prop.team %} · {{ prop.team }}{% endif %}{% else %}{{ prop.team }}{% if prop.opponent %} vs {{ prop.opponent }}{% endif %} · {{ prop.prop_type }}{% endif %}</div>
+      {% if prop.game_note %}<div class="game-note-chip">🏆 {{ prop.game_note }}</div>{% endif %}
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
       <div class="live-status prop-live-badge" style="min-height:0;"></div>
@@ -743,6 +746,7 @@
     .prop-game-line:empty { display: none; }
     .prop-live-chance { font-size: 0.8rem; margin-top: 4px; color: var(--muted); }
     .prop-jersey { margin-left: 6px; }   /* same size, weight and colour as the name (user, Dec 5) */
+    .game-note-chip { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 10px; font-size: 0.7rem; font-weight: 600; color: var(--yellow); border: 1px solid var(--yellow); }   /* non-ordinary game (user, Dec 7) */
     .prop-role { margin-left: 6px; font-size: 0.72rem; font-weight: 400; color: var(--muted); }   /* Starter / Bench (user, Dec 7) */
     .prop-live-chance:empty { display: none; }
     .prop-live-detail { font-size: 0.78rem; margin-top: 3px; color: var(--muted); }
@@ -1051,6 +1055,7 @@
           </div>
           <div class="alloc-pick">{{ row.label }}<span class="pick-live-pill live-pill" style="display:none;margin-left:6px;font-size:0.68rem;">● LIVE</span></div>
           {% if row.game and row.bet_type != "Parlay" %}<div class="alloc-game short-game">{{ row.game }}</div>{% endif %}
+          {% if row.game_note %}<div class="game-note-chip">🏆 {{ row.game_note }}</div>{% endif %}
           {% if row.bet_type != "Parlay" and row.game_time %}<div class="alloc-time">{{ row.game_time }}</div>{% endif %}
         </div>
       </div>

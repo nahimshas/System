@@ -112,6 +112,14 @@ def _clamp(q: float, mid: float, cap: Optional[float]) -> float:
     return max(mid - cap, min(mid + cap, q))
 
 
+def _game_note(game) -> str:
+    try:
+        from src.data.game_note import label
+        return label(game)
+    except Exception:
+        return ""
+
+
 def _row(sport, game, market, side, line, raw, mid, ask, ticker, kside, cap,
          is_main, centre, mkt_centre, width) -> Dict[str, Any]:
     from src.models.prop_hit_rate import kelly_growth, meets_profit_target, prop_profit
@@ -123,6 +131,7 @@ def _row(sport, game, market, side, line, raw, mid, ask, ticker, kside, cap,
         "game": f"{game.get('away_team','')} @ {game.get('home_team','')}",
         "home_team": game.get("home_team"), "away_team": game.get("away_team"),
         "commence_time": game.get("commence_time"),
+        "game_note": _game_note(game),
         "mid": round(mid, 4), "ask": ask,
         "model_prob_raw": round(raw, 4), "model_prob": round(q, 4),
         "cap_fired": abs(q - raw) > 1e-9,
