@@ -888,6 +888,55 @@ def build_report(
             "date":      rec.get("date", ""),
         }   # later records overwrite earlier → most recent wins
 
+    # ── Analytics before/since switch (Dec 10 2026, user) ────────────────────
+    # Every number in "Props Model Accuracy" exists in three periods: all,
+    # before PROPS_ERA_START and since it. The unfiltered view supplies the
+    # league/type skeleton so a row missing from a period reads as zero.
+    # Dates are full ISO strings (year-safe). A period is "live" (today's
+    # settled cards are added by the page) only if it contains today.
+    prop_accuracy_views: Dict = {}
+    alt_perf: Dict = {}
+    try:
+        from src.config import PROPS_ERA_START, ALT_ERA_START
+        from src.data.outcome_checker import (load_prop_accuracy as _lpa,
+                                              build_prop_chart_data as _bpc)
+        _today_iso = run_date.isoformat()
+        _skel = {sp: list(types.keys())
+                 for sp, types in (prop_accuracy.get("by_sport_type") or {}).items()}
+
+        def _period_label(iso: str) -> str:
+            from datetime import date as _d
+            _x = _d.fromisoformat(iso)
+            return f"{_x.strftime('%b')} {_x.day}, {_x.year}"
+
+        for _key, _st, _en in (("before", None, PROPS_ERA_START),
+                               ("since", PROPS_ERA_START, None)):
+            _v = _lpa(start=_st, end=_en, skeleton=_skel) or {}
+            prop_accuracy_views[_key] = {
+                "pa": _v,
+                "chart": _bpc(start=_st, end=_en),
+                "live": (_st is None or _today_iso >= _st) and (_en is None or _today_iso < _en),
+            }
+        prop_accuracy_views["all"] = {"pa": prop_accuracy, "chart": prop_chart_data, "live": True}
+        prop_accuracy_views["split_label"] = _period_label(PROPS_ERA_START)
+
+        from src.state.alt_log import graded_shown as _alt_rows, performance as _alt_period
+        _rows = _alt_rows(before_date=_today_iso)
+        _sports = sorted({r["sport"] for r in _rows})
+        _markets = sorted({r["market"] for r in _rows})
+        alt_perf = {
+            "split_label": _period_label(ALT_ERA_START),
+            "views": {
+                "all": dict(_alt_period(_rows, sports=_sports, markets=_markets), live=True),
+                "before": dict(_alt_period(_rows, end=ALT_ERA_START, sports=_sports, markets=_markets),
+                               live=_today_iso < ALT_ERA_START),
+                "since": dict(_alt_period(_rows, start=ALT_ERA_START, sports=_sports, markets=_markets),
+                              live=_today_iso >= ALT_ERA_START),
+            },
+        }
+    except Exception as _e:
+        logger.warning(f"Analytics period split failed (non-fatal): {_e}")
+
     # ── Prop accuracy split by sport ─────────────────────────────────────────
     # load_prop_accuracy() computes by_sport across ALL settled records.
     # We previously iterated only over "recent" (last 20), which caused the
@@ -951,6 +1000,8 @@ def build_report(
         "prop_accuracy":      prop_accuracy,
         "has_prop_accuracy":  bool(prop_accuracy.get("total", 0)),
         "prop_chart_data":    prop_chart_data,
+        "prop_accuracy_views": prop_accuracy_views,
+        "alt_perf":           alt_perf,
         "prop_last_result":   prop_last_result,
         "recap":              recap,
         "odds_api_credits":   odds_api_credits or {},

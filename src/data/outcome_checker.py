@@ -1220,10 +1220,18 @@ def check_and_settle_props(today: date) -> int:
     return len(all_new)
 
 
-def load_prop_accuracy() -> Dict:
+def load_prop_accuracy(start: Optional[str] = None, end: Optional[str] = None,
+                       skeleton: Optional[Dict[str, List[str]]] = None) -> Dict:
     """
     Returns a summary of prop model accuracy for the report:
       total, hit_rate, by_type, by_conf, recent (last 20)
+
+    `start`/`end` (Dec 10 2026, the Analytics before/since switch) keep only
+    records with start <= date < end. Both are FULL "YYYY-MM-DD" strings, so
+    the comparison stays correct across a year change. `skeleton`
+    ({sport: [prop_type, ...]}, normally the unfiltered view's) makes every
+    league/type row exist in every period, at zero when it has no records —
+    the user's spec: a stat we did not have in a period reads as zero.
 
     Also returns hist_* variants that exclude today's already-settled props.
     These are used as the JS baseline in data-hist-* attributes so that
@@ -1238,8 +1246,13 @@ def load_prop_accuracy() -> Dict:
     ]
     # Exclude DNP records from accuracy stats — player didn't play, model not at fault
     records = [r for r in records if not r.get("dnp")]
-    if not records:
+    if start:
+        records = [r for r in records if str(r.get("date", "")) >= start]
+    if end:
+        records = [r for r in records if str(r.get("date", "")) < end]
+    if not records and not (start or end):
         return {}
+    skeleton = skeleton or {}
 
     from datetime import datetime, timezone, timedelta as _td
     def _pacific_today() -> str:
@@ -1276,13 +1289,18 @@ def load_prop_accuracy() -> Dict:
         pt = r.get("prop_type", "")
         if pt and pt not in seen_types:
             seen_types.append(pt)
+    for _types in skeleton.values():
+        for pt in _types:
+            if pt not in seen_types:
+                seen_types.append(pt)
+    _keep_empty = bool(skeleton)
 
     by_type: Dict[str, Dict] = {}
     hist_by_type: Dict[str, Dict] = {}
     for pt in seen_types:
         subset      = [r for r in records      if r.get("prop_type") == pt]
         hist_subset = [r for r in hist_records if r.get("prop_type") == pt]
-        if subset:
+        if subset or _keep_empty:
             by_type[pt]      = _acc(subset)
             hist_by_type[pt] = _acc(hist_subset)
 
@@ -1291,7 +1309,7 @@ def load_prop_accuracy() -> Dict:
     for conf in ("HIGH", "MEDIUM"):
         subset      = [r for r in records      if r.get("confidence") == conf]
         hist_subset = [r for r in hist_records if r.get("confidence") == conf]
-        if subset:
+        if subset or _keep_empty:
             by_conf[conf]      = _acc(subset)
             hist_by_conf[conf] = _acc(hist_subset)
 
@@ -1301,13 +1319,16 @@ def load_prop_accuracy() -> Dict:
         sp = r.get("sport", "")
         if sp and sp not in seen_sports:
             seen_sports.append(sp)
+    for sp in skeleton:
+        if sp not in seen_sports:
+            seen_sports.append(sp)
 
     by_sport: Dict[str, Dict] = {}
     hist_by_sport: Dict[str, Dict] = {}
     for sp in seen_sports:
         subset      = [r for r in records      if r.get("sport") == sp]
         hist_subset = [r for r in hist_records if r.get("sport") == sp]
-        if subset:
+        if subset or _keep_empty:
             by_sport[sp]      = _acc(subset)
             hist_by_sport[sp] = _acc(hist_subset)
 
@@ -1323,10 +1344,13 @@ def load_prop_accuracy() -> Dict:
             pt = r.get("prop_type", "")
             if pt and pt not in sp_types:
                 sp_types.append(pt)
+        for pt in skeleton.get(sp, []):
+            if pt not in sp_types:
+                sp_types.append(pt)
         nested: Dict[str, Dict] = {}
         for pt in sp_types:
             sub = [r for r in sp_records if r.get("prop_type") == pt]
-            if sub:
+            if sub or _keep_empty:
                 nested[pt] = _acc(sub)
         if nested:
             by_sport_type[sp] = nested
@@ -1363,7 +1387,7 @@ def load_prop_accuracy() -> Dict:
     }
 
 
-def build_prop_chart_data() -> Dict:
+def build_prop_chart_data(start: Optional[str] = None, end: Optional[str] = None) -> Dict:
     """
     Pre-computes SVG coordinates for the prop hit-rate trend chart.
     Uses the same SVG canvas constants as build_chart_data().
@@ -1379,6 +1403,11 @@ def build_prop_chart_data() -> Dict:
                           (embedded in the page so JS can extend the chart live)
     """
     records = _load_prop_history()
+    # Same period filter as load_prop_accuracy (full ISO dates, year-safe).
+    if start:
+        records = [r for r in records if str(r.get("date", "")) >= start]
+    if end:
+        records = [r for r in records if str(r.get("date", "")) < end]
 
     from datetime import datetime as _dt, timezone as _tz, timedelta as _td
     def _pac_today() -> str:

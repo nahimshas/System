@@ -182,3 +182,81 @@ def settle(today: date, lookback_days: int = 7) -> int:
     except Exception as e:
         logger.warning(f"Alt-line settlement failed (non-fatal): {e}")
         return 0
+
+
+# ── Analytics panel (Dec 10 2026) ─────────────────────────────────────────
+# Performance of the alternate lines that were SHOWN on the card, for the
+# Analytics tab's "Alt Lines Performance" section and its before/since
+# switch. Read-only. Dates are compared as full "YYYY-MM-DD" strings, which
+# order correctly across a year change.
+
+ALT_STAKE = 25.0
+
+
+def _pnl(price: float, won: bool) -> float:
+    """$ result of a flat $25 buy at `price`, before fees."""
+    return ALT_STAKE * (1.0 - price) / price if won else -ALT_STAKE
+
+
+def _group(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
+    n = len(rows)
+    wins = sum(1 for r in rows if r["won"])
+    sp = sum(r["price"] for r in rows)
+    pnl = sum(_pnl(r["price"], r["won"]) for r in rows)
+    return {
+        "n": n, "wins": wins, "losses": n - wins,
+        "sum_price": round(sp, 4), "pnl_sum": round(pnl, 2),
+        "win_rate": round(wins / n * 100, 1) if n else None,
+        "mean_price": round(sp / n * 100, 1) if n else None,
+        "edge_pp": round((wins - sp) / n * 100, 1) if n else None,
+        "pnl": round(pnl, 2),
+    }
+
+
+def graded_shown(before_date: str = None) -> List[Dict[str, Any]]:
+    """Every shown, graded alt line as {date, sport, market, price, won}.
+    `before_date` keeps only dates strictly before it (the live page adds
+    today's results itself, so today's must not be in the baseline)."""
+    out: List[Dict[str, Any]] = []
+    try:
+        for path in sorted(ALT_LOG_DIR.glob("*.json")):
+            for e in _load(path)["entries"].values():
+                if not e.get("shown") or e.get("outcome") not in ("win", "loss"):
+                    continue
+                d = str(e.get("date") or path.stem)
+                if before_date and d >= before_date:
+                    continue
+                price = e.get("ask_at_first") or e.get("ask")
+                try:
+                    price = float(price)
+                except (TypeError, ValueError):
+                    continue
+                if not 0 < price < 1:
+                    continue
+                out.append({"date": d, "sport": e.get("sport") or "",
+                            "market": e.get("market") or "",
+                            "price": price, "won": e["outcome"] == "win"})
+    except Exception as ex:
+        logger.warning(f"Alt-line performance read failed (non-fatal): {ex}")
+    return out
+
+
+def performance(rows: List[Dict[str, Any]], start: str = None, end: str = None,
+                sports: List[str] = None, markets: List[str] = None) -> Dict[str, Any]:
+    """One period's stats: start <= date < end. `sports`/`markets` seed
+    zero rows so every period lists the same leagues and markets."""
+    sel = [r for r in rows
+           if (not start or r["date"] >= start) and (not end or r["date"] < end)]
+    sp_list = list(sports or [])
+    for r in sel:
+        if r["sport"] not in sp_list:
+            sp_list.append(r["sport"])
+    mk_list = list(markets or [])
+    for r in sel:
+        if r["market"] not in mk_list:
+            mk_list.append(r["market"])
+    return {
+        "all": _group(sel),
+        "by_sport": {s: _group([r for r in sel if r["sport"] == s]) for s in sp_list},
+        "by_market": {m: _group([r for r in sel if r["market"] == m]) for m in mk_list},
+    }

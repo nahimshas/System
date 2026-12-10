@@ -2548,8 +2548,24 @@
 
   function updatePropAccuracy() {
     updatePropMarket();
-    var accCard = document.getElementById("prop-accuracy-card");
-    if (!accCard) return;
+    if (typeof updateAltPerf === "function") updateAltPerf();
+    // One card per Analytics period since Dec 10 2026 (All / Before / Since
+    // PROPS_ERA_START). A period that cannot contain today renders with
+    // data-pa-live="0" and is left alone. The classic report has a single
+    // card without these attributes — it is the "All" card.
+    var cards = document.querySelectorAll("[data-pa-card]");
+    if (!cards.length) {
+      var c0 = document.getElementById("prop-accuracy-card");
+      if (c0) _updatePaCard(c0, "");
+      return;
+    }
+    cards.forEach(function (c) {
+      if (c.getAttribute("data-pa-live") === "0") return;
+      _updatePaCard(c, c.getAttribute("data-pa-sfx") || "");
+    });
+  }
+
+  function _updatePaCard(accCard, sfx) {
 
     // Historical baseline baked in at render time
     var histTotal  = parseInt(accCard.getAttribute("data-hist-total")   || "0", 10);
@@ -2600,16 +2616,16 @@
     var newAvgErr  = newTotal > 0 ? Math.round(newSumErr / newTotal * 10) / 10 : 0;
 
     // ── Update overall stat boxes ──────────────────────────────────────────
-    var totalEl = document.getElementById("pa-total");
+    var totalEl = document.getElementById("pa-total" + sfx);
     if (totalEl) totalEl.textContent = newTotal;
 
-    var hrEl = document.getElementById("pa-hit-rate");
+    var hrEl = document.getElementById("pa-hit-rate" + sfx);
     if (hrEl) {
       hrEl.textContent = newHitRate + "%";
       hrEl.style.color = newHitRate >= 55 ? "#4ade80" : newHitRate >= 45 ? "#facc15" : "#f87171";
     }
 
-    var errEl = document.getElementById("pa-avg-err");
+    var errEl = document.getElementById("pa-avg-err" + sfx);
     if (errEl) {
       errEl.textContent = (newAvgErr >= 0 ? "+" : "") + newAvgErr.toFixed(1);
       errEl.style.color = newAvgErr > 0 ? "#4ade80" : newAvgErr < -1 ? "#f87171" : "#94a3b8";
@@ -2709,16 +2725,16 @@
     });
 
     Object.keys(todayBySport).forEach(function (sp) {
-      var tile = document.getElementById("pa-sport-" + sp);
+      var tile = document.getElementById("pa-sport-" + sp + sfx);
       if (!tile) {
         // A league with no settled history (NHL/NFL on Dec 1 2026) had no
         // tile, so its first results updated nothing. Create one.
-        var wrap = document.getElementById("pa-sport-tiles");
+        var wrap = document.getElementById("pa-sport-tiles" + sfx);
         if (!wrap) return;
-        var box = document.getElementById("pa-by-league");
+        var box = document.getElementById("pa-by-league" + sfx);
         if (box) box.style.display = "";
         tile = document.createElement("div");
-        tile.id = "pa-sport-" + sp;
+        tile.id = "pa-sport-" + sp + sfx;
         tile.setAttribute("data-sport", sp);
         tile.setAttribute("data-hist-sport-total", "0");
         tile.setAttribute("data-hist-sport-hits", "0");
@@ -2750,15 +2766,134 @@
     if (badge) badge.style.display = "inline-block";
 
     // ── Update prop hit-rate trend chart ───────────────────────────────────
-    updatePropHitRateChart();
+    updatePropHitRateChart(sfx);
   }
 
-  function updatePropHitRateChart() {
-    var svg = document.getElementById("svg-prop-hr");
+  // ── Alt Lines Performance (Dec 10 2026) ──────────────────────────────────
+  // Baselines (data-hist-*) exclude today; add today's finished alt cards to
+  // every period card that can contain today (data-alt-live="1"). Price =
+  // the card's buy price; $ = a flat $25 buy, before fees — same formula as
+  // src/state/alt_log.py _pnl().
+  function updateAltPerf() {
+    var today = [];
+    document.querySelectorAll(".alt-card[data-live-result]").forEach(function (c) {
+      var r = c.getAttribute("data-live-result");
+      if (r !== "WON" && r !== "LOST") return;
+      var p = parseFloat(c.getAttribute("data-ask") || "");
+      if (!(p > 0 && p < 1)) return;
+      today.push({ sport: c.getAttribute("data-sport") || "", market: c.getAttribute("data-bet-type") || "",
+                   price: p, won: r === "WON" });
+    });
+    if (!today.length) return;
+    function pnl(t) { return t.won ? 25 * (1 - t.price) / t.price : -25; }
+    function fmtUsd(x) {
+      if (Math.abs(x) < 0.005) return "$0.00";
+      return (x > 0 ? "+$" : "\u2212$") + Math.abs(x).toFixed(2);
+    }
+    function pct(x) { return (x * 100).toFixed(1) + "%"; }
+    function add(el, list) {
+      var n = parseInt(el.getAttribute("data-hist-n") || "0", 10);
+      var w = parseInt(el.getAttribute("data-hist-wins") || "0", 10);
+      var sp = parseFloat(el.getAttribute("data-hist-sum-price") || "0");
+      var pl = parseFloat(el.getAttribute("data-hist-pnl") || "0");
+      list.forEach(function (t) { n++; if (t.won) w++; sp += t.price; pl += pnl(t); });
+      return { n: n, w: w, sp: sp, pl: pl };
+    }
+    var any = false;
+    document.querySelectorAll('.alt-perf-card[data-alt-live="1"]').forEach(function (card) {
+      any = true;
+      var s = add(card, today);
+      var set = function (k, v, col) {
+        var el = card.querySelector('[data-ap="' + k + '"]');
+        if (!el) return;
+        el.textContent = v;
+        if (col) el.style.color = col;
+      };
+      set("n", s.n);
+      if (s.n) {
+        var edge = (s.w - s.sp) / s.n * 100;
+        set("win_rate", pct(s.w / s.n));
+        set("mean_price", pct(s.sp / s.n));
+        set("edge", (edge >= 0 ? "+" : "") + edge.toFixed(1) + " pts",
+            edge > 0 ? "var(--green)" : edge < -2 ? "var(--red)" : "var(--yellow)");
+        set("pnl", fmtUsd(s.pl), s.pl > 0 ? "var(--green)" : s.pl < 0 ? "var(--red)" : "var(--muted)");
+      }
+      [["sport", "data-ap-sport"], ["market", "data-ap-market"]].forEach(function (pair) {
+        var groups = {};
+        today.forEach(function (t) { (groups[t[pair[0]]] = groups[t[pair[0]]] || []).push(t); });
+        Object.keys(groups).forEach(function (key) {
+          var row = card.querySelector('tr[' + pair[1] + '="' + key + '"]');
+          if (!row) {
+            // A league/market with no graded history yet: add its row to
+            // the table of that kind (the table header says which).
+            var tables = card.querySelectorAll("table");
+            var tb = tables[pair[0] === "sport" ? 0 : 1];
+            tb = tb && tb.querySelector("tbody");
+            if (!tb) return;
+            row = document.createElement("tr");
+            row.style.borderTop = "1px solid var(--border)";
+            row.setAttribute(pair[1], key);
+            row.innerHTML = '<td style="padding:5px 0;font-weight:600;"></td>' +
+              '<td style="text-align:right;padding:5px 6px;color:var(--muted);"></td>' +
+              '<td style="text-align:right;padding:5px 6px;"></td>' +
+              '<td style="text-align:right;padding:5px 6px;"></td>' +
+              '<td style="text-align:right;padding:5px 6px;color:var(--muted);"></td>' +
+              '<td style="text-align:right;padding:5px 6px;font-weight:600;"></td>';
+            row.cells[0].textContent = key;
+            tb.appendChild(row);
+          }
+          var g = add(row, groups[key]);
+          var c = row.cells;
+          c[1].textContent = g.n;
+          c[2].textContent = g.w + "-" + (g.n - g.w);
+          c[3].textContent = g.n ? pct(g.w / g.n) : "\u2014";
+          c[4].textContent = g.n ? pct(g.sp / g.n) : "\u2014";
+          c[5].textContent = fmtUsd(g.pl);
+          c[5].style.color = g.pl > 0 ? "var(--green)" : g.pl < 0 ? "var(--red)" : "var(--muted)";
+        });
+      });
+    });
+    var badge = document.getElementById("alt-perf-live-badge");
+    if (badge && any) badge.style.display = "inline-block";
+  }
+
+  // ── Analytics period switch (Dec 10 2026) ────────────────────────────────
+  // .period-switch[data-period-group=G] buttons show the matching
+  // .period-view[data-period-group=G][data-period=P]; the choice is kept per
+  // group across reloads.
+  (function initPeriodSwitches() {
+    function show(group, period) {
+      var views = document.querySelectorAll('.period-view[data-period-group="' + group + '"]');
+      var found = false;
+      views.forEach(function (v) { if (v.getAttribute("data-period") === period) found = true; });
+      if (!found) period = "all";
+      views.forEach(function (v) { v.style.display = v.getAttribute("data-period") === period ? "" : "none"; });
+      document.querySelectorAll('.period-switch[data-period-group="' + group + '"] button').forEach(function (b) {
+        b.classList.toggle("active", b.getAttribute("data-period") === period);
+      });
+    }
+    document.querySelectorAll(".period-switch").forEach(function (sw) {
+      var group = sw.getAttribute("data-period-group");
+      var saved = null;
+      try { saved = localStorage.getItem("period_" + group); } catch (e) {}
+      if (saved) show(group, saved);
+      sw.querySelectorAll("button").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var p = b.getAttribute("data-period");
+          show(group, p);
+          try { localStorage.setItem("period_" + group, p); } catch (e) {}
+        });
+      });
+    });
+  })();
+
+  function updatePropHitRateChart(sfx) {
+    sfx = sfx || "";
+    var svg = document.getElementById("svg-prop-hr" + sfx);
     if (!svg) return;
 
     // Load historical baseline baked in at render time
-    var histEl = document.getElementById("prop-hist-data");
+    var histEl = document.getElementById("prop-hist-data" + sfx);
     var histRecords = [];
     if (histEl) {
       try { histRecords = JSON.parse(histEl.textContent || "[]"); } catch(e) {}
@@ -2820,7 +2955,7 @@
     svg.innerHTML = html;
 
     // Update count in the summary label
-    var cntEl = document.getElementById("prop-chart-count");
+    var cntEl = document.getElementById("prop-chart-count" + sfx);
     if (cntEl) cntEl.textContent = n;
   }
 

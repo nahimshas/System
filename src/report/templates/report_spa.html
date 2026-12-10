@@ -78,7 +78,8 @@
      data-sport="{{ a.sport }}"
      data-commence-time="{{ a.commence_time }}"
      data-model-prob-pct="{{ (a.model_prob * 100) | round(1) }}"
-     data-market-prob-pct="{{ ((a.mid or a.ask) * 100) | round(1) }}">
+     data-market-prob-pct="{{ ((a.mid or a.ask) * 100) | round(1) }}"
+     data-ask="{{ a.ask_at_first or a.ask }}">
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick">{% if a.rank %}<span class="prop-rank" title="Rank among today's {{ a.sport }} alternate lines">#{{ a.rank }}</span>{% endif %}{{ lbl }}<span class="pick-live-pill live-pill" style="display:none;margin-left:6px;font-size:0.68rem;">● LIVE</span></div>
@@ -103,6 +104,153 @@
     <div class="context-item">The most likely line to win in this game that still beats its price (up to 85¢){% if a.cap_fired %} · model capped at the market ± limit{% endif %}</div>
     <div class="context-item" style="color:var(--muted);">Display and log only · tracking since Dec 7</div>
   </div>
+</div>
+{% endmacro %}
+{#- Props Model Accuracy card, one per Analytics period (Dec 10 2026): sfx
+    "" = All (keeps the original ids, which the classic report shares),
+    "-before" / "-since" = the PROPS_ERA_START split. live=0 means the
+    period cannot contain today, so the live updater leaves it alone. -#}
+{% macro pa_card(pa, pcd, sfx, live) %}
+    <div class="card" id="prop-accuracy-card{{ sfx }}" data-pa-card="1" data-pa-sfx="{{ sfx }}" data-pa-live="{{ 1 if live else 0 }}"
+         data-hist-total="{{ pa.hist_total }}"
+         data-hist-hits="{{ pa.hist_all.hits }}"
+         data-hist-sum-err="{{ ((pa.hist_all.avg_err or 0) * pa.hist_total) | round(2) }}">
+      <div class="stats-grid" style="margin-bottom:12px;">
+        <div class="stat-box"><div class="stat-label">Props Settled</div><div class="stat-value blue" id="pa-total{{ sfx }}">{{ pa.total }}</div></div>
+        <div class="stat-box"><div class="stat-label">Model Hit Rate</div>
+          <div class="stat-value {% if pa.all.hit_rate and pa.all.hit_rate >= 55 %}green{% elif pa.all.hit_rate and pa.all.hit_rate >= 45 %}yellow{% else %}red{% endif %}" id="pa-hit-rate{{ sfx }}">{% if pa.all.hit_rate is not none %}{{ pa.all.hit_rate }}%{% else %}—{% endif %}</div>
+        </div>
+        <div class="stat-box"><div class="stat-label">Avg Error</div>
+          <div class="stat-value {% if pa.all.avg_err and pa.all.avg_err > 0 %}green{% elif pa.all.avg_err and pa.all.avg_err < -1 %}red{% else %}teal{% endif %}" id="pa-avg-err{{ sfx }}">{% if pa.all.avg_err is not none %}{{ "%+.1f"|format(pa.all.avg_err) }}{% else %}—{% endif %}</div>
+        </div>
+      </div>
+      {% set pa_groups = pa.by_sport_type if pa.by_sport_type else {'': pa.by_type} %}
+      {% if pa_groups %}
+      <table style="width:100%;border-collapse:collapse;font-size:0.78rem;margin-bottom:12px;">
+        <thead><tr style="color:var(--muted);text-transform:uppercase;font-size:0.68rem;letter-spacing:0.05em;">
+          <th style="text-align:left;padding:4px 0;">Prop Type</th>
+          <th style="text-align:right;padding:4px 6px;">Settled</th>
+          <th style="text-align:right;padding:4px 6px;">Hit Rate</th>
+          <th style="text-align:right;padding:4px 6px;">Avg Proj</th>
+          <th style="text-align:right;padding:4px 6px;">Avg Actual</th>
+          <th style="text-align:right;padding:4px 6px;">Avg Error</th>
+        </tr></thead>
+        <tbody>
+          {% for sp, types in pa_groups.items() %}
+          {% if sp %}
+          <tr data-sport-header="{{ sp }}"><td colspan="6" style="padding:10px 0 3px;font-weight:700;color:var(--blue);font-size:0.7rem;text-transform:uppercase;letter-spacing:0.04em;">{{ sp }}</td></tr>
+          {% endif %}
+          {% for pt, stats in types.items() %}
+          {% set hst = (pa.hist_by_sport_type or {}).get(sp, {}).get(pt) if sp else pa.hist_by_type.get(pt, {}) %}
+          {% set hst = hst or {} %}
+          <tr style="border-top:1px solid var(--border);" data-sport="{{ sp }}" data-prop-type="{{ pt }}" data-type-total="{{ hst.get('total', 0) }}" data-type-hits="{{ hst.get('hits', 0) }}">
+            <td style="padding:5px 0;">{{ pt.replace(" Over (1+)", "").replace(" Over", "") }}</td>
+            <td style="text-align:right;padding:5px 6px;color:var(--muted);">{{ stats.total }}</td>
+            <td style="text-align:right;padding:5px 6px;font-weight:600;color:{% if stats.hit_rate and stats.hit_rate >= 55 %}var(--green){% elif stats.hit_rate and stats.hit_rate >= 45 %}var(--yellow){% else %}var(--red){% endif %};">{% if stats.hit_rate is not none %}{{ stats.hit_rate }}%{% else %}—{% endif %}</td>
+            <td style="text-align:right;padding:5px 6px;color:var(--muted);">{{ stats.avg_proj if stats.avg_proj is not none else "—" }}</td>
+            <td style="text-align:right;padding:5px 6px;color:var(--muted);">{{ stats.avg_actual if stats.avg_actual is not none else "—" }}</td>
+            <td style="text-align:right;padding:5px 6px;font-weight:600;color:{% if stats.avg_err and stats.avg_err > 0 %}var(--green){% elif stats.avg_err and stats.avg_err < -1 %}var(--red){% else %}var(--muted){% endif %};">{% if stats.avg_err is not none %}{{ "%+.1f"|format(stats.avg_err) }}{% else %}—{% endif %}</td>
+          </tr>
+          {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+      {% if pa.by_conf %}
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        {% for conf, stats in pa.by_conf.items() %}
+        {% set hsc = pa.hist_by_conf.get(conf, {}) %}
+        <div style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;" data-conf="{{ conf }}" data-conf-total="{{ hsc.get('total', 0) }}" data-conf-hits="{{ hsc.get('hits', 0) }}" data-conf-misses="{{ hsc.get('misses', 0) }}">
+          <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:4px;">{{ conf }} confidence</div>
+          <div class="conf-hit-rate" style="font-size:1.1rem;font-weight:700;color:{% if stats.hit_rate and stats.hit_rate >= 55 %}var(--green){% elif stats.hit_rate and stats.hit_rate >= 45 %}var(--yellow){% else %}var(--red){% endif %};">{% if stats.hit_rate is not none %}{{ stats.hit_rate }}%{% else %}—{% endif %}</div>
+          <div class="conf-count" style="font-size:0.72rem;color:var(--muted);">{{ stats.hits }}H / {{ stats.misses }}M ({{ stats.total }} settled)</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {# Always rendered: a league with no history yet (NHL/NFL on Dec 1 2026)
+         needs a container for the live updater to add its tile to. #}
+      <div id="pa-by-league{{ sfx }}" style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px;{% if not pa.by_sport %}display:none;{% endif %}">
+        <div style="font-size:0.72rem;font-weight:600;text-transform:uppercase;color:var(--muted);letter-spacing:0.05em;margin-bottom:10px;">By League</div>
+        <div id="pa-sport-tiles{{ sfx }}" style="display:flex;gap:10px;flex-wrap:wrap;">
+          {% for sp, stats in (pa.by_sport or {}).items() %}
+          {% set hsp = pa.hist_by_sport.get(sp, {}) %}
+          <div id="pa-sport-{{ sp }}{{ sfx }}" style="flex:1;min-width:130px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;"
+               data-sport="{{ sp }}" data-hist-sport-total="{{ hsp.get('total', 0) }}" data-hist-sport-hits="{{ hsp.get('hits', 0) }}">
+            <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:4px;">{{ sp }}</div>
+            <div class="sport-hit-rate" style="font-size:1.05rem;font-weight:700;color:{% if stats.hit_rate and stats.hit_rate >= 55 %}var(--green){% elif stats.hit_rate and stats.hit_rate >= 45 %}var(--yellow){% else %}var(--red){% endif %};">{% if stats.hit_rate is not none %}{{ stats.hit_rate }}%{% else %}—{% endif %}</div>
+            <div class="sport-count" style="font-size:0.72rem;color:var(--muted);">{{ stats.hits }}H / {{ stats.misses }}M ({{ stats.total }} settled)</div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% if pcd and pcd.has_data %}
+      <details id="sect-prop-hr-chart{{ sfx }}" style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">
+        <summary style="font-size:0.72rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--teal);cursor:pointer;list-style:none;padding:4px 0;">
+          ▶ Hit Rate Trend (<span id="prop-chart-count{{ sfx }}">{{ pcd.total }}</span> settled props)
+        </summary>
+        <svg id="svg-prop-hr{{ sfx }}" viewBox="0 0 {{ pcd.svg_w }} {{ pcd.svg_h }}" style="width:100%;display:block;overflow:visible;margin-top:10px;" xmlns="http://www.w3.org/2000/svg">
+          {% if pcd.ref50_y is defined %}<line x1="{{ pcd.pad_l }}" y1="{{ pcd.ref50_y }}" x2="{{ pcd.svg_w - 12 }}" y2="{{ pcd.ref50_y }}" stroke="#2d3148" stroke-width="1" stroke-dasharray="3,3"/>{% endif %}
+          {% if pcd.wr_points %}<polyline points="{{ pcd.wr_points }}" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>{% endif %}
+          {% for lbl in pcd.wr_y_labels %}<text x="{{ pcd.pad_l - 4 }}" y="{{ lbl.y + 4 }}" text-anchor="end" font-size="9" fill="#94a3b8">{{ lbl.val }}</text>{% endfor %}
+          {% for lbl in pcd.x_labels %}<text x="{{ lbl.x }}" y="{{ pcd.svg_h - 4 }}" text-anchor="middle" font-size="9" fill="#94a3b8">{{ lbl.val }}</text>{% endfor %}
+        </svg>
+        <script id="prop-hist-data{{ sfx }}" type="application/json">{{ pcd.hist_records_json | safe }}</script>
+      </details>
+      {% endif %}
+    </div>
+{% endmacro %}
+{#- Alt Lines Performance card, one per Analytics period (Dec 10 2026).
+    Shown alt lines only, graded from state/alt_log/. Price = the ask when the
+    line first appeared on the card; $ = a flat $25 buy, before fees.
+    Baselines exclude today; the live updater adds today's finished alt
+    cards to every period with live=1. -#}
+{% macro alt_perf_card(v, sfx, live) %}
+{%- set a = v.all -%}
+{%- macro _pct(x) -%}{% if x is not none %}{{ x }}%{% else %}—{% endif %}{%- endmacro -%}
+{%- macro _pp(x) -%}{% if x is not none %}{{ "%+.1f"|format(x) }} pts{% else %}—{% endif %}{%- endmacro -%}
+{%- macro _usd(x) -%}{% if x > 0.004 %}+${{ "%.2f"|format(x) }}{% elif x < -0.004 %}−${{ "%.2f"|format(-x) }}{% else %}$0.00{% endif %}{%- endmacro -%}
+{%- macro _col(x) -%}{% if x is none %}var(--muted){% elif x > 0 %}var(--green){% elif x < -2 %}var(--red){% else %}var(--yellow){% endif %}{%- endmacro -%}
+<div class="card alt-perf-card" id="alt-perf-card{{ sfx }}" data-alt-live="{{ 1 if live else 0 }}"
+     data-hist-n="{{ a.n }}" data-hist-wins="{{ a.wins }}" data-hist-sum-price="{{ a.sum_price }}" data-hist-pnl="{{ a.pnl_sum }}">
+  <div class="stats-grid" style="margin-bottom:12px;">
+    <div class="stat-box"><div class="stat-label">Graded</div><div class="stat-value blue" data-ap="n">{{ a.n }}</div></div>
+    <div class="stat-box"><div class="stat-label">Win Rate</div><div class="stat-value teal" data-ap="win_rate">{{ _pct(a.win_rate) }}</div></div>
+    <div class="stat-box"><div class="stat-label">Mean Price</div><div class="stat-value" data-ap="mean_price">{{ _pct(a.mean_price) }}</div></div>
+    <div class="stat-box"><div class="stat-label">Beat the Price By</div><div class="stat-value" data-ap="edge" style="color:{{ _col(a.edge_pp) }};">{{ _pp(a.edge_pp) }}</div></div>
+    <div class="stat-box"><div class="stat-label">$25 Each</div><div class="stat-value" data-ap="pnl" style="color:{% if a.pnl > 0 %}var(--green){% elif a.pnl < 0 %}var(--red){% else %}var(--muted){% endif %};">{{ _usd(a.pnl) }}</div></div>
+  </div>
+  <div style="font-size:0.72rem;color:var(--muted);margin-bottom:10px;line-height:1.45;">
+    Win rate minus the mean price paid; positive means the lines beat what the market charged.
+    $25 each is a flat $25 buy at the price shown on the card, before fees.
+  </div>
+  {% for title, groups, attr in (("League", v.by_sport, "sport"), ("Market", v.by_market, "market")) %}
+  {% if groups %}
+  <table style="width:100%;border-collapse:collapse;font-size:0.78rem;margin-bottom:10px;">
+    <thead><tr style="color:var(--muted);text-transform:uppercase;font-size:0.68rem;letter-spacing:0.05em;">
+      <th style="text-align:left;padding:4px 0;">{{ title }}</th>
+      <th style="text-align:right;padding:4px 6px;">Graded</th>
+      <th style="text-align:right;padding:4px 6px;">W-L</th>
+      <th style="text-align:right;padding:4px 6px;">Win Rate</th>
+      <th style="text-align:right;padding:4px 6px;">Price</th>
+      <th style="text-align:right;padding:4px 6px;">$25 Each</th>
+    </tr></thead>
+    <tbody>
+      {% for key, g in groups.items() %}
+      <tr style="border-top:1px solid var(--border);" data-ap-{{ attr }}="{{ key }}"
+          data-hist-n="{{ g.n }}" data-hist-wins="{{ g.wins }}" data-hist-sum-price="{{ g.sum_price }}" data-hist-pnl="{{ g.pnl_sum }}">
+        <td style="padding:5px 0;font-weight:600;">{{ key }}</td>
+        <td style="text-align:right;padding:5px 6px;color:var(--muted);">{{ g.n }}</td>
+        <td style="text-align:right;padding:5px 6px;">{{ g.wins }}-{{ g.losses }}</td>
+        <td style="text-align:right;padding:5px 6px;">{{ _pct(g.win_rate) }}</td>
+        <td style="text-align:right;padding:5px 6px;color:var(--muted);">{{ _pct(g.mean_price) }}</td>
+        <td style="text-align:right;padding:5px 6px;font-weight:600;color:{% if g.pnl > 0 %}var(--green){% elif g.pnl < 0 %}var(--red){% else %}var(--muted){% endif %};">{{ _usd(g.pnl) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% endfor %}
 </div>
 {% endmacro %}
 {% macro prop_card(prop, badge_class, badge_label) %}
@@ -742,6 +890,11 @@
     .prop-game-line:empty { display: none; }
     .prop-live-chance { font-size: 0.8rem; margin-top: 4px; color: var(--muted); }
     .prop-jersey { margin-left: 6px; }   /* same size, weight and colour as the name (user, Dec 5) */
+    /* Analytics before/since switch (user, Dec 10 2026) */
+    .period-switch { display: flex; gap: 6px; margin: 8px 0 4px; flex-wrap: wrap; }
+    .period-switch button { flex: 1; min-width: 0; padding: 5px 8px; border-radius: 99px; border: 1px solid var(--border); background: var(--card2); color: var(--muted); font-size: 0.72rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .period-switch button.active { background: rgba(20,184,166,0.15); color: var(--teal); border-color: var(--teal); }
+    .period-note { font-size: 0.7rem; color: var(--muted); line-height: 1.4; margin: 0 0 8px; }
     .game-note-chip { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 10px; font-size: 0.7rem; font-weight: 600; color: var(--yellow); border: 1px solid var(--yellow); }   /* non-ordinary game (user, Dec 7) */
     .prop-role { margin-left: 6px; font-size: 0.72rem; font-weight: 400; color: var(--muted); }   /* Starter / Bench (user, Dec 7) */
     .prop-live-chance:empty { display: none; }
@@ -1716,95 +1869,37 @@
     <summary class="sec-label" style="cursor:pointer;list-style:none;display:flex;align-items:center;margin-top:16px;"><span class="det-arrow">▶</span>Props Model Accuracy
       <span id="prop-acc-live-badge" style="display:{{ 'inline-block' if pa.today_total > 0 else 'none' }};font-size:0.65rem;font-weight:600;padding:2px 7px;border-radius:99px;background:rgba(20,184,166,0.15);color:var(--teal);text-transform:none;letter-spacing:0;margin-left:8px;">● includes today</span>
     </summary>
-    <div class="card" id="prop-accuracy-card"
-         data-hist-total="{{ pa.hist_total }}"
-         data-hist-hits="{{ pa.hist_all.hits }}"
-         data-hist-sum-err="{{ ((pa.hist_all.avg_err or 0) * pa.hist_total) | round(2) }}">
-      <div class="stats-grid" style="margin-bottom:12px;">
-        <div class="stat-box"><div class="stat-label">Props Settled</div><div class="stat-value blue" id="pa-total">{{ pa.total }}</div></div>
-        <div class="stat-box"><div class="stat-label">Model Hit Rate</div>
-          <div class="stat-value {% if pa.all.hit_rate and pa.all.hit_rate >= 55 %}green{% elif pa.all.hit_rate and pa.all.hit_rate >= 45 %}yellow{% else %}red{% endif %}" id="pa-hit-rate">{{ pa.all.hit_rate }}%</div>
-        </div>
-        <div class="stat-box"><div class="stat-label">Avg Error</div>
-          <div class="stat-value {% if pa.all.avg_err and pa.all.avg_err > 0 %}green{% elif pa.all.avg_err and pa.all.avg_err < -1 %}red{% else %}teal{% endif %}" id="pa-avg-err">{% if pa.all.avg_err is not none %}{{ "%+.1f"|format(pa.all.avg_err) }}{% else %}—{% endif %}</div>
-        </div>
-      </div>
-      {% set pa_groups = pa.by_sport_type if pa.by_sport_type else {'': pa.by_type} %}
-      {% if pa_groups %}
-      <table style="width:100%;border-collapse:collapse;font-size:0.78rem;margin-bottom:12px;">
-        <thead><tr style="color:var(--muted);text-transform:uppercase;font-size:0.68rem;letter-spacing:0.05em;">
-          <th style="text-align:left;padding:4px 0;">Prop Type</th>
-          <th style="text-align:right;padding:4px 6px;">Settled</th>
-          <th style="text-align:right;padding:4px 6px;">Hit Rate</th>
-          <th style="text-align:right;padding:4px 6px;">Avg Proj</th>
-          <th style="text-align:right;padding:4px 6px;">Avg Actual</th>
-          <th style="text-align:right;padding:4px 6px;">Avg Error</th>
-        </tr></thead>
-        <tbody>
-          {% for sp, types in pa_groups.items() %}
-          {% if sp %}
-          <tr data-sport-header="{{ sp }}"><td colspan="6" style="padding:10px 0 3px;font-weight:700;color:var(--blue);font-size:0.7rem;text-transform:uppercase;letter-spacing:0.04em;">{{ sp }}</td></tr>
-          {% endif %}
-          {% for pt, stats in types.items() %}
-          {% set hst = (pa.hist_by_sport_type or {}).get(sp, {}).get(pt) if sp else pa.hist_by_type.get(pt, {}) %}
-          {% set hst = hst or {} %}
-          <tr style="border-top:1px solid var(--border);" data-sport="{{ sp }}" data-prop-type="{{ pt }}" data-type-total="{{ hst.get('total', 0) }}" data-type-hits="{{ hst.get('hits', 0) }}">
-            <td style="padding:5px 0;">{{ pt.replace(" Over (1+)", "").replace(" Over", "") }}</td>
-            <td style="text-align:right;padding:5px 6px;color:var(--muted);">{{ stats.total }}</td>
-            <td style="text-align:right;padding:5px 6px;font-weight:600;color:{% if stats.hit_rate and stats.hit_rate >= 55 %}var(--green){% elif stats.hit_rate and stats.hit_rate >= 45 %}var(--yellow){% else %}var(--red){% endif %};">{{ stats.hit_rate }}%</td>
-            <td style="text-align:right;padding:5px 6px;color:var(--muted);">{{ stats.avg_proj }}</td>
-            <td style="text-align:right;padding:5px 6px;color:var(--muted);">{{ stats.avg_actual }}</td>
-            <td style="text-align:right;padding:5px 6px;font-weight:600;color:{% if stats.avg_err and stats.avg_err > 0 %}var(--green){% elif stats.avg_err and stats.avg_err < -1 %}var(--red){% else %}var(--muted){% endif %};">{% if stats.avg_err is not none %}{{ "%+.1f"|format(stats.avg_err) }}{% else %}—{% endif %}</td>
-          </tr>
-          {% endfor %}
-          {% endfor %}
-        </tbody>
-      </table>
-      {% endif %}
-      {% if pa.by_conf %}
-      <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        {% for conf, stats in pa.by_conf.items() %}
-        {% set hsc = pa.hist_by_conf.get(conf, {}) %}
-        <div style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;" data-conf="{{ conf }}" data-conf-total="{{ hsc.get('total', 0) }}" data-conf-hits="{{ hsc.get('hits', 0) }}" data-conf-misses="{{ hsc.get('misses', 0) }}">
-          <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:4px;">{{ conf }} confidence</div>
-          <div class="conf-hit-rate" style="font-size:1.1rem;font-weight:700;color:{% if stats.hit_rate and stats.hit_rate >= 55 %}var(--green){% elif stats.hit_rate and stats.hit_rate >= 45 %}var(--yellow){% else %}var(--red){% endif %};">{{ stats.hit_rate }}%</div>
-          <div class="conf-count" style="font-size:0.72rem;color:var(--muted);">{{ stats.hits }}H / {{ stats.misses }}M ({{ stats.total }} settled)</div>
-        </div>
-        {% endfor %}
-      </div>
-      {% endif %}
-      {# Always rendered: a league with no history yet (NHL/NFL on Dec 1 2026)
-         needs a container for the live updater to add its tile to. #}
-      <div id="pa-by-league" style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px;{% if not report.prop_accuracy_by_sport %}display:none;{% endif %}">
-        <div style="font-size:0.72rem;font-weight:600;text-transform:uppercase;color:var(--muted);letter-spacing:0.05em;margin-bottom:10px;">By League</div>
-        <div id="pa-sport-tiles" style="display:flex;gap:10px;flex-wrap:wrap;">
-          {% for sp, stats in (report.prop_accuracy_by_sport or {}).items() %}
-          {% set hsp = pa.hist_by_sport.get(sp, {}) %}
-          <div id="pa-sport-{{ sp }}" style="flex:1;min-width:130px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;"
-               data-sport="{{ sp }}" data-hist-sport-total="{{ hsp.get('total', 0) }}" data-hist-sport-hits="{{ hsp.get('hits', 0) }}">
-            <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:4px;">{{ sp }}</div>
-            <div class="sport-hit-rate" style="font-size:1.05rem;font-weight:700;color:{% if stats.hit_rate and stats.hit_rate >= 55 %}var(--green){% elif stats.hit_rate and stats.hit_rate >= 45 %}var(--yellow){% else %}var(--red){% endif %};">{{ stats.hit_rate }}%</div>
-            <div class="sport-count" style="font-size:0.72rem;color:var(--muted);">{{ stats.hits }}H / {{ stats.misses }}M ({{ stats.total }} settled)</div>
-          </div>
-          {% endfor %}
-        </div>
-      </div>
-      {% set pcd = report.prop_chart_data %}
-      {% if pcd and pcd.has_data %}
-      <details id="sect-prop-hr-chart" style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">
-        <summary style="font-size:0.72rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--teal);cursor:pointer;list-style:none;padding:4px 0;">
-          ▶ Hit Rate Trend (<span id="prop-chart-count">{{ pcd.total }}</span> settled props)
-        </summary>
-        <svg id="svg-prop-hr" viewBox="0 0 {{ pcd.svg_w }} {{ pcd.svg_h }}" style="width:100%;display:block;overflow:visible;margin-top:10px;" xmlns="http://www.w3.org/2000/svg">
-          {% if pcd.ref50_y is defined %}<line x1="{{ pcd.pad_l }}" y1="{{ pcd.ref50_y }}" x2="{{ pcd.svg_w - 12 }}" y2="{{ pcd.ref50_y }}" stroke="#2d3148" stroke-width="1" stroke-dasharray="3,3"/>{% endif %}
-          {% if pcd.wr_points %}<polyline points="{{ pcd.wr_points }}" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>{% endif %}
-          {% for lbl in pcd.wr_y_labels %}<text x="{{ pcd.pad_l - 4 }}" y="{{ lbl.y + 4 }}" text-anchor="end" font-size="9" fill="#94a3b8">{{ lbl.val }}</text>{% endfor %}
-          {% for lbl in pcd.x_labels %}<text x="{{ lbl.x }}" y="{{ pcd.svg_h - 4 }}" text-anchor="middle" font-size="9" fill="#94a3b8">{{ lbl.val }}</text>{% endfor %}
-        </svg>
-        <script id="prop-hist-data" type="application/json">{{ pcd.hist_records_json | safe }}</script>
-      </details>
-      {% endif %}
+    {%- set pav = report.prop_accuracy_views or {} %}
+    {% if pav.get('before') and pav.get('since') %}
+    <div class="period-switch" data-period-group="pa" role="tablist">
+      <button type="button" data-period="all" class="active">All</button>
+      <button type="button" data-period="before">Before {{ pav.split_label }}</button>
+      <button type="button" data-period="since">Since {{ pav.split_label }}</button>
     </div>
+    <div class="period-note">Split on {{ pav.split_label }}, when props switched to the hit-rate selector. Before that, props were Overs on a projected number and recorded no price, so hit rates across the split are not like for like.</div>
+    {% endif %}
+    <div class="period-view" data-period-group="pa" data-period="all">{{ pa_card(pa, report.prop_chart_data, "", true) }}</div>
+    {% for _k in ('before', 'since') %}{% if pav.get(_k) %}
+    <div class="period-view" data-period-group="pa" data-period="{{ _k }}" style="display:none;">{{ pa_card(pav[_k].pa, pav[_k].chart, "-" ~ _k, pav[_k].live) }}</div>
+    {% endif %}{% endfor %}
+    </details>
+    {% endif %}
+
+    {%- set apv = (report.alt_perf or {}).get('views') or {} %}
+    {% if apv.get('all') %}
+    <details id="sect-alt-perf" open>
+    <summary class="sec-label" style="cursor:pointer;list-style:none;display:flex;align-items:center;margin-top:16px;"><span class="det-arrow">▶</span>Alt Lines Performance
+      <span id="alt-perf-live-badge" style="display:none;font-size:0.65rem;font-weight:600;padding:2px 7px;border-radius:99px;background:rgba(20,184,166,0.15);color:var(--teal);text-transform:none;letter-spacing:0;margin-left:8px;">● includes today</span>
+    </summary>
+    <div class="period-switch" data-period-group="alt" role="tablist">
+      <button type="button" data-period="all" class="active">All</button>
+      <button type="button" data-period="before">Before {{ report.alt_perf.split_label }}</button>
+      <button type="button" data-period="since">Since {{ report.alt_perf.split_label }}</button>
+    </div>
+    <div class="period-note">Split on {{ report.alt_perf.split_label }}, when alt lines switched from long shots ranked by growth to the most likely line up to 85¢. Tracking started Dec 7, 2026. Display and log only.</div>
+    {% for _k in ('all', 'before', 'since') %}
+    <div class="period-view" data-period-group="alt" data-period="{{ _k }}"{% if _k != 'all' %} style="display:none;"{% endif %}>{{ alt_perf_card(apv[_k], ('' if _k == 'all' else '-' ~ _k), apv[_k].live) }}</div>
+    {% endfor %}
     </details>
     {% endif %}
 

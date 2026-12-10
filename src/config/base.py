@@ -82,6 +82,14 @@ EXCHANGE_FEE_RATE: float = 0.02
 # nothing is staked on props; these numbers only gate which props appear.
 PROP_TARGET_STAKE: float = 25.0
 PROP_MIN_PROFIT: float = 4.0
+# Analytics before/since split dates (user, Dec 10 2026). FULL ISO dates on
+# purpose: every comparison is on "YYYY-MM-DD" strings, which order correctly
+# across a year change — never compare month/day alone.
+#   PROPS_ERA_START — the hit-rate selector + $4-on-$25 pay rule (Dec 2 2026).
+#   ALT_ERA_START   — alt lines ranked by probability, <= 85c (Dec 9 2026);
+#                     Dec 7-8 were the old growth-ranked long shots.
+PROPS_ERA_START: str = "2026-12-02"
+ALT_ERA_START: str = "2026-12-09"
 # ⚠️ QUARTER Kelly since Nov 27 2026 (was 0.50 = half Kelly).
 # Kelly sizes a bet off a KNOWN edge. Measured over 261 budget picks since
 # Oct 1 2026 the realised edge is -0.5pp vs the market (z=-0.15) with CLV

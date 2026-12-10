@@ -836,7 +836,8 @@ def _run_analytics(tmp_path, body):
     parts = ['var TODAY_DATE="2026-12-01";', consts,
              _re.search(r"var _PLOT_W = [^;]+;", src).group(0),
              _re.search(r"var _PLOT_H = [^;]+;", src).group(0)]
-    for fn in ("updatePropMarket", "updatePropAccuracy", "updatePropHitRateChart",
+    for fn in ("updatePropMarket", "updatePropAccuracy", "_updatePaCard", "updateAltPerf",
+               "updatePropHitRateChart",
                "_sx", "_sy", "_pts"):
         parts.append(_js_func(src, fn))
     dom = tmp_path / "dom.json"
