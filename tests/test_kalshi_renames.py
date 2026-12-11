@@ -88,14 +88,33 @@ class TestLiveFormats:
     def test_nfl_spread_and_moneyline_name_teams_DIFFERENTLY(self, idx):
         """Documents the inconsistency the ticker join exists to survive."""
         from src.data.kalshi_clv import SPORT_SERIES, build_index
+        from datetime import date, timedelta
+        # The most recent Sunday at least 2 days back (Dec 10 2026): a fixed
+        # date rots — by December Kalshi returned 1 of Oct 4's ~13 games, so
+        # the old pinned "2026-10-04" failed on Kalshi's archive, not on us.
+        # Off-season there is no recent Sunday slate and the test skips.
+        today = date.today()
+        sunday = today - timedelta(days=(today.weekday() + 1) % 7)
+        if (today - sunday).days < 2:
+            sunday -= timedelta(days=7)
         try:
-            n = build_index(sorted(set(SPORT_SERIES["NFL"].values())), {"2026-10-04"})
+            n = build_index(sorted(set(SPORT_SERIES["NFL"].values())), {sunday.isoformat()})
         except Exception as e:
             pytest.skip(f"network unavailable: {e}")
         ml = {str(m.get("yes_sub_title")) for m in n.get("KXNFLGAME", [])}
         sp = {str(m.get("yes_sub_title")) for m in n.get("KXNFLSPREAD", [])}
-        if not ml or not sp:
-            pytest.skip("no NFL markets listed for that date")
+        if len(ml) < 6 or not sp:
+            pytest.skip(f"no full NFL Sunday slate listed for {sunday}")
         # The ML book uses city-only tokens; if that ever stops being true the
-        # anchor itself is broken and every sport is affected.
-        assert any(t in ml for t in ("Philadelphia", "Los Angeles R", "Seattle"))
+        # anchor itself is broken and every sport is affected. Any Sunday's
+        # slate is checked against all 32 city tokens, not three named teams
+        # that may simply not have played that week.
+        cities = {
+            "Arizona", "Atlanta", "Baltimore", "Buffalo", "Carolina", "Chicago",
+            "Cincinnati", "Cleveland", "Dallas", "Denver", "Detroit", "Green Bay",
+            "Houston", "Indianapolis", "Jacksonville", "Kansas City", "Las Vegas",
+            "Los Angeles C", "Los Angeles R", "Miami", "Minnesota", "New England",
+            "New Orleans", "New York G", "New York J", "Philadelphia", "Pittsburgh",
+            "San Francisco", "Seattle", "Tampa Bay", "Tennessee", "Washington",
+        }
+        assert len(ml & cities) >= len(ml) * 0.9, sorted(ml - cities)
