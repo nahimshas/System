@@ -3132,13 +3132,17 @@ function toggleCtx(el) {
 
       var isDone = false;
       if (!tabLive) {
-        // Gray if every game card in the tab has a settled result.
-        // Exclude prop cards — they have data-home-team but never get data-live-result.
-        var gameCards = panel.querySelectorAll('[data-home-team]:not(.prop-card), .alloc-card[data-legs]');
+        // Gray if every card in the tab has a settled result. Prop cards
+        // count too (Dec 10 2026, user): they settle via data-prop-result
+        // (HIT/MISS/DNP, stamped only at the final), never data-live-result.
+        // Leaving them out kept a props-only tab (NFL Thursday) green
+        // forever after its game ended.
+        var gameCards = panel.querySelectorAll('[data-home-team], .alloc-card[data-legs]');
         var total = gameCards.length;
         var settled = 0;
         gameCards.forEach(function(c) {
-          if (c.getAttribute('data-live-result') || c.getAttribute('data-espn-done')) settled++;
+          if (c.getAttribute('data-live-result') || c.getAttribute('data-espn-done') ||
+              (c.classList.contains('prop-card') && c.getAttribute('data-prop-result'))) settled++;
         });
         if (total > 0 && settled === total) isDone = true;
       }
