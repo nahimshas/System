@@ -2861,6 +2861,26 @@
   // .period-switch[data-period-group=G] buttons show the matching
   // .period-view[data-period-group=G][data-period=P]; the choice is kept per
   // group across reloads.
+  // Every line chart gets its readout on load, not only after a live result
+  // lands: the trend charts redraw from their embedded history, and the
+  // non-live period views (Before ...) are drawn without today's cards.
+  function initChartScrubs() {
+    try { updateCharts([]); } catch (e) {}
+    document.querySelectorAll("[data-pa-card]").forEach(function (c) {
+      try {
+        updatePropHitRateChart(c.getAttribute("data-pa-sfx") || "",
+                               c.getAttribute("data-pa-live") !== "0");
+      } catch (e) {}
+    });
+    if (!document.querySelector("[data-pa-card]")) {
+      try { updatePropHitRateChart(""); } catch (e) {}
+    }
+  }
+  // Deferred: the chart canvas constants (_SVG_W ...) are assigned further
+  // down this script, so run only after the whole script has executed.
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initChartScrubs);
+  else setTimeout(initChartScrubs, 0);
+
   (function initPeriodSwitches() {
     function show(group, period) {
       var views = document.querySelectorAll('.period-view[data-period-group="' + group + '"]');
@@ -2887,8 +2907,9 @@
     });
   })();
 
-  function updatePropHitRateChart(sfx) {
+  function updatePropHitRateChart(sfx, includeToday) {
     sfx = sfx || "";
+    if (includeToday === undefined) includeToday = true;
     var svg = document.getElementById("svg-prop-hr" + sfx);
     if (!svg) return;
 
@@ -2901,7 +2922,7 @@
 
     // Build today's settled props from live prop cards
     var todayRecords = [];
-    document.querySelectorAll(".prop-card[data-prop-result]").forEach(function(card) {
+    if (includeToday) document.querySelectorAll(".prop-card[data-prop-result]").forEach(function(card) {
       if (card.getAttribute("data-prop-result") === "DNP") return;  // exclude DNPs from chart
       todayRecords.push({
         date: TODAY_DATE,
@@ -2918,7 +2939,8 @@
     for (var i = MIN_SHOW - 1; i < allRecords.length; i++) {
       var slice = allRecords.slice(Math.max(0, i - WINDOW + 1), i + 1);
       var hits  = slice.filter(function(r) { return r.hit; }).length;
-      wrSeries.push({ i: i, rate: Math.round(hits / slice.length * 1000) / 10 });
+      wrSeries.push({ i: i, rate: Math.round(hits / slice.length * 1000) / 10,
+                      date: allRecords[i].date, hits: hits, of: slice.length });
     }
     if (!wrSeries.length) return;
 
@@ -2953,6 +2975,11 @@
     });
 
     svg.innerHTML = html;
+    attachChartScrub(svg, wrSeries.map(function (p, k) {
+      return { x: coords[k][0], y: coords[k][1],
+               text: _fmtChartDate(p.date) + " · " + Math.round(p.rate) + "% (" +
+                     p.hits + " of last " + p.of + ")" };
+    }));
 
     // Update count in the summary label
     var cntEl = document.getElementById("prop-chart-count" + sfx);
@@ -2975,6 +3002,71 @@
   }
   function _pts(coords) {
     return coords.map(function (c) { return c[0].toFixed(1) + "," + c[1].toFixed(1); }).join(" ");
+  }
+
+  // ── Touch / hover readout on line charts (Dec 10 2026, user request) ──
+  // Touch or drag across a chart: a vertical line + dot snap to the nearest
+  // point and a label gives its date and value. Mouse: follows the pointer.
+  // touch-action pan-y keeps vertical page scrolling working on the phone.
+  // `pts` = [{x, y, text}] in the SVG's viewBox coordinates, sorted by x.
+  var _MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  function _fmtChartDate(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+    return m ? _MON[parseInt(m[2], 10) - 1] + " " + parseInt(m[3], 10) + ", " + m[1] : "";
+  }
+  function _hideScrub(svg) {
+    var g = svg.querySelector("g.chart-scrub");
+    if (g) g.parentNode.removeChild(g);
+  }
+  function _showScrub(svg, clientX) {
+    var p = svg._scrubPts;
+    if (!p || !p.length) return;
+    var r = svg.getBoundingClientRect();
+    var vb = svg.viewBox && svg.viewBox.baseVal;
+    if (!r.width || !vb || !vb.width) return;
+    var x = (clientX - r.left) / r.width * vb.width + vb.x;
+    var lo = 0, hi = p.length - 1;
+    while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (p[mid].x < x) lo = mid; else hi = mid; }
+    var pt = Math.abs(p[lo].x - x) <= Math.abs(p[hi].x - x) ? p[lo] : p[hi];
+    _hideScrub(svg);
+    var NS = "http://www.w3.org/2000/svg";
+    var g = document.createElementNS(NS, "g");
+    g.setAttribute("class", "chart-scrub");
+    g.setAttribute("pointer-events", "none");
+    var w = Math.max(48, String(pt.text).length * 6.3 + 14);
+    var right = pt.x < (_PAD_L + _PLOT_W / 2);
+    var bx = right ? pt.x + 6 : pt.x - 6 - w;
+    bx = Math.max(_PAD_L, Math.min(bx, _SVG_W - _PAD_R - w));
+    var by = pt.y - 28 < 0 ? pt.y + 8 : pt.y - 28;
+    g.innerHTML =
+      '<line x1="' + pt.x.toFixed(1) + '" y1="' + _PAD_T + '" x2="' + pt.x.toFixed(1) +
+        '" y2="' + (_SVG_H - _PAD_B) + '" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2,2"/>' +
+      '<circle cx="' + pt.x.toFixed(1) + '" cy="' + pt.y.toFixed(1) + '" r="3.5" fill="#e2e8f0" stroke="#0f172a" stroke-width="1"/>' +
+      '<rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + w.toFixed(1) +
+        '" height="20" rx="4" fill="#0f172a" stroke="#334155" stroke-width="1"/>' +
+      '<text x="' + (bx + 7).toFixed(1) + '" y="' + (by + 14).toFixed(1) +
+        '" font-size="11" font-weight="600" fill="#e2e8f0"></text>';
+    g.querySelector("text").textContent = pt.text;
+    svg.appendChild(g);
+  }
+  function attachChartScrub(svg, pts) {
+    if (!svg) return;
+    svg._scrubPts = pts || [];
+    if (svg._scrubBound) { _hideScrub(svg); return; }
+    svg._scrubBound = true;
+    svg.style.touchAction = "pan-y";
+    svg.style.cursor = "crosshair";
+    svg.addEventListener("pointerdown", function (e) { _showScrub(svg, e.clientX); });
+    svg.addEventListener("pointermove", function (e) {
+      if (e.pointerType === "mouse" || e.buttons) _showScrub(svg, e.clientX);
+    });
+    svg.addEventListener("pointerleave", function (e) {
+      if (e.pointerType === "mouse") _hideScrub(svg);
+    });
+    // Touch: the readout stays after lifting the finger until a tap elsewhere.
+    document.addEventListener("pointerdown", function (e) {
+      if (!svg.contains(e.target)) _hideScrub(svg);
+    });
   }
 
   function updateCharts(liveRecords) {
@@ -3039,7 +3131,14 @@
     });
 
     var pnlSvg = document.getElementById("svg-pnl");
-    if (pnlSvg) pnlSvg.innerHTML = pnlHtml;
+    if (pnlSvg) {
+      pnlSvg.innerHTML = pnlHtml;
+      attachChartScrub(pnlSvg, pnlSeries.map(function (p, k) {
+        return { x: pnlCoords[k][0], y: pnlCoords[k][1],
+                 text: _fmtChartDate(p.date) + " · " + (p.cum >= 0 ? "+$" : "-$") +
+                       Math.abs(p.cum).toFixed(2) };
+      }));
+    }
 
     var pnlHeader = document.getElementById("chart-pnl-total");
     if (pnlHeader) {
@@ -3054,8 +3153,10 @@
       var win = settled.slice(Math.max(0, i - WINDOW + 1), i + 1);
       var dec = win.filter(function (r) { return r.result === "WON" || r.result === "LOST"; });
       if (!dec.length) continue;
-      var rate = dec.filter(function (r) { return r.result === "WON"; }).length / dec.length * 100;
-      wrSeries.push({ i: i, rate: Math.round(rate * 10) / 10 });
+      var wonN = dec.filter(function (r) { return r.result === "WON"; }).length;
+      var rate = wonN / dec.length * 100;
+      wrSeries.push({ i: i, rate: Math.round(rate * 10) / 10, date: settled[i].date,
+                      won: wonN, of: dec.length });
     }
     var wrSvg = document.getElementById("svg-wr");
     var wrLabel = document.getElementById("chart-wr-label");
@@ -3080,6 +3181,11 @@
           '" text-anchor="middle" font-size="9" fill="#94a3b8">' + l.val + '</text>';
       });
       wrSvg.innerHTML = wrHtml;
+      attachChartScrub(wrSvg, wrSeries.map(function (p, k) {
+        return { x: wrCoords[k][0], y: wrCoords[k][1],
+                 text: _fmtChartDate(p.date) + " · " + Math.round(p.rate) + "% (" +
+                       p.won + " of last " + p.of + ")" };
+      }));
       wrSvg.style.display = "block";
       if (wrLabel) wrLabel.style.display = "block";
     }
