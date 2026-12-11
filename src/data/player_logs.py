@@ -71,6 +71,11 @@ STAT_COLUMNS: Dict[str, Dict[str, Any]] = {
         "receptions":       "receptions",
         "receiving_yards":  "receivingYards",
         "rushing_yards":    "rushingYards",
+        # Carries / touches (Dec 10 2026): never a Kalshi prop. They are the
+        # CHUNKS yardage arrives in, read by the card's live hit chance
+        # (prop_matchup.YARDAGE_UNITS). Column names verified on a live log.
+        "rushing_attempts": "rushingAttempts",
+        "touches":          ("rushingAttempts", "receptions"),
         # Kalshi KXNFLRRYDS: "rushing and receiving yards combined".
         "rush_rec_yards":   ("rushingYards", "receivingYards"),
         # ⚠️ NOT passingTouchdowns. Kalshi KXNFLTD resolves on whether the

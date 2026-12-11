@@ -90,6 +90,14 @@ TEAM_SCORING_STATS = {
     "MLB": {"hits", "total_bases", "home_runs", "rbi", "runs"},
 }
 _QB_ONLY_SKIP = {"rushing_yards", "rush_rec_yards"}
+#: Yardage stat -> the per-game count of the chunks it arrives in (catches,
+#: carries, completions). Read only by the card's live hit chance.
+YARDAGE_UNITS = {
+    "receiving_yards": "receptions",
+    "rushing_yards":   "rushing_attempts",
+    "passing_yards":   "completions",
+    "rush_rec_yards":  "touches",
+}
 #: |ratio - 1| below this reads as "about usual" on the card.
 TEAM_SCORING_NOTABLE = 0.03
 
@@ -627,6 +635,21 @@ def _features(sport, log, row, game, is_home, opp_id, player_team, opponent,
             [(g.get("vals") or {}).get(stat) for g in games]
         f["record_vals"] = [int(v) if float(v).is_integer() else round(float(v), 1)
                             for v in _rv if v is not None]
+    except Exception:
+        pass
+    # The CHUNKS a yardage stat arrives in, per game, aligned with
+    # record_vals (Dec 10 2026, user request). Yards come by the catch or the
+    # carry, not one at a time: thinning 42 yards as 42 independent coin flips
+    # read Mack Hollins at 91% to find 5 more yards at halftime (1 catch on 3
+    # targets) while Kalshi said 65%. The live chance thins these units
+    # instead. Display only; absent for every non-yardage stat.
+    try:
+        _ustat = YARDAGE_UNITS.get(stat)
+        if _ustat and f.get("record_vals") and hasattr(log, "series"):
+            _yv = [v for v in log.series(stat) if v is not None]
+            _uv = list(log.series(_ustat))
+            if len(_uv) == len(_yv) == len(f["record_vals"]):
+                f["record_units"] = [max(0, int(round(float(u)))) for u in _uv]
     except Exception:
         pass
 

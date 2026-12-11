@@ -274,7 +274,8 @@
      data-edge-pct="{{ prop.edge_pct }}"
      {%- set _rv = (prop.matchup.record_vals if prop.matchup is defined and prop.matchup and prop.matchup.record_vals is defined else none) %}
      {%- if not _rv and prop.matchup is defined and prop.matchup and prop.matchup.last10_vals is defined %}{% set _rv = prop.matchup.last10_vals %}{% endif %}
-     {%- if _rv %} data-record-vals="{{ _rv | tojson | forceescape }}"{% endif %}>
+     {%- if _rv %} data-record-vals="{{ _rv | tojson | forceescape }}"{% endif %}
+     {%- if prop.matchup is defined and prop.matchup and prop.matchup.record_units is defined and prop.matchup.record_units and prop.matchup.record_vals is defined and prop.matchup.record_units|length == prop.matchup.record_vals|length %} data-record-units="{{ prop.matchup.record_units | tojson | forceescape }}"{% endif %}>
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick">{% if prop.display_rank %}<span class="prop-rank" title="Rank among today's {{ prop.sport }} props">#{{ prop.display_rank }}</span>{% endif %}{{ prop.player }}{% if prop.jersey or prop.position %}<span class="prop-jersey">{% if prop.jersey %}#{{ prop.jersey }}{% endif %}{% if prop.jersey and prop.position %}•{% endif %}{{ prop.position or '' }}</span>{% endif %}{% if prop.role %}<span class="prop-role">{{ prop.role }}</span>{% endif %}</div>

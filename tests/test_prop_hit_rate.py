@@ -1444,3 +1444,42 @@ class TestMatchupTieBreak:
         from src.models import prop_hit_rate
         src = inspect.getsource(prop_hit_rate.select_props)
         assert src.index("_compute_matchup(") < src.index("ranked = sorted(")
+
+
+class TestYardageChunks:
+    """Dec 10 2026: yards arrive by the catch/carry, not one at a time.
+
+    Mack Hollins 10+ receiving yards, halftime, 5 yards on 1 catch: thinning
+    yards one by one read 91% while Kalshi traded 65%.
+    """
+    FNS = ("gameFracRemaining", "_binomAtLeast", "_chunkAtLeast",
+           "propLiveChance", "propLiveAnchored")
+    V = "[42,32,48,36,53,87,18,51]"
+    U = "[5,3,5,3,3,6,2,4]"
+
+    def test_hollins_halftime_drops_and_tipoff_unchanged(self):
+        body = (f"var v={self.V},u={self.U};"
+                "console.log(JSON.stringify([propLiveAnchored(5,10,'Yes',v,0.5,0.83,u),"
+                "propLiveAnchored(5,10,'Yes',v,0.5,0.83),"
+                "propLiveAnchored(0,10,'Yes',v,1,0.83,u), propLiveChance(0,10,'Yes',v,1,u)]))")
+        r = _run_js_fns(self.FNS, body)
+        assert r[1] > 0.9                    # the old yard-by-yard reading
+        assert 0.7 < r[0] < 0.85             # by the catch: much lower
+        assert abs(r[2] - 0.83) < 1e-9       # kickoff still = price paid
+        assert abs(r[3] - 8 / 9) < 1e-9      # and = the card's h/(n+1)
+
+    def test_mismatched_units_fall_back(self):
+        body = (f"var v={self.V};"
+                "console.log(JSON.stringify([propLiveChance(5,10,'Yes',v,0.5,[1,2]),"
+                "propLiveChance(5,10,'Yes',v,0.5)]))")
+        r = _run_js_fns(self.FNS, body)
+        assert abs(r[0] - r[1]) < 1e-12
+
+    def test_record_units_stamped_for_yardage_only(self):
+        from src.models import prop_matchup as pm
+        assert pm.YARDAGE_UNITS["receiving_yards"] == "receptions"
+        assert pm.YARDAGE_UNITS["rushing_yards"] == "rushing_attempts"
+        assert "points" not in pm.YARDAGE_UNITS
+        from src.data import player_logs as pl
+        for unit in pm.YARDAGE_UNITS.values():
+            assert unit in pl.STAT_COLUMNS["NFL"]

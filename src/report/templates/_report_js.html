@@ -3894,14 +3894,43 @@
   // (f = 1, nothing yet) this is EXACTLY the card's h/(n+1).
   // ⚠️ Knows nothing about foul trouble, injuries or a blowout benching —
   // Kalshi's live price does. Display only.
-  function propLiveChance(current, marketLine, side, vals, f) {
+  // Yardage arrives in CHUNKS (Dec 10 2026, user request). With `units`
+  // (catches / carries / completions per past game, aligned with vals) a
+  // game's yards are thinned by the chunk, not the yard: u chunks of v/u
+  // yards each, and the bet needs ceil(k / (v/u)) of them in the time left.
+  // Thinning yards one at a time read Mack Hollins at 91% to find 5 more
+  // yards at halftime (1 catch on 3 targets) while Kalshi said 65%.
+  function _chunkAtLeast(v, u, f, k) {
+    if (k <= 0) return 1;
+    if (!(u > 0) || !(v > 0)) return 0;
+    return _binomAtLeast(u, f, Math.ceil(k / (v / u) - 1e-9));
+  }
+  function propLiveChance(current, marketLine, side, vals, f, units) {
     if (!vals || !vals.length || f === null || f === undefined) return null;
     var thr = Math.ceil(marketLine - 1e-9);
     var k = thr - current;            // still needed for the Yes
-    var s = 0;
+    var useU = units && units.length === vals.length;
+    var s = 0, sumV = 0, sumU = 0;
     for (var i = 0; i < vals.length; i++) {
       var v = Math.max(0, Math.round(vals[i]));
-      s += _binomAtLeast(v, f, k);
+      if (useU) {
+        var u = Math.max(0, Math.round(units[i]));
+        s += _chunkAtLeast(v, u, f, k);
+        sumV += v; sumU += u;
+      } else {
+        s += _binomAtLeast(v, f, k);
+      }
+    }
+    if (useU && sumU > 0 && sumV > 0) {
+      // The imagined game, in chunks of his average size.
+      var ypu = sumV / sumU;
+      var imag = function (yds) {
+        return _chunkAtLeast(yds, Math.max(1, Math.round(yds / ypu)), f, k);
+      };
+      var pYesU = (s + imag(Math.max(0, thr - 1))) / (vals.length + 1);
+      var pNoU  = (vals.length - s + 1 - imag(thr)) / (vals.length + 1);
+      if (side === "No") return k <= 0 ? 0 : pNoU;
+      return k <= 0 ? 1 : pYesU;
     }
     // The "+1 imagined miss" is a game too, so it thins with the clock like
     // the real ones (Dec 3 2026). For a Yes it is a game that finished one
@@ -3920,11 +3949,11 @@
   // log-odds amount our replay moves from its own tip-off value. So the start
   // matches the market and the movement comes from his record + the clock.
   // Decided bets (0/1) stay decided. No usable price -> the raw replay.
-  function propLiveAnchored(current, marketLine, side, vals, f, price) {
-    var p = propLiveChance(current, marketLine, side, vals, f);
+  function propLiveAnchored(current, marketLine, side, vals, f, price, units) {
+    var p = propLiveChance(current, marketLine, side, vals, f, units);
     if (p === null || p <= 0 || p >= 1) return p;
     if (!(price > 0 && price < 1)) return p;
-    var p0 = propLiveChance(0, marketLine, side, vals, 1);
+    var p0 = propLiveChance(0, marketLine, side, vals, 1, units);
     if (p0 === null || p0 <= 0 || p0 >= 1) return price;
     var lg = function (x) { return Math.log(x / (1 - x)); };
     var z = lg(p) - lg(p0) + lg(price);
@@ -3961,8 +3990,11 @@
     if (cur === null || !raw) return;
     var vals; try { vals = JSON.parse(raw); } catch (e) { return; }
     var price = parseFloat(card.getAttribute("data-prop-price") || "");
+    var units = null;
+    var rawU = card.getAttribute("data-record-units");
+    if (rawU) { try { units = JSON.parse(rawU); } catch (e) { units = null; } }
     var p = propLiveAnchored(parseFloat(cur), marketLine, side, vals,
-                             gameFracRemaining(ev), price);
+                             gameFracRemaining(ev), price, units);
     if (p === null) return;
     var pct = Math.round(p * 100);
     // Same look as the game cards' probHtml(): coloured % + bar, same
