@@ -6239,7 +6239,7 @@
         
         <div style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;">
           <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:3px;">Last Run</div>
-          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 10, 2026 at 11:13 PM PST</div>
+          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 10, 2026 at 11:22 PM PST</div>
         </div>
         
       </div>
@@ -6878,15 +6878,25 @@ window._reportDate = "2026-12-10";
     el.style.display      = "";   // clear inline display so CSS class controls visibility
   }
 
+  // A touch that starts on a line chart belongs to the chart's readout
+  // (Dec 10 2026, user): sideways drags scrub the chart, never the tabs.
+  function _onChart(e) {
+    var t = e.target;
+    return !!(t && t.closest && t.closest(".chart-scrubbable"));
+  }
+  var swOnChart = false;
+
   content.addEventListener("touchstart", function(e) {
     swStartX = e.touches[0].clientX;
     swStartY = e.touches[0].clientY;
     var act = content.querySelector(".spa-tab.active");
     swStartScroll = act ? act.scrollTop : 0;
     swActive = false; swCur = null; swNxt = null;
+    swOnChart = _onChart(e);
   }, { passive: true });
 
   content.addEventListener("touchmove", function(e) {
+    if (swOnChart) return;
     var dx = e.touches[0].clientX - swStartX;
     var dy = e.touches[0].clientY - swStartY;
     if (ptrActive && dy > Math.abs(dx)) return;
@@ -6970,7 +6980,7 @@ window._reportDate = "2026-12-10";
 
   content.addEventListener("touchstart", function (e) {
     var active = content.querySelector(".spa-tab.active");
-    if (active && active.scrollTop === 0) {
+    if (active && active.scrollTop === 0 && !_onChart(e)) {
       ptrStartY = e.touches[0].clientY;
       ptrActive = true;
     } else {
@@ -10362,6 +10372,8 @@ function toggleCtx(el) {
     svg._scrubPts = pts || [];
     if (svg._scrubBound) { _hideScrub(svg); return; }
     svg._scrubBound = true;
+    // The tab-swipe and pull-to-refresh handlers skip touches on this class.
+    svg.classList.add("chart-scrubbable");
     svg.style.touchAction = "pan-y";
     svg.style.cursor = "crosshair";
     svg.addEventListener("pointerdown", function (e) { _showScrub(svg, e.clientX); });
