@@ -3054,6 +3054,8 @@
     svg._scrubPts = pts || [];
     if (svg._scrubBound) { _hideScrub(svg); return; }
     svg._scrubBound = true;
+    // The tab-swipe and pull-to-refresh handlers skip touches on this class.
+    svg.classList.add("chart-scrubbable");
     svg.style.touchAction = "pan-y";
     svg.style.cursor = "crosshair";
     svg.addEventListener("pointerdown", function (e) { _showScrub(svg, e.clientX); });
