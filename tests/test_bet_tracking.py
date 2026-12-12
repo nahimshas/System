@@ -322,3 +322,26 @@ class TestWiring:
         js = (ROOT / _JS_PATH).read_text()
         fn = js[js.index("window.__trackInfo = function"):js.index("// ── Apply live state to a parlay card")]
         assert "ESPN[sport]" in fn and not re.search(r'"(NBA|NHL|NFL|MLB)"', fn)
+
+
+class TestTrackingTab:
+    """Dec 12 2026 (user): a TRACKING tab that appears while anything is
+    checked, disappears when nothing is, sorted earliest start first."""
+
+    page = (ROOT / "src/report/templates/report_spa.html").read_text()
+
+    def test_tab_is_automatic_not_a_pref(self):
+        assert '{ key:"tracking"' in self.page
+        assert "if (AUTO_TABS[m.key]) return AUTO_TABS[m.key]();" in self.page
+        assert "if (AUTO_TABS[m.key]) return;          // Tracking shows itself" in self.page
+
+    def test_copies_never_count_twice(self):
+        """Every tally finds cards by data-* attributes on the card itself, so
+        the display copies must carry none — or Today's profit, prop accuracy
+        and the alt-line record would count a tracked bet twice."""
+        fn = self.page[self.page.index("function displayCopy"):self.page.index("function placeholderCard")]
+        assert "a.name.indexOf('data-') === 0" in fn and "removeAttribute" in fn
+
+    def test_sorted_by_start_time(self):
+        fn = self.page[self.page.index("function renderTrackingTab"):self.page.index("function afterTrackChange")]
+        assert "Date.parse(a.commence)" in fn and "Date.parse(b.commence)" in fn
