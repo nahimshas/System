@@ -386,18 +386,20 @@ export function stepProp(bet, st, g, stat, nowMs) {
   if (g.state === 'in') {
     const cur = stat === null ? 0 : stat;
     if (!st.phase || st.phase === 'pre') {
-      // First time we see this game live. If we were watching before tip-off
-      // this is the start; if the bet was checked mid-game, start quietly
-      // from the current number so the first push is a real change.
-      if (st.phase === 'pre') {
-        push(`${em} ${label}`, `Game started · ${scoreLine(g)}`);
-      }
+      // First time we see this game live. Watching since before the start:
+      // push the start, then fall through so an early stat is reported too.
+      // Checked mid-game: start quietly from the current number so the first
+      // push is a real change (and an already-decided prop stays quiet).
+      const wasPre = st.phase === 'pre';
       st.phase = 'live';
-      st.last = cur;
-      if (st.phase === 'live' && !reversible && cur >= rung && msgs.length === 0) {
-        st.done = true;     // already decided before we were asked to watch
+      if (wasPre) {
+        push(`${em} ${label}`, `Game started · ${scoreLine(g)}`);
+        st.last = 0;
+      } else {
+        st.last = cur;
+        if (!reversible && cur >= rung) st.done = true;
+        return { state: st, msgs };
       }
-      return { state: st, msgs };
     }
     if (cur === st.last) return { state: st, msgs };
     st.last = cur;
