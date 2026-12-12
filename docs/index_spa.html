@@ -468,6 +468,13 @@
 
     /* ── Prop card ───────────────────────────────────────────────────────── */
     .prop-card { border-left: 3px solid var(--yellow); }
+    /* "I bet this" check (Dec 12 2026): a checked bet gets a push for every
+       event on it, even with the tab's bell off. */
+    .track-btn { font-size: 0.66rem; padding: 2px 8px; border-radius: 99px; white-space: nowrap;
+                 border: 1px solid var(--border); background: transparent; color: var(--muted);
+                 cursor: pointer; font-family: inherit; line-height: 1.4; }
+    .track-btn.on { border-color: var(--green); color: var(--green); background: rgba(74,222,128,0.10); font-weight: 600; }
+    .alloc-top .track-btn { margin-left: auto; }
     .prop-card .card-time { font-size: 0.85rem; font-weight: 700; color: var(--text); margin-top: 4px; }
     .prop-rank { display: inline-block; min-width: 26px; padding: 1px 6px; margin-right: 7px;
                  border-radius: 6px; background: var(--yellow); color: #111; font-size: 0.78rem;
@@ -665,7 +672,7 @@
   </style>
 </head>
 <body>
-<div id="spa-wrap" data-report-date="2026-12-12" data-fresh-odds="true">
+<div id="spa-wrap" data-report-date="2026-12-12" data-fresh-odds="false">
 
 <!-- Header (stats bar) -->
 <div class="app-header">
@@ -825,7 +832,7 @@
             <span class="badge badge-nhl">NHL</span>
             
             <span class="alloc-edge" style="color:var(--green);">+15.0%</span>
-            
+            <span class="lock-badge">🔒</span>
           </div>
           <div class="alloc-pick">Columbus Blue Jackets (ML)<span class="pick-live-pill live-pill" style="display:none;margin-left:6px;font-size:0.68rem;">● LIVE</span></div>
           <div class="alloc-game short-game">Montreal Canadiens @ Columbus Blue Jackets</div>
@@ -862,7 +869,7 @@
             <span class="badge badge-nhl">NHL</span>
             
             <span class="alloc-edge" style="color:var(--green);">+15.0%</span>
-            
+            <span class="lock-badge">🔒</span>
           </div>
           <div class="alloc-pick">New Jersey Devils (ML)<span class="pick-live-pill live-pill" style="display:none;margin-left:6px;font-size:0.68rem;">● LIVE</span></div>
           <div class="alloc-game short-game">New Jersey Devils @ Boston Bruins</div>
@@ -2100,7 +2107,7 @@
       <div class="card-time"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       
       <span class="badge badge-conf-HIGH">HIGH</span>
       <span class="badge badge-oncard">CARD #3</span>
@@ -2153,7 +2160,7 @@
       <div class="card-time"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       
       <span class="badge badge-conf-HIGH">HIGH</span>
       <span class="badge badge-oncard">CARD #4</span>
@@ -2601,7 +2608,7 @@
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-HIGH">HIGH</span>
     </div>
   </div>
@@ -5871,7 +5878,7 @@
         
         <div style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;">
           <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:3px;">Last Run</div>
-          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 12, 2026 at 08:32 AM PST</div>
+          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 12, 2026 at 11:05 AM PST</div>
         </div>
         
       </div>
@@ -8357,6 +8364,34 @@ function toggleCtx(el) {
     return best;
   }
 
+  // ── Bet tracking hooks (Dec 12 2026) ─────────────────────────────────────
+  // The check mark on a card ("I bet this") lives in the push-subscription
+  // script in report_spa.html; it needs two things only this script knows:
+  // the ESPN path for the card's sport (DERIVED from the ESPN map — never a
+  // second sport list) and the ESPN event id of the card's game, which the
+  // notification worker uses to read the live box score.
+  var _trackEvents = [];
+  window.__trackInfo = function (card) {
+    var sport = (card.getAttribute("data-sport") || "").toUpperCase();
+    var src = ESPN[sport];
+    if (Object.prototype.toString.call(src) === "[object Array]") src = src[0];
+    var m = (typeof src === "string") && src.match(/\/sports\/(.+?)\/scoreboard/);
+    var home = card.getAttribute("data-home-team") || "";
+    var away = card.getAttribute("data-away-team") || "";
+    var ev = _trackEvents.length
+      ? findEvent(_trackEvents, home, away, card.getAttribute("data-commence-time") || "") : null;
+    var betType = card.getAttribute("data-bet-type") || "";
+    var pick = card.getAttribute("data-pick") || "";
+    var pickSide = null, line = null, over = null;
+    if (betType === "Moneyline" || betType === "Spread") {
+      pickSide = teamMatch(home, pick) ? "home" : (teamMatch(away, pick) ? "away" : null);
+    }
+    var pp = parsePick(pick, betType);
+    if (pp) { line = pp.line; if (betType === "Total") over = pp.dir === "over"; }
+    return { sport: sport, path: m ? m[1] : null, eventId: ev && ev.id ? String(ev.id) : null,
+             pickSide: pickSide, line: line, over: over };
+  };
+
   // ── Apply live state to a parlay card ───────────────────────────────────
   // Probability = P(leg1 wins) × P(leg2 wins)
   // Pre-game legs use the stored model probability.
@@ -10741,10 +10776,12 @@ function toggleCtx(el) {
     return parts.join(" · ");
   }
 
-  function renderPropLive(liveDiv, summary, player, propType, modelLine, isFinal, battingTeam, marketLine, sport, side) {
-    var BADGE = 'font-size:0.65rem;padding:2px 7px;border-radius:99px;white-space:nowrap;';
-
-    // ── Stat lookup: NHL/NFL (sport-aware), NBA, MLB pitcher Ks, MLB batters ─
+  // ── The player's live number for a prop (Dec 12 2026: lifted out of
+  // renderPropLive unchanged). ⚠️ notifications-worker/src/tracking.js has a
+  // PORT of this (propStat) so checked bets can be followed server-side;
+  // tests/test_bet_tracking.py runs both on the same box scores. Change one,
+  // change the other.
+  function propLiveStat(summary, player, propType, sport) {
     var stat = null;
     var statLabel = null;  // override display label for composite stats
     var _sportKeys = (PROP_STAT_KEY_BY_SPORT[sport] || {})[propType];
@@ -10791,6 +10828,17 @@ function toggleCtx(el) {
         statLabel = "HR";
       }
     }
+    return { stat: stat, label: statLabel };
+  }
+
+  function renderPropLive(liveDiv, summary, player, propType, modelLine, isFinal, battingTeam, marketLine, sport, side) {
+    var BADGE = 'font-size:0.65rem;padding:2px 7px;border-radius:99px;white-space:nowrap;';
+
+    // ── Stat lookup: see propLiveStat (shared with the bet tracker's port) ─
+    var _ls = propLiveStat(summary, player, propType, sport);
+    var stat = _ls.stat;
+    var statLabel = _ls.label;  // override display label for composite stats
+    var _sportKeys = (PROP_STAT_KEY_BY_SPORT[sport] || {})[propType];
     if (stat === null && _sportKeys && dressedWithZero(summary, player, sport)) stat = 0;
     if (stat === null && !isFinal && benchNotYetIn(summary, player)) stat = 0;
     if (stat === null) {
@@ -11641,6 +11689,10 @@ function toggleCtx(el) {
 
       // Re-sort Today's Card: live → pre → final, stable within each group
       sortTodayCard();
+
+      // Bet tracking: event ids are known now — let checked bets pick them up.
+      _trackEvents = allEvents;
+      try { document.dispatchEvent(new CustomEvent("scoreboards-ready")); } catch (e) {}
     }
 
     SCOREBOARD_SOURCES.forEach(function (item) {
@@ -12282,7 +12334,8 @@ if ('serviceWorker' in navigator) {
         // the user had prefs saved, RE-SUBSCRIBE silently instead of wiping
         // their bells — this was the "my bells keep turning off" bug (Jul 2026).
         var savedPrefs = getPrefs();
-        var hadPrefs = Object.keys(savedPrefs).some(function (k) { return savedPrefs[k]; });
+        var hadPrefs = Object.keys(savedPrefs).some(function (k) { return savedPrefs[k]; }) ||
+                       Object.keys(getTracked()).length > 0;   // checked bets count too
         if (hadPrefs && typeof Notification !== 'undefined' &&
             Notification.permission === 'granted') {
           try {
@@ -12316,8 +12369,187 @@ if ('serviceWorker' in navigator) {
       document.querySelectorAll('.tab-bell-btn').forEach(function (btn) {
         setBellUI(btn.dataset.pref, !!prefs[btn.dataset.pref]);
       });
+      // Re-send the checked bets if anything changed since the last sync
+      // (a new endpoint after an iOS re-subscribe, an event id learned since).
+      syncTracked(sub);
     });
   });
+
+  // ── Checked bets: "I bet this" → push for every event on that bet ────────
+  // (Dec 12 2026, user request.) The check is PER PHONE: it is stored here and
+  // sent to the worker against this phone's own push subscription, so a friend
+  // on the same app tracks their own bets. A checked bet notifies even when
+  // its tab's bell is off. Server side: notifications-worker/src/tracking.js.
+  var TRACK_LS = 'trackedBets', TRACK_SYNC_LS = 'trackedBetsSynced';
+  var TRACK_KEEP_MS = 12 * 3600 * 1000;
+
+  function getTracked() {
+    var t;
+    try { t = JSON.parse(localStorage.getItem(TRACK_LS) || '{}') || {}; } catch (e) { t = {}; }
+    var now = Date.now();
+    Object.keys(t).forEach(function (k) {
+      var c = Date.parse((t[k] || {}).commence || '');
+      if (isNaN(c) || now - c > TRACK_KEEP_MS) delete t[k];
+    });
+    return t;
+  }
+  function saveTracked(t) { localStorage.setItem(TRACK_LS, JSON.stringify(t)); }
+
+  function _n(x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+
+  function trackableCards() {
+    return document.querySelectorAll(
+      '.prop-card[data-player], .alt-card[data-home-team], ' +
+      '.card[data-home-team]:not(.prop-card):not(.alt-card):not([data-parlay]), ' +
+      '.wl-card[data-home-team], .alloc-card[data-home-team]:not([data-legs])');
+  }
+
+  // Everything the worker needs to follow this card's bet. Null = untrackable.
+  function betFromCard(card) {
+    var info = window.__trackInfo ? window.__trackInfo(card) : null;
+    if (!info || !info.path) return null;
+    var sport = info.sport;
+    var home = card.getAttribute('data-home-team') || '';
+    var away = card.getAttribute('data-away-team') || '';
+    var commence = card.getAttribute('data-commence-time') || '';
+    if (card.classList.contains('prop-card')) {
+      var player = card.getAttribute('data-player') || '';
+      var propType = card.getAttribute('data-prop-type') || '';
+      var side = card.getAttribute('data-prop-side') || '';
+      var rung = Math.round(parseFloat(card.getAttribute('data-market-line') || '0'));
+      if (!player || !propType || !side || !rung) return null;
+      var word = propType.replace(' Over (1+)', '').replace(' Over', '').toLowerCase();
+      var label = propType === 'Double Double'
+        ? player + (side === 'No' ? ' no double-double' : ' double-double')
+        : (side === 'No' && rung === 1)
+          ? player + ' no ' + word.replace(/s$/, '')          // "no goal", "no point"
+          : player + ' ' + (side === 'No' ? 'under ' + rung : rung + '+') + ' ' + word;
+      return { kind: 'prop', key: ['P', sport, _n(player), _n(propType), side, rung, commence.slice(0, 10)].join('|'),
+               sport: sport, path: info.path, eventId: info.eventId, commence: commence,
+               label: label, home: home, away: away,
+               player: player, propType: propType, side: side, rung: rung };
+    }
+    var betType = card.getAttribute('data-bet-type') || '';
+    var pick = card.getAttribute('data-pick') || '';
+    if (!betType || !pick || betType === 'Parlay') return null;
+    if ((betType === 'Moneyline' || betType === 'Spread') && !info.pickSide) return null;
+    if ((betType === 'Spread' || betType === 'Total') && info.line === null) return null;
+    var dedupe = [sport, _n(home), _n(away), _n(betType), _n(pick)].join('|');
+    var glabel = betType === 'Moneyline' && !/\bML$/i.test(pick) ? pick + ' ML'
+               : betType === 'Draw' ? 'Draw · ' + away + ' at ' + home : pick;
+    return { kind: 'game', key: 'G|' + dedupe, dedupeKey: dedupe,
+             sport: sport, path: info.path, eventId: info.eventId, commence: commence,
+             label: glabel, home: home, away: away,
+             market: betType, pick: pick, pickSide: info.pickSide, line: info.line, over: info.over };
+  }
+
+  function paintTrackButtons() {
+    var t = getTracked();
+    trackableCards().forEach(function (card) {
+      var btn = card.querySelector(':scope .track-btn');
+      if (!btn) {
+        var bet = betFromCard(card);
+        if (!bet) return;
+        btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'track-btn';
+        btn.setAttribute('data-track-key', bet.key);
+        btn.setAttribute('aria-label', 'I bet this — notify me about it');
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation(); e.preventDefault();
+          trackClick(card, btn);
+        });
+        var slot = card.classList.contains('alloc-card')
+          ? card.querySelector('.alloc-top')
+          : card.querySelector('.card-row > div:last-child');
+        (slot || card).appendChild(btn);
+      }
+      var on = !!t[btn.getAttribute('data-track-key')];
+      btn.textContent = on ? '✓ Tracking' : '○ Track';
+      btn.classList.toggle('on', on);
+    });
+  }
+
+  async function syncTracked(sub, force) {
+    if (!sub) return true;
+    var bets = Object.keys(getTracked()).map(function (k) { return getTracked()[k]; });
+    var sig = sub.endpoint + '|' + JSON.stringify(bets);
+    if (!force && localStorage.getItem(TRACK_SYNC_LS) === sig) return true;
+    try {
+      var r = await fetch(WORKER_URL + '/track', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endpoint: sub.endpoint, bets: bets }),
+      });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      localStorage.setItem(TRACK_SYNC_LS, sig);
+      return true;
+    } catch (e) { console.error('Track sync failed:', e); return false; }
+  }
+
+  async function ensureSub() {
+    var reg = await navigator.serviceWorker.ready;
+    var sub = await reg.pushManager.getSubscription();
+    if (sub) return sub;
+    var perm = await Notification.requestPermission();
+    if (perm !== 'granted') return null;
+    try {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true, applicationServerKey: urlB64ToUint8(VAPID_PUBLIC_KEY),
+      });
+      await fetch(WORKER_URL + '/subscribe', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(sub.toJSON()),
+      });
+      return sub;
+    } catch (e) { console.error('Subscribe failed:', e); return null; }
+  }
+
+  async function trackClick(card, btn) {
+    var key = btn.getAttribute('data-track-key');
+    var t = getTracked();
+    var wasOn = !!t[key];
+    if (wasOn) delete t[key];
+    else {
+      var bet = betFromCard(card);       // fresh: picks up an event id learned since load
+      if (!bet) return;
+      t[key] = bet;
+    }
+    saveTracked(t);
+    paintTrackButtons();
+    var sub = await ensureSub();
+    var ok = sub ? await syncTracked(sub) : false;
+    if (!ok) {
+      // Could not reach the worker (or notifications not allowed): undo, so
+      // the check never shows a bet that will not actually notify.
+      var back = getTracked();
+      if (wasOn) back[key] = t[key] || betFromCard(card); else delete back[key];
+      if (!back[key]) delete back[key];
+      saveTracked(back);
+      paintTrackButtons();
+      alert(sub ? "Couldn't reach the notification server — try again in a minute."
+                : 'Notifications are off for this app, so tracking cannot alert you. Allow notifications first.');
+    }
+  }
+
+  // Event ids arrive with the first scoreboard poll: fill them into checked
+  // bets that were saved without one, then re-sync if anything changed.
+  document.addEventListener('scoreboards-ready', async function () {
+    paintTrackButtons();
+    var t = getTracked(), changed = false;
+    trackableCards().forEach(function (card) {
+      var btn = card.querySelector(':scope .track-btn');
+      var key = btn && btn.getAttribute('data-track-key');
+      if (!key || !t[key] || t[key].eventId) return;
+      var fresh = betFromCard(card);
+      if (fresh && fresh.eventId) { t[key] = fresh; changed = true; }
+    });
+    if (!changed) return;
+    saveTracked(t);
+    var reg = await navigator.serviceWorker.ready;
+    syncTracked(await reg.pushManager.getSubscription());
+  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paintTrackButtons);
+  else paintTrackButtons();
 
   window.tabBellClick = async function (btn) {
     var prefKey = btn.dataset.pref;
