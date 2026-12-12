@@ -662,6 +662,11 @@
   [data-prop-result="HIT"]  { background: #1c3f32 !important; }
   [data-prop-result="MISS"] { background: #45252d !important; }
   [data-prop-result="DNP"]  { background: rgba(148,163,184,0.06) !important; }
+  /* Tracking-tab copies carry the result under their own name (data-trk-result)
+     so no tally that counts data-live-result / data-prop-result sees them twice. */
+  .trk-copy[data-trk-result="WON"], .trk-copy[data-trk-result="HIT"]  { background: #1c3f32 !important; }
+  .trk-copy[data-trk-result="LOST"], .trk-copy[data-trk-result="MISS"] { background: #45252d !important; }
+  .trk-copy[data-trk-result="DNP"] { background: rgba(148,163,184,0.06) !important; }
 
   /* ── Calibration & Cap tables: hide lower-priority columns on narrow screens ─ */
   @media (max-width: 500px) {
@@ -2373,7 +2378,7 @@
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-MEDIUM">MEDIUM</span>
     </div>
   </div>
@@ -5894,7 +5899,7 @@
         
         <div style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;">
           <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:3px;">Last Run</div>
-          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 12, 2026 at 11:42 AM PST</div>
+          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 12, 2026 at 01:11 PM PST</div>
         </div>
         
       </div>
@@ -12562,6 +12567,10 @@ if ('serviceWorker' in navigator) {
     // badge and the tab dot of the panel it sits in (checkLive), so on a copy
     // it lights the Tracking tab's badge and is counted nowhere else.
     if (state === 'live') c.setAttribute('data-game-live', '1');
+    // Won/lost colour (green/red), same as the original card — under a name
+    // nothing else on the page reads.
+    var res = orig.getAttribute('data-live-result') || orig.getAttribute('data-prop-result');
+    if (res) c.setAttribute('data-trk-result', res);
     c.querySelectorAll('[id]').forEach(function (el) { el.id = 'trk-' + el.id; });
     c.querySelectorAll('[data-target]').forEach(function (el) {
       el.setAttribute('data-target', 'trk-' + el.getAttribute('data-target'));
