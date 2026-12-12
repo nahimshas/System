@@ -1016,6 +1016,22 @@
     <div style="height:16px;"></div>
   </div><!-- /tab-today -->
 
+  <!-- ═══════════════ TRACKING TAB (Dec 12 2026, user) ═══════════════════
+       Per phone. Shown only while at least one bet is checked ("✓ Tracking");
+       hidden again when the last check is removed. Filled client-side by
+       renderTrackingTab() with display copies of the checked cards, earliest
+       start time first. -->
+  <div id="tab-tracking" class="spa-tab">
+    <div class="tab-header">
+      <div class="tab-header-text">
+        <div class="tab-header-title">✓ Tracking</div>
+        <div class="tab-header-sub">The bets you checked on this phone · earliest game first · each one sends a push for every event</div>
+      </div>
+    </div>
+    <div id="tracking-list"></div>
+    <div style="height:16px;"></div>
+  </div><!-- /tab-tracking -->
+
   <!-- ═══════════════ NBA TAB ════════════════════════════════════════════ -->
   <div id="tab-nba" class="spa-tab">
     <div class="tab-header">
@@ -5878,7 +5894,7 @@
         
         <div style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;">
           <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:3px;">Last Run</div>
-          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 12, 2026 at 11:05 AM PST</div>
+          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 12, 2026 at 11:23 AM PST</div>
         </div>
         
       </div>
@@ -5950,6 +5966,7 @@ window._reportDate = "2026-12-12";
   // from per-device hidden prefs. today + analytics are always pinned visible.
   var TABS_META_ALL = [
     { key:"today",     emoji:_todayTabIcon, label:"Today"     },
+    { key:"tracking",  emoji:"✅", label:"Tracking"  },
     { key:"nba",       emoji:"🏀", label:"NBA"       },
     { key:"mlb",       emoji:"⚾", label:"MLB"       },
     { key:"ipl",       emoji:"🏏", label:"IPL"       },
@@ -5963,6 +5980,27 @@ window._reportDate = "2026-12-12";
     { key:"analytics", emoji:"📊", label:"Analytics" }
   ];
   var PINNED_TABS = { today: true, analytics: true };
+
+  // ── Checked bets (Dec 12 2026) — ONE reader for every script on the page ──
+  // localStorage "trackedBets" = { key: bet }, written by the check-mark code
+  // in the push script below. Bets drop off 12h after their start time.
+  var TRACK_KEEP_MS = 12 * 3600 * 1000;
+  window.__trackedBets = function () {
+    var t;
+    try { t = JSON.parse(localStorage.getItem("trackedBets") || "{}") || {}; } catch (e) { t = {}; }
+    var now = Date.now();
+    Object.keys(t).forEach(function (k) {
+      var c = Date.parse((t[k] || {}).commence || "");
+      if (isNaN(c) || now - c > TRACK_KEEP_MS) delete t[k];
+    });
+    return t;
+  };
+  // The Tracking tab is AUTOMATIC: visible exactly while something is
+  // checked. It ignores the hide/show prefs and the server defaults, and has
+  // no toggle in Analytics.
+  var AUTO_TABS = {
+    tracking: function () { return Object.keys(window.__trackedBets()).length > 0; }
+  };
   var HIDDEN_TABS_KEY = "hidden-tabs";
 
   function getHiddenTabs() {
@@ -5980,6 +6018,7 @@ window._reportDate = "2026-12-12";
   function rebuildVisibleTabs() {
     var hidden = getHiddenTabs();
     TABS_META = TABS_META_ALL.filter(function (m) {
+      if (AUTO_TABS[m.key]) return AUTO_TABS[m.key]();
       return PINNED_TABS[m.key] || hidden.indexOf(m.key) < 0;
     });
     TABS = TABS_META.map(function (m) { return m.key; });
@@ -6106,6 +6145,15 @@ window._reportDate = "2026-12-12";
   // Expose globally for sport-grid tile clicks
   window.showTab = showTab;
 
+  // Called when the set of checked bets changes: show/hide the Tracking tab
+  // in place, and leave it for Today if it just disappeared under the user.
+  window.__tabsChanged = function () {
+    var activeKey = TABS[curIdx] || "today";
+    rebuildVisibleTabs();
+    if (TABS.indexOf(activeKey) < 0) showTab("today");
+    else { curIdx = TABS.indexOf(activeKey); renderCarousel(curIdx); }
+  };
+
   // Restore last tab — fall back to Today if it was hidden on this device.
   try {
     var saved = localStorage.getItem("spa-tab");
@@ -6124,6 +6172,7 @@ window._reportDate = "2026-12-12";
     box.innerHTML = "";
     TABS_META_ALL.forEach(function (m) {
       if (PINNED_TABS[m.key]) return;        // Today/Analytics always shown — no toggle
+      if (AUTO_TABS[m.key]) return;          // Tracking shows itself — no toggle
       var pinned  = false;
       var visible = hidden.indexOf(m.key) < 0;
       var row = document.createElement("div");
@@ -12381,18 +12430,8 @@ if ('serviceWorker' in navigator) {
   // on the same app tracks their own bets. A checked bet notifies even when
   // its tab's bell is off. Server side: notifications-worker/src/tracking.js.
   var TRACK_LS = 'trackedBets', TRACK_SYNC_LS = 'trackedBetsSynced';
-  var TRACK_KEEP_MS = 12 * 3600 * 1000;
 
-  function getTracked() {
-    var t;
-    try { t = JSON.parse(localStorage.getItem(TRACK_LS) || '{}') || {}; } catch (e) { t = {}; }
-    var now = Date.now();
-    Object.keys(t).forEach(function (k) {
-      var c = Date.parse((t[k] || {}).commence || '');
-      if (isNaN(c) || now - c > TRACK_KEEP_MS) delete t[k];
-    });
-    return t;
-  }
+  function getTracked() { return window.__trackedBets ? window.__trackedBets() : {}; }
   function saveTracked(t) { localStorage.setItem(TRACK_LS, JSON.stringify(t)); }
 
   function _n(x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
@@ -12470,6 +12509,113 @@ if ('serviceWorker' in navigator) {
     });
   }
 
+  // ── The Tracking tab: display copies of the checked cards ────────────────
+  // ⚠️ COPIES ARE STRIPPED OF EVERY data-* ATTRIBUTE ON THE CARD ITSELF. Every
+  // live updater and every tally on this page (Today's profit, prop accuracy,
+  // alt-line record, tab dots...) finds cards by those attributes, so a copy
+  // that kept them would be updated twice and COUNTED twice. Instead the copy
+  // is re-made from the live original every few seconds, which is how it
+  // shows live scores and stats without being a second card.
+  var CARD_PREF = ['prop-card', 'alt-card', 'card', 'wl-card', 'alloc-card'];
+  function originalCard(key) {
+    var best = null, bestRank = 99;
+    document.querySelectorAll('.track-btn[data-track-key]').forEach(function (b) {
+      if (b.getAttribute('data-track-key') !== key || b.closest('#tab-tracking')) return;
+      var c = b.closest('.prop-card, .alt-card, .card, .wl-card, .alloc-card');
+      if (!c) return;
+      for (var i = 0; i < CARD_PREF.length; i++) {
+        if (c.classList.contains(CARD_PREF[i])) { if (i < bestRank) { best = c; bestRank = i; } break; }
+      }
+    });
+    return best;
+  }
+
+  function displayCopy(orig) {
+    var c = orig.cloneNode(true);
+    Array.prototype.slice.call(c.attributes).forEach(function (a) {
+      if (a.name.indexOf('data-') === 0 || a.name === 'id') c.removeAttribute(a.name);
+    });
+    c.querySelectorAll('[id]').forEach(function (el) { el.id = 'trk-' + el.id; });
+    c.querySelectorAll('[data-target]').forEach(function (el) {
+      el.setAttribute('data-target', 'trk-' + el.getAttribute('data-target'));
+    });
+    c.classList.add('trk-copy');
+    c.style.marginTop = '10px';
+    return c;
+  }
+
+  function placeholderCard(bet) {
+    var c = document.createElement('div');
+    c.className = 'card trk-copy';
+    c.style.marginTop = '10px';
+    var when = new Date(bet.commence);
+    var whenTxt = isNaN(when) ? '' : when.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    c.innerHTML = '<div class="card-row"><div style="flex:1;min-width:0;"><div class="card-pick"></div>' +
+      '<div class="card-game short-game"></div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;"></div></div>';
+    c.querySelector('.card-pick').textContent = bet.label || bet.key;
+    c.querySelector('.card-game').textContent = (bet.away && bet.home ? bet.away + ' @ ' + bet.home + ' · ' : '') +
+      whenTxt + ' · not on today\'s page — still tracked';
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'track-btn';
+    b.setAttribute('data-track-key', bet.key);
+    c.querySelector('.card-row > div:last-child').appendChild(b);
+    return c;
+  }
+
+  function renderTrackingTab() {
+    var box = document.getElementById('tracking-list');
+    if (!box) return;
+    var open = {};
+    box.querySelectorAll('.context-body.open').forEach(function (el) { open[el.id] = true; });
+    var t = getTracked();
+    var bets = Object.keys(t).map(function (k) { return t[k]; }).sort(function (a, b) {
+      var d = (Date.parse(a.commence) || 0) - (Date.parse(b.commence) || 0);
+      return d || String(a.label).localeCompare(String(b.label));
+    });
+    var frag = document.createDocumentFragment();
+    bets.forEach(function (bet) {
+      var orig = originalCard(bet.key);
+      var copy = orig ? displayCopy(orig) : placeholderCard(bet);
+      copy.querySelectorAll('.context-body').forEach(function (el) {
+        if (open[el.id]) {
+          el.classList.add('open');
+          var tog = copy.querySelector('[data-target="' + el.id + '"] .ctx-arrow');
+          if (tog) tog.textContent = '▾';
+        }
+      });
+      var btn = copy.querySelector('.track-btn');
+      if (btn) {
+        btn.textContent = '✓ Tracking';
+        btn.classList.add('on');
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation(); e.preventDefault();
+          var o = originalCard(bet.key);
+          var ob = o && o.querySelector(':scope .track-btn');
+          if (o && ob) { trackClick(o, ob); return; }
+          var cur = getTracked(); delete cur[bet.key]; saveTracked(cur);
+          afterTrackChange();
+          navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); })
+            .then(function (sub) { syncTracked(sub); });
+        });
+      }
+      frag.appendChild(copy);
+    });
+    box.replaceChildren(frag);
+  }
+
+  function afterTrackChange() {
+    paintTrackButtons();
+    renderTrackingTab();
+    if (window.__tabsChanged) window.__tabsChanged();
+  }
+
+  // Keep the copies live: re-made every 4s while the Tracking tab is open
+  // (cheap — a handful of cards, no network).
+  setInterval(function () {
+    var tab = document.getElementById('tab-tracking');
+    if (tab && tab.classList.contains('active')) renderTrackingTab();
+  }, 4000);
+
   async function syncTracked(sub, force) {
     if (!sub) return true;
     var bets = Object.keys(getTracked()).map(function (k) { return getTracked()[k]; });
@@ -12515,7 +12661,7 @@ if ('serviceWorker' in navigator) {
       t[key] = bet;
     }
     saveTracked(t);
-    paintTrackButtons();
+    afterTrackChange();
     var sub = await ensureSub();
     var ok = sub ? await syncTracked(sub) : false;
     if (!ok) {
@@ -12525,7 +12671,7 @@ if ('serviceWorker' in navigator) {
       if (wasOn) back[key] = t[key] || betFromCard(card); else delete back[key];
       if (!back[key]) delete back[key];
       saveTracked(back);
-      paintTrackButtons();
+      afterTrackChange();
       alert(sub ? "Couldn't reach the notification server — try again in a minute."
                 : 'Notifications are off for this app, so tracking cannot alert you. Allow notifications first.');
     }
@@ -12535,6 +12681,7 @@ if ('serviceWorker' in navigator) {
   // bets that were saved without one, then re-sync if anything changed.
   document.addEventListener('scoreboards-ready', async function () {
     paintTrackButtons();
+    renderTrackingTab();
     var t = getTracked(), changed = false;
     trackableCards().forEach(function (card) {
       var btn = card.querySelector(':scope .track-btn');
@@ -12548,8 +12695,9 @@ if ('serviceWorker' in navigator) {
     var reg = await navigator.serviceWorker.ready;
     syncTracked(await reg.pushManager.getSubscription());
   });
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paintTrackButtons);
-  else paintTrackButtons();
+  function _trackInit() { paintTrackButtons(); renderTrackingTab(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _trackInit);
+  else _trackInit();
 
   window.tabBellClick = async function (btn) {
     var prefKey = btn.dataset.pref;
