@@ -1435,6 +1435,18 @@
              pickSide: pickSide, line: line, over: over };
   };
 
+  // Where this card's game is right now, from the last scoreboard poll:
+  // "live" | "final" | "pre" (also "pre" when the game is not found yet).
+  // Used by the Tracking tab for its LIVE badge and its live → next → ended order.
+  window.__trackGameState = function (card) {
+    if (!_trackEvents.length) return "pre";
+    var ev = findEvent(_trackEvents, card.getAttribute("data-home-team") || "",
+                       card.getAttribute("data-away-team") || "",
+                       card.getAttribute("data-commence-time") || "");
+    if (!ev) return "pre";
+    return ev.stateId === "2" ? "live" : ev.stateId === "3" ? "final" : "pre";
+  };
+
   // ── Apply live state to a parlay card ───────────────────────────────────
   // Probability = P(leg1 wins) × P(leg2 wins)
   // Pre-game legs use the stored model probability.

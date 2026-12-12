@@ -3523,11 +3523,15 @@ if ('serviceWorker' in navigator) {
     return best;
   }
 
-  function displayCopy(orig) {
+  function displayCopy(orig, state) {
     var c = orig.cloneNode(true);
     Array.prototype.slice.call(c.attributes).forEach(function (a) {
       if (a.name.indexOf('data-') === 0 || a.name === 'id') c.removeAttribute(a.name);
     });
+    // The one attribute put back: data-game-live drives ONLY the header LIVE
+    // badge and the tab dot of the panel it sits in (checkLive), so on a copy
+    // it lights the Tracking tab's badge and is counted nowhere else.
+    if (state === 'live') c.setAttribute('data-game-live', '1');
     c.querySelectorAll('[id]').forEach(function (el) { el.id = 'trk-' + el.id; });
     c.querySelectorAll('[data-target]').forEach(function (el) {
       el.setAttribute('data-target', 'trk-' + el.getAttribute('data-target'));
@@ -3561,14 +3565,27 @@ if ('serviceWorker' in navigator) {
     var open = {};
     box.querySelectorAll('.context-body.open').forEach(function (el) { open[el.id] = true; });
     var t = getTracked();
-    var bets = Object.keys(t).map(function (k) { return t[k]; }).sort(function (a, b) {
-      var d = (Date.parse(a.commence) || 0) - (Date.parse(b.commence) || 0);
-      return d || String(a.label).localeCompare(String(b.label));
+    // Order (user, Dec 12 2026): games being played first, then the next to
+    // start, and games that have ENDED at the bottom — each group by start time.
+    var RANK = { live: 0, pre: 1, final: 2 };
+    var rows = Object.keys(t).map(function (k) {
+      var bet = t[k], orig = originalCard(bet.key), state;
+      if (orig && window.__trackGameState) state = window.__trackGameState(orig);
+      else {
+        var c0 = Date.parse(bet.commence || '');
+        state = !isNaN(c0) && Date.now() > c0 + 4 * 3600 * 1000 ? 'final' : 'pre';
+      }
+      return { bet: bet, orig: orig, state: state };
+    }).sort(function (a, b) {
+      var r = RANK[a.state] - RANK[b.state];
+      if (r) return r;
+      var d = (Date.parse(a.bet.commence) || 0) - (Date.parse(b.bet.commence) || 0);
+      return d || String(a.bet.label).localeCompare(String(b.bet.label));
     });
     var frag = document.createDocumentFragment();
-    bets.forEach(function (bet) {
-      var orig = originalCard(bet.key);
-      var copy = orig ? displayCopy(orig) : placeholderCard(bet);
+    rows.forEach(function (row) {
+      var bet = row.bet, orig = row.orig;
+      var copy = orig ? displayCopy(orig, row.state) : placeholderCard(bet);
       copy.querySelectorAll('.context-body').forEach(function (el) {
         if (open[el.id]) {
           el.classList.add('open');
@@ -3594,6 +3611,7 @@ if ('serviceWorker' in navigator) {
       frag.appendChild(copy);
     });
     box.replaceChildren(frag);
+    if (typeof window.checkLiveBadge === 'function') window.checkLiveBadge();
   }
 
   function afterTrackChange() {

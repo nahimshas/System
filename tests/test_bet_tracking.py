@@ -344,7 +344,13 @@ class TestTrackingTab:
 
     def test_sorted_by_start_time(self):
         fn = self.page[self.page.index("function renderTrackingTab"):self.page.index("function afterTrackChange")]
-        assert "Date.parse(a.commence)" in fn and "Date.parse(b.commence)" in fn
+        assert "Date.parse(a.bet.commence)" in fn and "Date.parse(b.bet.commence)" in fn
+        # live first, then upcoming, ended games last (user, Dec 12)
+        assert "var RANK = { live: 0, pre: 1, final: 2 };" in fn
+
+    def test_live_badge_works_on_copies(self):
+        fn = self.page[self.page.index("function displayCopy"):self.page.index("function placeholderCard")]
+        assert "if (state === 'live') c.setAttribute('data-game-live', '1');" in fn
 
     def test_cleared_by_the_morning_run_not_by_a_code_only_deploy(self):
         """User, Dec 12: checked bets clear when the morning run publishes a new
