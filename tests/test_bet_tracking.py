@@ -345,3 +345,25 @@ class TestTrackingTab:
     def test_sorted_by_start_time(self):
         fn = self.page[self.page.index("function renderTrackingTab"):self.page.index("function afterTrackChange")]
         assert "Date.parse(a.commence)" in fn and "Date.parse(b.commence)" in fn
+
+    def test_cleared_by_the_morning_run_not_by_a_code_only_deploy(self):
+        """User, Dec 12: checked bets clear when the morning run publishes a new
+        report date, never on a code-only deploy (same date) or by clock time."""
+        page = self.page
+        i = page.index("window.__trackedBets = function")
+        end = page.index("return t;\n  };", i)
+        fn = page[i:end + len("return t;\n  };")]
+        js = ("var store={};var localStorage={getItem:k=>store[k]||null,setItem:(k,v)=>{store[k]=v}};"
+              "var window={};" + fn.replace("window.__trackedBets", "window.__trackedBets") +
+              "var now=Date.now(), old=new Date(now-20*3600e3).toISOString();"
+              "store.trackedBets=JSON.stringify({a:{reportDate:'2026-12-12',commence:old},"
+              "b:{reportDate:'2026-12-11',commence:old}});"
+              "window._reportDate='2026-12-12'; var same=Object.keys(window.__trackedBets());"
+              "window._reportDate='2026-12-13'; var next=Object.keys(window.__trackedBets());"
+              "console.log(JSON.stringify([same,next]))")
+        out = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=20)
+        assert out.returncode == 0, out.stderr
+        same, nxt = json.loads(out.stdout)
+        assert same == ["a"]          # same report date: kept, even 20h after its start
+        assert nxt == []              # new morning report: everything clears
+        assert page.count("reportDate: window._reportDate") == 2

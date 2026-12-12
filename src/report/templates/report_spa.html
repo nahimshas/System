@@ -2238,16 +2238,27 @@ window._reportDate = "{{ report.run_date_iso }}";
 
   // ── Checked bets (Dec 12 2026) — ONE reader for every script on the page ──
   // localStorage "trackedBets" = { key: bet }, written by the check-mark code
-  // in the push script below. Bets drop off 12h after their start time.
-  var TRACK_KEEP_MS = 12 * 3600 * 1000;
+  // in the push script below. Each bet remembers the REPORT DATE of the page
+  // it was checked on (bet.reportDate).
+  // ⚠️ CLEARING RULE (user, Dec 12 2026): checked bets stay until the next
+  // MORNING RUN — i.e. until the page's report date moves past the date they
+  // were checked on — and then all clear and the Tracking tab hides. A
+  // code-only deploy keeps the same report date, so it clears NOTHING (the
+  // user must never have to re-check bets because we shipped a fix).
+  // Never clear by clock time: a 7pm game's bet must survive past midnight.
   window.__trackedBets = function () {
     var t;
     try { t = JSON.parse(localStorage.getItem("trackedBets") || "{}") || {}; } catch (e) { t = {}; }
-    var now = Date.now();
+    var page = window._reportDate || "", dropped = false;   // dropped = "write back"
     Object.keys(t).forEach(function (k) {
-      var c = Date.parse((t[k] || {}).commence || "");
-      if (isNaN(c) || now - c > TRACK_KEEP_MS) delete t[k];
+      var b = t[k] || {}, keep;
+      if (b.reportDate) keep = !page || b.reportDate >= page;
+      else if (page) {   // checked before bets carried a date: it belongs to this page
+        b.reportDate = page; keep = true; dropped = true;
+      } else keep = true;
+      if (!keep) { delete t[k]; dropped = true; }
     });
+    if (dropped) { try { localStorage.setItem("trackedBets", JSON.stringify(t)); } catch (e) {} }
     return t;
   };
   // The Tracking tab is AUTOMATIC: visible exactly while something is
@@ -3445,7 +3456,7 @@ if ('serviceWorker' in navigator) {
         : (side === 'No' && rung === 1)
           ? player + ' no ' + word.replace(/s$/, '')          // "no goal", "no point"
           : player + ' ' + (side === 'No' ? 'under ' + rung : rung + '+') + ' ' + word;
-      return { kind: 'prop', key: ['P', sport, _n(player), _n(propType), side, rung, commence.slice(0, 10)].join('|'),
+      return { reportDate: window._reportDate || '', kind: 'prop', key: ['P', sport, _n(player), _n(propType), side, rung, commence.slice(0, 10)].join('|'),
                sport: sport, path: info.path, eventId: info.eventId, commence: commence,
                label: label, home: home, away: away,
                player: player, propType: propType, side: side, rung: rung };
@@ -3458,7 +3469,7 @@ if ('serviceWorker' in navigator) {
     var dedupe = [sport, _n(home), _n(away), _n(betType), _n(pick)].join('|');
     var glabel = betType === 'Moneyline' && !/\bML$/i.test(pick) ? pick + ' ML'
                : betType === 'Draw' ? 'Draw · ' + away + ' at ' + home : pick;
-    return { kind: 'game', key: 'G|' + dedupe, dedupeKey: dedupe,
+    return { reportDate: window._reportDate || '', kind: 'game', key: 'G|' + dedupe, dedupeKey: dedupe,
              sport: sport, path: info.path, eventId: info.eventId, commence: commence,
              label: glabel, home: home, away: away,
              market: betType, pick: pick, pickSide: info.pickSide, line: info.line, over: info.over };
