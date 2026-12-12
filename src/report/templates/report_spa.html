@@ -3403,7 +3403,9 @@ if ('serviceWorker' in navigator) {
       var word = propType.replace(' Over (1+)', '').replace(' Over', '').toLowerCase();
       var label = propType === 'Double Double'
         ? player + (side === 'No' ? ' no double-double' : ' double-double')
-        : player + ' ' + (side === 'No' ? 'under ' + rung : rung + '+') + ' ' + word;
+        : (side === 'No' && rung === 1)
+          ? player + ' no ' + word.replace(/s$/, '')          // "no goal", "no point"
+          : player + ' ' + (side === 'No' ? 'under ' + rung : rung + '+') + ' ' + word;
       return { kind: 'prop', key: ['P', sport, _n(player), _n(propType), side, rung, commence.slice(0, 10)].join('|'),
                sport: sport, path: info.path, eventId: info.eventId, commence: commence,
                label: label, home: home, away: away,

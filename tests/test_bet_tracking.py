@@ -147,7 +147,8 @@ class TestGameBets:
         steps = [[_game("pre"), None, 0], [_game("in", 0, 0, 1, "12:00"), None, 60_000]]
         # 20 minutes of scoring with PHI always covering: no pushes at all.
         for i in range(20):
-            steps.append([_game("in", 10 + 2 * i, 5 + 2 * i, 1, "6:00"), None, 120_000 + i * 60_000])
+            period, clock = (1, f"{11 - i}:00") if i < 6 else (2, f"{11 - (i - 6) // 2}:00")
+            steps.append([_game("in", 10 + 2 * i, 5 + 2 * i, period, clock), None, 120_000 + i * 60_000])
         out = _replay(bet, steps, kind="game")
         assert sum(len(x) for x in out[2:]) == 0
 
@@ -158,7 +159,7 @@ class TestGameBets:
         trail = lambda t: [_game("in", 20, 24, 2, "7:00"), None, t]
         out = _replay(bet, [
             [_game("pre"), None, 0], [_game("in", 0, 0, 1), None, 1 * M],
-            lead(2 * M),                        # ahead (silent: first live state was level)
+            lead(2 * M),                        # ahead (silent: the first real state)
             trail(3 * M),                       # one tick behind: not confirmed
             lead(4 * M),                        # back ahead: candidate dropped
             trail(5 * M), trail(6 * M),         # held two checks -> FLIP push
@@ -274,7 +275,7 @@ class TestParity:
         assert worker_vals == page_vals
         # and the numbers themselves are right (spot checks)
         assert page_vals[0] == 11 and page_vals[3] == 2 and page_vals[5] is None
-        assert page_vals[10] == 83 and page_vals[13] == 0 and page_vals[14] == 7
+        assert page_vals[10] == 83 and page_vals[13] == 0 and page_vals[14] == 6
 
 
 def _js_func_obj(src, i):

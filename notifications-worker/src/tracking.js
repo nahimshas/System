@@ -477,6 +477,10 @@ export function stepGame(bet, st, g, nowMs) {
       // score in the first minute is reported as well.
       push(`${em} ${label}`, `Game started · ${scoreLine(g)}`);
       st.score = '0-0';
+      // 0–0 says nothing: a favourite "is not covering" at tip-off. The first
+      // real state is adopted silently below, so the first flip push is a
+      // genuine change in the game, not the opening minute.
+      st.status = null;
     } else {
       // Checked mid-game: start quietly from where the game is.
       st.score = score;
@@ -519,6 +523,14 @@ export function stepGame(bet, st, g, nowMs) {
     return { state: st, msgs };
   }
   if (r.status === st.status) {
+    if (st.cand) delete st.cand;
+    return { state: st, msgs };
+  }
+  // The opening six minutes only establish who is ahead — no flip pushes.
+  const cs = clockSeconds(g.clock);
+  const opening = g.period === 1 && cs !== null && cs > 360;
+  if (opening || st.status === null || st.status === undefined || st.status === 'level') {
+    st.status = r.status;          // first real state of the game: no push
     if (st.cand) delete st.cand;
     return { state: st, msgs };
   }
