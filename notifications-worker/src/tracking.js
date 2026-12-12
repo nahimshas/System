@@ -469,16 +469,21 @@ export function stepGame(bet, st, g, nowMs) {
 
   // Live
   if (!st.phase || st.phase === 'pre') {
-    if (st.phase === 'pre') push(`${em} ${label}`, `Game started · ${scoreLine(g)}`);
+    const wasPre = st.phase === 'pre';
     st.phase = 'live';
-    st.score = score;
     st.status = r.status;
-    st.period = g.period;
-    if (r.clinched) {
-      st.done = true;
-      if (st.phase && msgs.length) push(`${r.clinched === 'WON' ? '✅' : '❌'} ${label} — ${r.clinched}`, `${r.text} · ${scoreLine(g)}`);
+    if (wasPre) {
+      // Watching since before the start: push it, then fall through so a
+      // score in the first minute is reported as well.
+      push(`${em} ${label}`, `Game started · ${scoreLine(g)}`);
+      st.score = '0-0';
+    } else {
+      // Checked mid-game: start quietly from where the game is.
+      st.score = score;
+      if (/END_PERIOD|HALFTIME/.test(g.name)) st.breakPushed = g.period;
+      if (r.clinched) st.done = true;
+      return { state: st, msgs };
     }
-    return { state: st, msgs };
   }
 
   // A total that is decided mid-game goes quiet after one push.
