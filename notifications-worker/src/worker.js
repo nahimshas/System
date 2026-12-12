@@ -1,3 +1,4 @@
+import { handleTrack, loadTracked, runTracking, subsTrackingPick, pickDedupeKey } from './tracking.js';
 /**
  * Picks — Push Notification Worker  (v2: per-tab preferences)
  *
@@ -187,12 +188,16 @@ function shouldSend(prefs, context) {
   return false;
 }
 
-async function broadcastFiltered(payload, context, env) {
+// `excludeSubs` (Dec 12 2026): phones that checked this exact pick get its
+// pushes from the bet tracker (tracking.js) — skipping them here stops the
+// same start/final notification arriving twice.
+async function broadcastFiltered(payload, context, env, excludeSubs) {
   const list = await env.SUBSCRIPTIONS.list({ limit: 1000 });
   if (!list.keys.length) return;
 
   const results = await Promise.allSettled(
     list.keys.map(async ({ name }) => {
+      if (excludeSubs && excludeSubs.has(name)) return;
       const raw = await env.SUBSCRIPTIONS.get(name);
       if (!raw) return;
       const sub = JSON.parse(raw);
@@ -404,6 +409,23 @@ async function runCron(env) {
     console.log(`Debrief early-path error (non-fatal): ${e}`);
   }
 
+  // ── Checked-bet tracking (Dec 12 2026) — BEFORE the picks-store gate ────
+  // Checked props, alt lines and watchlist picks are not in the picks store,
+  // so tracking must not wait on it. Fully isolated: an error here is logged
+  // and the rest of the cron runs exactly as before.
+  let tracked = new Map();
+  try {
+    tracked = await loadTracked(env);
+    if (tracked.size) await runTracking(env, tracked, (sub, payload) => sendPush(sub, payload, env));
+  } catch (e) {
+    console.log(`tracking error (non-fatal): ${e && e.stack || e}`);
+  }
+  const trackedBy = pick => {
+    try {
+      return subsTrackingPick(tracked, pickDedupeKey(pick.sport, pick.homeTeam, pick.awayTeam, pick.betType, pick.pick));
+    } catch { return undefined; }
+  };
+
   const raw = await env.PICKS_STORE.get(`picks:${isoDate}`);
   if (!raw) return;
 
@@ -536,7 +558,7 @@ async function runCron(env) {
               title: `${emoji} ${pickLabel(pick)} — LIVE`,
               body:  `${awayAbbr} 0 · ${homeAbbr} 0 · Game started`,
               tag:   `live-${pick.id}`, url: '/',
-            }, { sport, inTodaysCard: !!pick.inTodaysCard }, env);
+            }, { sport, inTodaysCard: !!pick.inTodaysCard }, env, trackedBy(pick));
           }
         }
         prev.seenLive = true;
@@ -558,7 +580,7 @@ async function runCron(env) {
               title: `✅ ${pickLabel(pick)} — WON`,
               body:  `${scoreStr}${pnl}`,
               tag:   `end-${pick.id}`, url: '/',
-            }, ctx, env);
+            }, ctx, env, trackedBy(pick));
           } else if (outcome === 'LOST') {
             const pnl = (pick.inTodaysCard && pick.cost != null)
               ? ` · -$${Number(pick.cost).toFixed(2)}` : '';
@@ -566,13 +588,13 @@ async function runCron(env) {
               title: `❌ ${pickLabel(pick)} — LOST`,
               body:  `${scoreStr}${pnl}`,
               tag:   `end-${pick.id}`, url: '/',
-            }, ctx, env);
+            }, ctx, env, trackedBy(pick));
           } else {
             await broadcastFiltered({
               title: `${emoji} ${pickLabel(pick)} — FINAL`,
               body:  scoreStr,
               tag:   `end-${pick.id}`, url: '/',
-            }, ctx, env);
+            }, ctx, env, trackedBy(pick));
           }
         }
 
@@ -591,10 +613,12 @@ async function runCron(env) {
         seenFinal: prev.seenFinal,
         detail,
       };
+      // ⚠️ Score changes alone no longer trigger a write (Dec 12 2026): nothing
+      // reads the stored score except /health, and an NBA game changes score
+      // almost every minute — up to ~150 writes per game against a 1,000/day
+      // free-tier budget now shared with bet tracking (tracking.js).
       const stateChanged = (
         nextState.status    !== prev.status    ||
-        nextState.homeScore !== prev.homeScore ||
-        nextState.awayScore !== prev.awayScore ||
         nextState.seenLive  !== prev.seenLive  ||
         nextState.seenFinal !== prev.seenFinal
       );
@@ -860,6 +884,7 @@ export default {
     else if (pathname === '/update-prefs'       && request.method === 'PUT')    resp = await handleUpdatePrefs(request, env);
     else if (pathname === '/unsubscribe'        && request.method === 'DELETE') resp = await handleUnsubscribe(request, env);
     else if (pathname === '/notify-picks-ready' && request.method === 'POST')   resp = jsonResp({ ok: true, note: 'picks now written directly to KV by workflow' });
+    else if (pathname === '/track'              && request.method === 'POST')   resp = await handleTrack(request, env, subKey);
     else if (pathname === '/health')                                             resp = await handleHealth(env);
     else resp = new Response('Not Found', { status: 404 });
 

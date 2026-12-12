@@ -1407,6 +1407,34 @@
     return best;
   }
 
+  // ── Bet tracking hooks (Dec 12 2026) ─────────────────────────────────────
+  // The check mark on a card ("I bet this") lives in the push-subscription
+  // script in report_spa.html; it needs two things only this script knows:
+  // the ESPN path for the card's sport (DERIVED from the ESPN map — never a
+  // second sport list) and the ESPN event id of the card's game, which the
+  // notification worker uses to read the live box score.
+  var _trackEvents = [];
+  window.__trackInfo = function (card) {
+    var sport = (card.getAttribute("data-sport") || "").toUpperCase();
+    var src = ESPN[sport];
+    if (Object.prototype.toString.call(src) === "[object Array]") src = src[0];
+    var m = (typeof src === "string") && src.match(/\/sports\/(.+?)\/scoreboard/);
+    var home = card.getAttribute("data-home-team") || "";
+    var away = card.getAttribute("data-away-team") || "";
+    var ev = _trackEvents.length
+      ? findEvent(_trackEvents, home, away, card.getAttribute("data-commence-time") || "") : null;
+    var betType = card.getAttribute("data-bet-type") || "";
+    var pick = card.getAttribute("data-pick") || "";
+    var pickSide = null, line = null, over = null;
+    if (betType === "Moneyline" || betType === "Spread") {
+      pickSide = teamMatch(home, pick) ? "home" : (teamMatch(away, pick) ? "away" : null);
+    }
+    var pp = parsePick(pick, betType);
+    if (pp) { line = pp.line; if (betType === "Total") over = pp.dir === "over"; }
+    return { sport: sport, path: m ? m[1] : null, eventId: ev && ev.id ? String(ev.id) : null,
+             pickSide: pickSide, line: line, over: over };
+  };
+
   // ── Apply live state to a parlay card ───────────────────────────────────
   // Probability = P(leg1 wins) × P(leg2 wins)
   // Pre-game legs use the stored model probability.
@@ -3791,10 +3819,12 @@
     return parts.join(" · ");
   }
 
-  function renderPropLive(liveDiv, summary, player, propType, modelLine, isFinal, battingTeam, marketLine, sport, side) {
-    var BADGE = 'font-size:0.65rem;padding:2px 7px;border-radius:99px;white-space:nowrap;';
-
-    // ── Stat lookup: NHL/NFL (sport-aware), NBA, MLB pitcher Ks, MLB batters ─
+  // ── The player's live number for a prop (Dec 12 2026: lifted out of
+  // renderPropLive unchanged). ⚠️ notifications-worker/src/tracking.js has a
+  // PORT of this (propStat) so checked bets can be followed server-side;
+  // tests/test_bet_tracking.py runs both on the same box scores. Change one,
+  // change the other.
+  function propLiveStat(summary, player, propType, sport) {
     var stat = null;
     var statLabel = null;  // override display label for composite stats
     var _sportKeys = (PROP_STAT_KEY_BY_SPORT[sport] || {})[propType];
@@ -3841,6 +3871,17 @@
         statLabel = "HR";
       }
     }
+    return { stat: stat, label: statLabel };
+  }
+
+  function renderPropLive(liveDiv, summary, player, propType, modelLine, isFinal, battingTeam, marketLine, sport, side) {
+    var BADGE = 'font-size:0.65rem;padding:2px 7px;border-radius:99px;white-space:nowrap;';
+
+    // ── Stat lookup: see propLiveStat (shared with the bet tracker's port) ─
+    var _ls = propLiveStat(summary, player, propType, sport);
+    var stat = _ls.stat;
+    var statLabel = _ls.label;  // override display label for composite stats
+    var _sportKeys = (PROP_STAT_KEY_BY_SPORT[sport] || {})[propType];
     if (stat === null && _sportKeys && dressedWithZero(summary, player, sport)) stat = 0;
     if (stat === null && !isFinal && benchNotYetIn(summary, player)) stat = 0;
     if (stat === null) {
@@ -4691,6 +4732,10 @@
 
       // Re-sort Today's Card: live → pre → final, stable within each group
       sortTodayCard();
+
+      // Bet tracking: event ids are known now — let checked bets pick them up.
+      _trackEvents = allEvents;
+      try { document.dispatchEvent(new CustomEvent("scoreboards-ready")); } catch (e) {}
     }
 
     SCOREBOARD_SOURCES.forEach(function (item) {
