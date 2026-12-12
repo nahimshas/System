@@ -373,3 +373,11 @@ class TestTrackingTab:
         assert same == ["a"]          # same report date: kept, even 20h after its start
         assert nxt == []              # new morning report: everything clears
         assert page.count("reportDate: window._reportDate") == 2
+
+    def test_copies_turn_green_or_red_when_settled(self):
+        fn = self.page[self.page.index("function displayCopy"):self.page.index("function placeholderCard")]
+        assert "c.setAttribute('data-trk-result', res)" in fn
+        assert '.trk-copy[data-trk-result="WON"]' in self.page
+        # the colour attribute must not be one any tally reads
+        js = (ROOT / "src/report/templates/_report_js.html").read_text()
+        assert "data-trk-result" not in js
