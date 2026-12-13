@@ -381,3 +381,33 @@ class TestTrackingTab:
         # the colour attribute must not be one any tally reads
         js = (ROOT / "src/report/templates/_report_js.html").read_text()
         assert "data-trk-result" not in js
+
+
+class TestCpuBudget:
+    """Dec 12 2026: every cron run was killed with exceededCpu once five games
+    were live, and a killed run saves nothing — so ALL pushes stopped."""
+
+    def test_decided_games_are_not_fetched_and_reads_are_capped(self):
+        out = _node("""
+const mk=()=>{const m=new Map();return{get:async k=>m.get(k)??null,put:async(k,v)=>{m.set(k,v)},m}};
+const env={PICKS_STORE:mk(),SUBSCRIPTIONS:mk()};
+const now=Date.parse('2026-12-13T01:00:00Z'), c='2026-12-13T00:30Z';
+const t=new Map(); const st={};
+for (let i=0;i<6;i++){ const b={kind:'game',key:'G'+i,path:'hockey/nhl',eventId:String(100+i),commence:c};
+  t.set(b.key,{bet:b,subs:[]}); }
+st.G0={s:{done:true},ts:now};
+env.PICKS_STORE.m.set('trk:state',JSON.stringify(st));
+const urls=[]; globalThis.fetch=async u=>{urls.push(String(u)); return {ok:false}};
+await T.runTracking(env,t,async()=>true,now);
+console.log(JSON.stringify(urls.map(u=>u.match(/event=(\\d+)/)[1])));
+""")
+        assert len(out) == 3                      # MAX_EVENTS_PER_RUN
+        assert "100" not in out                   # every bet on it decided
+
+    def test_tracking_and_regular_pushes_take_turns(self):
+        w = (ROOT / "notifications-worker/src/worker.js").read_text()
+        assert "const trackingTurn = minute % 2 === 0;" in w
+        assert "if (trackingTurn && tracked.size) await runTracking(" in w
+        assert "  if (trackingTurn) return;" in w
+        assert w.index("if (trackingTurn) return;") < w.index("const raw = await env.PICKS_STORE.get(`picks:${isoDate}`);")
+        assert "runCron(env, event.scheduledTime)" in w

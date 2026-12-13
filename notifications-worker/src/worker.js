@@ -379,7 +379,16 @@ function determineOutcome(pick, homeTeamFull, homeScore, awayScore) {
 
 // ─── ESPN cron polling ────────────────────────────────────────────────────────
 
-async function runCron(env) {
+async function runCron(env, scheduledTime) {
+  // ⚠️ CPU BUDGET (Dec 12 2026): the free plan gives each run ~10ms of CPU.
+  // Checked-bet tracking and the regular game pushes together blew through it
+  // the moment several games went live at once, and a run that is killed
+  // saves nothing — so every later run was killed too and ALL notifications
+  // stopped (seen in `wrangler tail` as exceededCpu, every minute). They now
+  // take turns: even minutes run tracking, odd minutes run everything else.
+  // Each gets a full budget; pushes arrive at most ~2 minutes after the event.
+  const minute = Math.floor((scheduledTime || Date.now()) / 60000);
+  const trackingTurn = minute % 2 === 0;
   const dateStr = todayDateStr();
   const isoDate = todayIso();
 
@@ -416,10 +425,11 @@ async function runCron(env) {
   let tracked = new Map();
   try {
     tracked = await loadTracked(env);
-    if (tracked.size) await runTracking(env, tracked, (sub, payload) => sendPush(sub, payload, env));
+    if (trackingTurn && tracked.size) await runTracking(env, tracked, (sub, payload) => sendPush(sub, payload, env));
   } catch (e) {
     console.log(`tracking error (non-fatal): ${e && e.stack || e}`);
   }
+  if (trackingTurn) return;
   const trackedBy = pick => {
     try {
       return subsTrackingPick(tracked, pickDedupeKey(pick.sport, pick.homeTeam, pick.awayTeam, pick.betType, pick.pick));
@@ -894,6 +904,6 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(runCron(env));
+    ctx.waitUntil(runCron(env, event.scheduledTime));
   },
 };

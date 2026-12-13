@@ -52,6 +52,7 @@ const SEL_PREFIX                = 'trk:sel:';
 const ACTIVE_BEFORE_MS          = 15 * 60 * 1000;       // start watching 15 min early
 const ACTIVE_AFTER_MS           = 9 * 3600 * 1000;      // give up 9h after start
 const STATE_KEEP_MS             = 2 * 86400 * 1000;
+export const MAX_EVENTS_PER_RUN  = 3;                     // games read per run (CPU budget)
 export const FLIP_COOLDOWN_MS     = 8 * 60 * 1000;
 export const FLIP_COOLDOWN_LATE_MS = 2 * 60 * 1000;
 const FLIP_CONFIRM_MS           = 50 * 1000;            // two checks a minute apart
@@ -654,17 +655,39 @@ export function pickDedupeKey(sport, home, away, betType, pick) {
 // One cron tick. `sendPush(subRecord, payload)` and `getSub(subKey)` are
 // supplied by worker.js so this module never touches the crypto code.
 export async function runTracking(env, tracked, sendPush, nowMs = Date.now()) {
+  const stRaw = await env.PICKS_STORE.get(STATE_KEY);
+  const stAll = stRaw ? JSON.parse(stRaw) : {};
+
+  // ⚠️ CPU BUDGET (Dec 12 2026): the free Workers plan allows ~10ms of CPU per
+  // run, and each ESPN summary is ~200KB of JSON (~1ms+ just to parse). With
+  // five games live at once every run was killed ("exceededCpu") before it
+  // saved anything — so the next minute redid the same work and was killed
+  // again, and ALL pushes (tracked and regular) stopped. So: never fetch a
+  // game whose tracked bets are all decided, and read at most
+  // MAX_EVENTS_PER_RUN games per run, rotating through the rest.
   const active = [];
   for (const e of tracked.values()) {
     const t = Date.parse(e.bet.commence || '');
     if (!e.bet.eventId || isNaN(t)) continue;
     if (nowMs < t - ACTIVE_BEFORE_MS || nowMs > t + ACTIVE_AFTER_MS) continue;
+    if (((stAll[e.bet.key] || {}).s || {}).done) continue;
     active.push(e);
   }
   if (!active.length) return 0;
 
-  const stRaw = await env.PICKS_STORE.get(STATE_KEY);
-  const stAll = stRaw ? JSON.parse(stRaw) : {};
+  const evOrder = [];
+  for (const e of active) {
+    const sid = `${e.bet.path}|${e.bet.eventId}`;
+    if (evOrder.indexOf(sid) === -1) evOrder.push(sid);
+  }
+  evOrder.sort();
+  let pick = evOrder;
+  if (evOrder.length > MAX_EVENTS_PER_RUN) {
+    const off = Math.floor(nowMs / 60000) % evOrder.length;
+    pick = [];
+    for (let i = 0; i < MAX_EVENTS_PER_RUN; i++) pick.push(evOrder[(off + i) % evOrder.length]);
+  }
+  const thisRun = new Set(pick);
   const summaries = {};
   const outbox = [];
   let changed = false;
@@ -672,6 +695,7 @@ export async function runTracking(env, tracked, sendPush, nowMs = Date.now()) {
   for (const e of active) {
     const b = e.bet;
     const sid = `${b.path}|${b.eventId}`;
+    if (!thisRun.has(sid)) continue;
     if (!(sid in summaries)) {
       try {
         const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${b.path}/summary?event=${b.eventId}`,
