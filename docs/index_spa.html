@@ -6498,7 +6498,7 @@
         
         <div style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;">
           <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:3px;">Last Run</div>
-          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 13, 2026 at 03:26 PM PST</div>
+          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 13, 2026 at 03:42 PM PST</div>
         </div>
         
       </div>
@@ -7668,6 +7668,50 @@ function toggleCtx(el) {
     CFB: "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?groups=80&limit=300&dates=" + _espnDate
   };
 
+  // ── ESPN fetch with relay fallback (Dec 13 2026) ─────────────────────────
+  // ⚠️ Some networks cannot reach site.api.espn.com at all. A phone on hotel
+  // Wi-Fi in Mexico showed every game as "not started" for a whole day, and
+  // worked the moment it switched to roaming data (routed home through its US
+  // carrier). Pushes kept arriving because they come from our worker, not ESPN.
+  //
+  // So every ESPN read goes through espnFetch(): try ESPN directly (5s), and
+  // if that errors or hangs, read the same URL through our worker's /espn/
+  // relay — and stay on the relay for the rest of the app session, so a
+  // blocked network does not pay a 5s wait on every poll. An HTTP error status
+  // is NOT a network failure and never switches to the relay.
+  var _ESPN_SITE  = "https://site.api.espn.com/apis/site/v2/sports/";
+  var _ESPN_RELAY = "https://picks-notifications.nahimshas.workers.dev/espn/";
+  var _ESPN_DIRECT_MS = 5000;
+  var _viaRelay = false;
+  try { _viaRelay = sessionStorage.getItem("espn_via_relay") === "1"; } catch (e) {}
+  function _relayUrl(url) {
+    return (typeof url === "string" && url.indexOf(_ESPN_SITE) === 0)
+      ? _ESPN_RELAY + url.slice(_ESPN_SITE.length) : null;
+  }
+  function espnFetch(url) {
+    var alt = _relayUrl(url);
+    if (!alt) return fetch(url);
+    if (_viaRelay) return fetch(alt);
+    var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
+    var timedOut = false;
+    var direct = new Promise(function (resolve, reject) {
+      var t = setTimeout(function () {
+        timedOut = true;
+        try { if (ctrl) ctrl.abort(); } catch (e) {}
+        reject(new Error("timeout"));
+      }, _ESPN_DIRECT_MS);
+      fetch(url, ctrl ? { signal: ctrl.signal } : undefined).then(
+        function (r) { clearTimeout(t); resolve(r); },
+        function (e) { clearTimeout(t); reject(e); });
+    });
+    return direct.catch(function () {
+      _viaRelay = true;
+      try { sessionStorage.setItem("espn_via_relay", "1"); } catch (e) {}
+      return fetch(alt);
+    });
+  }
+  window.__espnFetch = espnFetch;
+
   // ── Stale-page guard: reload when a suspended PWA resumes on a new day ───
   //
   // ⚠️ THE REPORTED SYMPTOM: "the notification says 7 bets today but the PWA
@@ -8004,7 +8048,7 @@ function toggleCtx(el) {
     if (cur === '_pending') return;
     if (cur && typeof cur === 'object' && Object.keys(cur).length > 0) return;
     _lineupCache[eventId] = '_pending';
-    fetch('https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=' + eventId)
+    espnFetch('https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=' + eventId)
       .then(function (r) { return r.json(); })
       .then(function (d) {
         var map = {};
@@ -11027,7 +11071,7 @@ function toggleCtx(el) {
     if (c === "pending") return null;
     if (c) return c;
     _rosterCache[url] = "pending";
-    fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+    espnFetch(url).then(function (r) { return r.json(); }).then(function (d) {
       var names = [];
       (d.athletes || []).forEach(function (g) {
         if (!_ROSTER_ACTIVE_GROUPS[String(g.position || "").toLowerCase()]) return;
@@ -11860,7 +11904,7 @@ function toggleCtx(el) {
       var url = "https://site.api.espn.com/apis/site/v2/sports/" +
                 _m[1] + "/summary?event=" + eventId;
 
-      fetch(url)
+      espnFetch(url)
         .then(function (r) { return r.json(); })
         .then(function (data) {
           propSummaryCache[eventId] = { data: data, isFinal: isFinal };
@@ -12302,7 +12346,7 @@ function toggleCtx(el) {
         });
 
         Object.keys(dates).forEach(function (d) {
-          fetch(IPL_SCOREBOARD + "?dates=" + d)
+          espnFetch(IPL_SCOREBOARD + "?dates=" + d)
             .then(function (r) { return r.json(); })
             .then(function (data) {
               (data.events || []).forEach(function (ev) { applyIplEvent(ev); });
@@ -12406,7 +12450,7 @@ function toggleCtx(el) {
     // a second phone in Mexico). Each source now settles exactly once — with
     // its events, or empty after the timeout — so one slow league can only
     // blank itself, never the whole app.
-    var SOURCE_TIMEOUT_MS = 10000;
+    var SOURCE_TIMEOUT_MS = 15000;   // 5s direct + 10s via the relay (espnFetch)
     // Save data on slow connections (Dec 13 2026 — a phone on roaming data in
     // Mexico never caught up): skip a tick while the app is in the background
     // or the previous round is still downloading, and only poll leagues that
@@ -12417,18 +12461,14 @@ function toggleCtx(el) {
     _inFlight = true;
     _sources.forEach(function (item) {
       var settled = false;
-      var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
       function settle(events) {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
         onFetch(events);
       }
-      var timer = setTimeout(function () {
-        try { if (ctrl) ctrl.abort(); } catch (e) {}
-        settle([]);
-      }, SOURCE_TIMEOUT_MS);
-      fetch(item.url, ctrl ? { signal: ctrl.signal } : undefined)
+      var timer = setTimeout(function () { settle([]); }, SOURCE_TIMEOUT_MS);
+      espnFetch(item.url)
         .then(function (r) { return r.json(); })
         .then(function (data) {
           var events = (data.events || [])
