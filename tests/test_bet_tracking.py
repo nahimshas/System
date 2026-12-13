@@ -411,3 +411,32 @@ console.log(JSON.stringify(urls.map(u=>u.match(/event=(\\d+)/)[1])));
         assert "  if (trackingTurn) return;" in w
         assert w.index("if (trackingTurn) return;") < w.index("const raw = await env.PICKS_STORE.get(`picks:${isoDate}`);")
         assert "runCron(env, event.scheduledTime)" in w
+
+
+class TestStaleReads:
+    """Dec 12 2026 (user): "4 rebounds" arrived, then minutes later "3
+    rebounds". ESPN's caches disagree for a minute; a drop is never pushed."""
+
+    def test_stat_drop_is_not_pushed_and_next_real_change_is(self):
+        g = _game("in", 30, 28, 2, "6:00")
+        out = _replay(PROP_YES, [[_game("pre"), None, 0], [g, 0, 1], [g, 4, 2],
+                                 [g, 3, 3],      # stale copy -> silent
+                                 [g, 4, 4],      # back to the real number -> silent
+                                 [g, 5, 5]])     # real change -> push
+        assert [len(x) for x in out] == [0, 1, 1, 0, 0, 1]
+        assert "5 rebounds" in out[5][0]
+
+    def test_real_correction_is_adopted_silently(self):
+        g = _game("in", 30, 28, 2, "6:00")
+        out = _replay(PROP_YES, [[_game("pre"), None, 0], [g, 0, 1], [g, 4, 2],
+                                 [g, 3, 3], [g, 3, 4],   # two reads agree -> adopted, no push
+                                 [g, 4, 5]])             # the next rebound still pushes
+        assert [len(x) for x in out] == [0, 1, 1, 0, 0, 1]
+
+    def test_hockey_score_going_down_is_not_pushed(self):
+        bet = {"key": "G|NHL|fla", "kind": "game", "sport": "NHL", "path": "hockey/nhl",
+               "market": "moneyline", "pick": "Philadelphia", "pickSide": "home", "label": "x ML"}
+        out = _replay(bet, [[_game("pre"), None, 0], [_game("in", 0, 0), None, 1],
+                            [_game("in", 2, 1), None, 2], [_game("in", 1, 1), None, 3],
+                            [_game("in", 2, 1), None, 4], [_game("in", 3, 1), None, 5]], kind="game")
+        assert [len(x) for x in out] == [0, 1, 1, 0, 0, 1]

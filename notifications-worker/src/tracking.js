@@ -402,7 +402,19 @@ export function stepProp(bet, st, g, stat, nowMs) {
         return { state: st, msgs };
       }
     }
-    if (cur === st.last) return { state: st, msgs };
+    if (cur === st.last) { delete st.down; return { state: st, msgs }; }
+    // ⚠️ A LOWER number is almost always a stale copy of the box score (ESPN's
+    // caches disagree for a minute) — Dec 12 2026: "4 rebounds" was followed
+    // minutes later by "3 rebounds". Never push a drop. A real correction
+    // (a stat taken back) is adopted silently once two reads in a row agree,
+    // so the next real change still pushes. Yardage is exempt: it really
+    // does go down.
+    if (!reversible && cur < st.last) {
+      if (st.down === cur) { st.last = cur; delete st.down; }
+      else st.down = cur;
+      return { state: st, msgs };
+    }
+    delete st.down;
     st.last = cur;
     const where = `${clockText(g)} · ${scoreLine(g)}`;
     if (!reversible && cur >= rung) {
@@ -499,6 +511,16 @@ export function stepGame(bet, st, g, nowMs) {
   }
 
   if (everyScore) {
+    // Same stale-copy guard as props: a score that goes DOWN is not pushed;
+    // a real one (goal overturned on review) is adopted silently once two
+    // reads in a row agree.
+    const tot = x => String(x || '0-0').split('-').reduce((n, v) => n + (parseInt(v, 10) || 0), 0);
+    if (st.score && tot(score) < tot(st.score)) {
+      if (st.down === score) { st.score = score; st.status = r.status; delete st.down; }
+      else st.down = score;
+      return { state: st, msgs };
+    }
+    delete st.down;
     if (score !== st.score) {
       st.score = score;
       st.status = r.status;
