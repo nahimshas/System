@@ -667,6 +667,11 @@
   .trk-copy[data-trk-result="WON"], .trk-copy[data-trk-result="HIT"]  { background: #1c3f32 !important; }
   .trk-copy[data-trk-result="LOST"], .trk-copy[data-trk-result="MISS"] { background: #45252d !important; }
   .trk-copy[data-trk-result="DNP"] { background: rgba(148,163,184,0.06) !important; }
+  /* The copies are re-made every few seconds; a fresh element restarts its
+     blink from zero, which cut the pulse off mid-way (user, Dec 12). Every
+     copy is given a delay that puts its animations at the phase they would
+     have had all along, so a re-made card carries on seamlessly. */
+  .trk-copy, .trk-copy * { animation-delay: var(--trk-phase, 0s) !important; }
 
   /* ── Calibration & Cap tables: hide lower-priority columns on narrow screens ─ */
   @media (max-width: 500px) {
@@ -763,7 +768,7 @@
             <span class="badge badge-nhl">NHL</span>
             
             <span class="alloc-edge" style="color:var(--green);">+16.0%</span>
-            
+            <span class="lock-badge">🔒</span>
           </div>
           <div class="alloc-pick">Florida Panthers (ML)<span class="pick-live-pill live-pill" style="display:none;margin-left:6px;font-size:0.68rem;">● LIVE</span></div>
           <div class="alloc-game short-game">Florida Panthers @ Detroit Red Wings</div>
@@ -911,7 +916,7 @@
             <span class="badge badge-nhl">NHL</span>
             
             <span class="alloc-edge" style="color:var(--green);">+13.6%</span>
-            
+            <span class="lock-badge">🔒</span>
           </div>
           <div class="alloc-pick">Washington Capitals +1.5<span class="pick-live-pill live-pill" style="display:none;margin-left:6px;font-size:0.68rem;">● LIVE</span></div>
           <div class="alloc-game short-game">Washington Capitals @ Colorado Avalanche</div>
@@ -1080,7 +1085,7 @@
       <div class="card-time"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       
       <span class="badge badge-conf-HIGH">HIGH</span>
       <span class="badge badge-notbet">NOT BET</span>
@@ -1188,7 +1193,7 @@
       <div class="card-time"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       
       <span class="badge badge-conf-MEDIUM">MEDIUM</span>
       <span class="badge badge-notbet">NOT BET</span>
@@ -1242,7 +1247,7 @@
       <div class="card-time"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       
       <span class="badge badge-conf-MEDIUM">MEDIUM</span>
       <span class="badge badge-notbet">NOT BET</span>
@@ -1296,7 +1301,7 @@
       <div class="card-time"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       
       <span class="badge badge-conf-MEDIUM">MEDIUM</span>
       <span class="badge badge-notbet">NOT BET</span>
@@ -1358,7 +1363,7 @@
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-LOW">LOW</span>
     </div>
   </div>
@@ -1427,10 +1432,10 @@
      data-commence-time="2026-12-13T01:30Z"
      data-market-line="2.0"
      data-prop-side="Yes"
-     data-prop-price="0.74"
+     data-prop-price="0.73"
      data-hit-count="22"
      data-games-played="22"
-     data-edge-pct="21.6" data-record-vals="[2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]">
+     data-edge-pct="22.7" data-record-vals="[2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]">
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NBA props">#2</span>Karl-Anthony Towns<span class="prop-jersey">#32•C</span><span class="prop-role">Starter</span></div>
@@ -1443,7 +1448,7 @@
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-HIGH">HIGH</span>
     </div>
   </div>
@@ -1453,7 +1458,7 @@
        data-market-line="2.0">
     <div class="prop-bar-header">
       <span class="prop-bar-current">—</span>
-      <span class="prop-bar-line-label">Line: 2+ <span style="color:var(--muted);font-size:0.85em;">74c</span></span>
+      <span class="prop-bar-line-label">Line: 2+ <span style="color:var(--muted);font-size:0.85em;">73c</span></span>
     </div>
     <div class="prop-bar-track">
       <div class="prop-bar-fill"></div>
@@ -1462,9 +1467,9 @@
     <div class="prop-bar-scale"><span>0</span><span>5</span></div>
   </div>
   <div class="edge-row">
-    <span class="mkt-mdl">74c price → <b style="color:var(--blue)">96%</b> (22/22)</span>
+    <span class="mkt-mdl">73c price → <b style="color:var(--blue)">96%</b> (22/22)</span>
     <div class="edge-bar-wrap"><div class="edge-bar" style="width:95%;"></div></div>
-    <span class="edge-pct">+21.6%</span>
+    <span class="edge-pct">+22.7%</span>
   </div>
   
   <div class="prop-matchup" data-matchup-flag="neutral" style="margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:0.78rem;">
@@ -1484,7 +1489,7 @@
   <div class="context-body" id="ctx-karl-anthony-towns-double-double">
     
     <div class="context-item" style="color:var(--text);border-left-color:var(--blue);">Model projects Karl-Anthony Towns at 2.00 vs line of 2.0 — strong +0.00 edge.</div>
-    <div class="context-item">Double-double in 22 of 22 games (100%)</div><div class="context-item">Kalshi Yes at 74c (74% implied)</div><div class="context-item">With one miss added: 22 of 23 = 96% vs 74% price</div><div class="context-item">Ranked by the one-miss-added chance, then growth score 0.1677</div>
+    <div class="context-item">Double-double in 22 of 22 games (100%)</div><div class="context-item">Kalshi Yes at 73c (73% implied)</div><div class="context-item">With one miss added: 22 of 23 = 96% vs 73% price</div><div class="context-item">Ranked by the one-miss-added chance, then growth score 0.1791</div>
     
     <div class="context-item" style="border-left-color:var(--teal);">Matchup: nothing stands out</div>
     <div class="context-item" style="border-left-color:var(--teal);">Adjustment ×1.00 = opponent ×0.98 · pace ×1.03 · minutes ×1.03 → 22.0 of 22 games, with one miss added 96%</div>
@@ -1524,7 +1529,7 @@
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-MEDIUM">MEDIUM</span>
     </div>
   </div>
@@ -1607,7 +1612,7 @@
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-LOW">LOW</span>
     </div>
   </div>
@@ -1690,7 +1695,7 @@
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-MEDIUM">MEDIUM</span>
     </div>
   </div>
@@ -2022,7 +2027,7 @@
       <div class="card-time"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       
       <span class="badge badge-conf-HIGH">HIGH</span>
       <span class="badge badge-oncard">CARD #1</span>
@@ -2234,7 +2239,7 @@
       <div class="card-time"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       
       <span class="badge badge-conf-HIGH">HIGH</span>
       <span class="badge badge-oncard">CARD #5</span>
@@ -2295,7 +2300,7 @@
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-MEDIUM">MEDIUM</span>
     </div>
   </div>
@@ -2463,7 +2468,7 @@
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-LOW">LOW</span>
     </div>
   </div>
@@ -5899,7 +5904,7 @@
         
         <div style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;">
           <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:3px;">Last Run</div>
-          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 12, 2026 at 01:11 PM PST</div>
+          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 12, 2026 at 06:07 PM PST</div>
         </div>
         
       </div>
@@ -12576,6 +12581,8 @@ if ('serviceWorker' in navigator) {
       el.setAttribute('data-target', 'trk-' + el.getAttribute('data-target'));
     });
     c.classList.add('trk-copy');
+    // 21000 ms = a whole number of cycles of every pulse on the page (1.4s, 1.5s).
+    c.style.setProperty('--trk-phase', -(Date.now() % 21000) + 'ms');
     c.style.marginTop = '10px';
     return c;
   }
@@ -12621,10 +12628,19 @@ if ('serviceWorker' in navigator) {
       var d = (Date.parse(a.bet.commence) || 0) - (Date.parse(b.bet.commence) || 0);
       return d || String(a.bet.label).localeCompare(String(b.bet.label));
     });
+    // A card that has not changed since the last refresh is KEPT, not re-made,
+    // so its live blink is never restarted.
+    var prev = {};
+    Array.prototype.forEach.call(box.children, function (n) { if (n._trkKey) prev[n._trkKey] = n; });
     var frag = document.createDocumentFragment();
     rows.forEach(function (row) {
       var bet = row.bet, orig = row.orig;
       var copy = orig ? displayCopy(orig, row.state) : placeholderCard(bet);
+      var sig = copy.outerHTML.replace(/--trk-phase:[^;"]*;?/, '') + '|' + row.state;
+      var old = prev[bet.key];
+      if (old && old._trkSig === sig) { frag.appendChild(old); return; }
+      copy._trkKey = bet.key;
+      copy._trkSig = sig;
       copy.querySelectorAll('.context-body').forEach(function (el) {
         if (open[el.id]) {
           el.classList.add('open');
