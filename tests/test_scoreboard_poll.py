@@ -14,7 +14,7 @@ SPA = Path(__file__).resolve().parents[1] / "src/report/templates/report_spa.htm
 
 def _poll_block():
     src = JS.read_text()
-    start = src.index("SCOREBOARD_SOURCES.forEach(function (item) {")
+    start = src.index("_sources.forEach(function (item) {")
     return src[start - 1500:start + 1500]
 
 
@@ -39,3 +39,25 @@ def test_prop_bet_line_matches_player_name_size():
     p = re.search(r"\.prop-card \.card-game\s*\{([^}]*)\}", css)
     assert m and p
     assert m.group(1) in p.group(1) and "var(--text)" in p.group(1)
+
+
+def test_poll_skips_background_and_overlapping_rounds():
+    blk = _poll_block()
+    assert "document.hidden || _inFlight" in blk
+    src = JS.read_text()
+    gate = src[src.index("function onFetch(events)"):]
+    gate = gate[:gate.index("// Update all bet cards")]
+    assert "_inFlight = false" in gate
+    assert 'if (!document.hidden) refresh();' in src
+
+
+def test_only_leagues_with_cards_are_polled():
+    src = JS.read_text()
+    fn = src[src.index("function _sourcesForPage()"):]
+    fn = fn[:fn.index("function refresh()")]
+    # derived from the cards and parlay legs, with poll-everything fallback
+    assert "data-legs" in fn and "ESPN[sp]" in fn
+    assert "if (!any) return SCOREBOARD_SOURCES;" in fn
+    # no hand-written sport names
+    import re as _re
+    assert not _re.search(r'"(NBA|NHL|NFL|MLB|CFB|MLS|WNBA|WC|LIGAMX)"', fn)
