@@ -440,3 +440,14 @@ class TestStaleReads:
                             [_game("in", 2, 1), None, 2], [_game("in", 1, 1), None, 3],
                             [_game("in", 2, 1), None, 4], [_game("in", 3, 1), None, 5]], kind="game")
         assert [len(x) for x in out] == [0, 1, 1, 0, 0, 1]
+
+
+def test_tracking_copies_keep_their_blink_phase():
+    """Dec 12 2026 (user): the live blink cut off every few pulses because the
+    copies are re-made every 4s. Each copy now starts at the clock's phase."""
+    page = (ROOT / "src/report/templates/report_spa.html").read_text()
+    assert "c.style.setProperty('--trk-phase', -(Date.now() % 21000) + 'ms');" in page
+    assert ".trk-copy, .trk-copy * { animation-delay: var(--trk-phase, 0s) !important; }" in page
+    import re
+    for d in re.findall(r"animation:\s*(?:dotPulse|live-border-pulse)\s+([\d.]+)s", page):
+        assert (21000 / (float(d) * 1000)).is_integer(), d
