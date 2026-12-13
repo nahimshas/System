@@ -6498,7 +6498,7 @@
         
         <div style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;">
           <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:3px;">Last Run</div>
-          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 13, 2026 at 03:21 PM PST</div>
+          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 13, 2026 at 03:26 PM PST</div>
         </div>
         
       </div>
@@ -11907,6 +11907,32 @@ function toggleCtx(el) {
       .forEach(function (u) { SCOREBOARD_SOURCES.push({ url: u, sport: s }); });
   });
 
+  // Leagues worth polling = the leagues that have a card on this page
+  // (singles, props, alt lines, watchlist, Today's-card allocations, and
+  // every parlay leg). DERIVED from the cards — never a hand-written list.
+  // Polling the rest downloaded ~70 KB every 15s for nothing (college
+  // football alone is 58 KB) — harmless on Wi-Fi, fatal on throttled
+  // roaming data. If no card names a sport, poll everything (old behaviour).
+  var _inFlight = false;
+  function _sourcesForPage() {
+    var want = {}, any = false;
+    document.querySelectorAll(".card[data-sport], .wl-card[data-sport], .alloc-card[data-sport]")
+      .forEach(function (el) {
+        var sp = (el.getAttribute("data-sport") || "").toUpperCase();
+        if (ESPN[sp]) { want[sp] = true; any = true; }
+      });
+    document.querySelectorAll("[data-legs]").forEach(function (el) {
+      try {
+        JSON.parse(el.getAttribute("data-legs") || "[]").forEach(function (leg) {
+          var sp = String((leg && leg.sport) || "").toUpperCase();
+          if (ESPN[sp]) { want[sp] = true; any = true; }
+        });
+      } catch (e) {}
+    });
+    if (!any) return SCOREBOARD_SOURCES;
+    return SCOREBOARD_SOURCES.filter(function (it) { return want[it.sport]; });
+  }
+
   function refresh() {
     var allEvents = [];
     var done      = 0;
@@ -12341,7 +12367,8 @@ function toggleCtx(el) {
     function onFetch(events) {
       allEvents = allEvents.concat(events);
       done++;
-      if (done < SCOREBOARD_SOURCES.length) return;
+      if (done < _sources.length) return;
+      _inFlight = false;
 
       // Update all bet cards (singles, parlays, watchlist cards, and SPA alloc cards)
       document.querySelectorAll(".card[data-home-team], .card[data-parlay='true'], .wl-card[data-home-team], .alloc-card[data-home-team], .alloc-card[data-legs]").forEach(function (card) {
@@ -12380,7 +12407,15 @@ function toggleCtx(el) {
     // its events, or empty after the timeout — so one slow league can only
     // blank itself, never the whole app.
     var SOURCE_TIMEOUT_MS = 10000;
-    SCOREBOARD_SOURCES.forEach(function (item) {
+    // Save data on slow connections (Dec 13 2026 — a phone on roaming data in
+    // Mexico never caught up): skip a tick while the app is in the background
+    // or the previous round is still downloading, and only poll leagues that
+    // have a card on this page.
+    if (document.hidden || _inFlight) return;
+    var _sources = _sourcesForPage();
+    if (!_sources.length) return;
+    _inFlight = true;
+    _sources.forEach(function (item) {
       var settled = false;
       var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
       function settle(events) {
@@ -12475,6 +12510,11 @@ function toggleCtx(el) {
   updatePerformance();       // re-run with restored results before first ESPN poll
   refresh();
   setInterval(refresh, 15000);
+  // Ticks are skipped while the app is in the background — catch up the
+  // moment it is opened again instead of waiting for the next tick.
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) refresh();
+  });
 
   // ── Chart details toggle arrow ───────────────────────────────────────────
   document.querySelectorAll("details").forEach(function (el) {
