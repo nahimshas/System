@@ -4750,16 +4750,37 @@
       try { document.dispatchEvent(new CustomEvent("scoreboards-ready")); } catch (e) {}
     }
 
+    // ⚠️ EVERY SOURCE MUST REPORT WITHIN SOURCE_TIMEOUT_MS. onFetch only
+    // re-renders once ALL sources have answered, so a single request that
+    // stalls (slow mobile data, a flaky cell tower — nothing ever rejects)
+    // froze EVERY card on that phone: games looked "not started yet" while
+    // pushes, which come from the worker, kept arriving on time (Dec 13 2026,
+    // a second phone in Mexico). Each source now settles exactly once — with
+    // its events, or empty after the timeout — so one slow league can only
+    // blank itself, never the whole app.
+    var SOURCE_TIMEOUT_MS = 10000;
     SCOREBOARD_SOURCES.forEach(function (item) {
-      fetch(item.url)
+      var settled = false;
+      var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
+      function settle(events) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        onFetch(events);
+      }
+      var timer = setTimeout(function () {
+        try { if (ctrl) ctrl.abort(); } catch (e) {}
+        settle([]);
+      }, SOURCE_TIMEOUT_MS);
+      fetch(item.url, ctrl ? { signal: ctrl.signal } : undefined)
         .then(function (r) { return r.json(); })
         .then(function (data) {
           var events = (data.events || [])
             .map(function (e) { return parseEvent(e, item.sport); })
             .filter(Boolean);
-          onFetch(events);
+          settle(events);
         })
-        .catch(function () { onFetch([]); });
+        .catch(function () { settle([]); });
     });
   }
 
