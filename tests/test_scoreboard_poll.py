@@ -28,7 +28,7 @@ def test_each_source_settles_once():
     blk = _poll_block()
     assert "if (settled) return;" in blk
     # no direct onFetch from the fetch chain — only through settle()
-    chain = blk[blk.index("fetch(item.url"):]
+    chain = blk[blk.index("espnFetch(item.url"):]
     chain = chain[:chain.index("});\n    });") + 1]
     assert "onFetch(" not in chain
 
@@ -61,3 +61,93 @@ def test_only_leagues_with_cards_are_polled():
     # no hand-written sport names
     import re as _re
     assert not _re.search(r'"(NBA|NHL|NFL|MLB|CFB|MLS|WNBA|WC|LIGAMX)"', fn)
+
+
+# ── ESPN relay fallback (Dec 13 2026: hotel Wi-Fi in Mexico could not reach ESPN) ──
+
+import json
+import shutil
+import subprocess
+
+WORKER = Path(__file__).resolve().parents[1] / "notifications-worker/src/worker.js"
+
+
+def test_every_espn_site_read_goes_through_espnFetch():
+    src = JS.read_text()
+    helper_end = src.index("window.__espnFetch = espnFetch;")
+    rest = src[helper_end:]
+    # no bare fetch( of a site.api.espn.com URL or of a variable holding one
+    for m in re.finditer(r"(?<![A-Za-z_.])fetch\(", rest):
+        line = rest[m.start():rest.index("\n", m.start())]
+        assert "sports.core.api.espn.com" in line, "bare fetch outside espnFetch: " + line
+
+
+def _run_espnfetch(direct_behaviour):
+    """Run the real espnFetch helper in node with a mocked fetch."""
+    if not shutil.which("node"):
+        import pytest
+        pytest.skip("node not installed")
+    src = JS.read_text()
+    a = src.index("  var _ESPN_SITE  =")
+    b = src.index("  window.__espnFetch = espnFetch;")
+    helper = src[a:b]
+    script = """
+const calls = [];
+const store = {};
+global.sessionStorage = { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = v; } };
+global.fetch = (url, opts) => {
+  calls.push(url);
+  if (url.startsWith('https://site.api.espn.com/')) {
+    if (%(beh)s === 'hang') return new Promise((res, rej) => {
+      if (opts && opts.signal) opts.signal.addEventListener('abort', () => rej(new Error('aborted')));
+    });
+    if (%(beh)s === 'error') return Promise.reject(new TypeError('Load failed'));
+    return Promise.resolve({ ok: true, via: 'direct' });
+  }
+  return Promise.resolve({ ok: true, via: 'relay' });
+};
+%(helper)s
+_ESPN_DIRECT_MS = 50;
+(async () => {
+  const u = 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard?dates=20261213';
+  const r1 = await espnFetch(u);
+  const r2 = await espnFetch(u);
+  console.log(JSON.stringify({ r1: r1.via, r2: r2.via, calls, sticky: store.espn_via_relay || null }));
+})();
+""" % {"beh": json.dumps(direct_behaviour), "helper": helper}
+    out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=20)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout.strip().splitlines()[-1])
+
+
+def test_direct_ok_never_touches_relay():
+    r = _run_espnfetch("ok")
+    assert r["r1"] == r["r2"] == "direct" and r["sticky"] is None
+    assert all("workers.dev" not in c for c in r["calls"])
+
+
+def test_blocked_network_falls_back_and_stays_on_relay():
+    for beh in ("hang", "error"):
+        r = _run_espnfetch(beh)
+        assert r["r1"] == "relay" and r["r2"] == "relay" and r["sticky"] == "1", (beh, r)
+        relay = [c for c in r["calls"] if "workers.dev" in c]
+        assert relay[0] == ("https://picks-notifications.nahimshas.workers.dev/espn/"
+                            "hockey/nhl/scoreboard?dates=20261213")
+        # after the first failure the direct URL is not tried again this session
+        assert sum(1 for c in r["calls"] if "site.api.espn.com" in c) == 1
+
+
+def test_worker_relay_is_allowlisted_and_streams():
+    w = WORKER.read_text()
+    fn = w[w.index("async function handleEspnRelay"):w.index("// ─── Main export")]
+    assert "site.api.espn.com/apis/site/v2/sports/" in fn
+    assert "ESPN_RELAY_PATH.test(rest)" in fn
+    assert "JSON.parse" not in fn and ".json()" not in fn      # CPU: stream, never parse
+    assert "pathname.startsWith('/espn/')" in w
+    pat = re.search(r"const ESPN_RELAY_PATH = /(.+)/;", w).group(1)
+    rx = re.compile(pat)
+    assert rx.match("basketball/nba/scoreboard")
+    assert rx.match("cricket/8048/scoreboard")
+    assert rx.match("hockey/nhl/teams/12/roster")
+    assert not rx.match("basketball/nba/news")
+    assert not rx.match("../../x/scoreboard")

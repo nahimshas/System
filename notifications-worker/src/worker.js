@@ -877,6 +877,47 @@ async function handleHealth(env) {
   });
 }
 
+// ─── ESPN relay (Dec 13 2026) ────────────────────────────────────────────────
+// Some networks cannot reach ESPN's public API directly — a phone on hotel
+// Wi-Fi in Mexico showed every game as "not started" while the same phone on
+// roaming data (routed home through its US carrier) worked. The PWA falls back
+// to this relay only when its direct ESPN request fails or hangs.
+//
+// ⚠️ CPU: this route never parses JSON — the ESPN body is streamed straight
+// through, so it costs almost nothing against the free plan's 10ms budget.
+// Responses are cached at the edge for 10s, so several phones polling the
+// same scoreboard every 15s mostly hit the cache.
+// ⚠️ NOT an open proxy: only site.api.espn.com scoreboard / summary / team
+// roster paths, and only the query params the PWA actually sends.
+const ESPN_RELAY_PATH = /^[a-z0-9.\-]+\/[a-z0-9.\-]+\/(scoreboard|summary|teams\/\d+\/roster)$/;
+const ESPN_RELAY_PARAMS = ['dates', 'groups', 'limit', 'event'];
+
+async function handleEspnRelay(request) {
+  const u = new URL(request.url);
+  const rest = u.pathname.slice('/espn/'.length);
+  if (!ESPN_RELAY_PATH.test(rest)) return new Response('Bad path', { status: 400 });
+  const q = new URLSearchParams();
+  for (const k of ESPN_RELAY_PARAMS) {
+    const v = u.searchParams.get(k);
+    if (v !== null && /^[0-9A-Za-z\-]{1,40}$/.test(v)) q.set(k, v);
+  }
+  const qs = q.toString();
+  const target = 'https://site.api.espn.com/apis/site/v2/sports/' + rest + (qs ? '?' + qs : '');
+  let r;
+  try {
+    r = await fetch(target, { cf: { cacheTtl: 10, cacheEverything: true } });
+  } catch (e) {
+    return new Response('Upstream error', { status: 502 });
+  }
+  return new Response(r.body, {
+    status: r.status,
+    headers: {
+      'Content-Type':  r.headers.get('Content-Type') || 'application/json',
+      'Cache-Control': 'public, max-age=10',
+    },
+  });
+}
+
 // ─── Main export ──────────────────────────────────────────────────────────────
 
 export default {
@@ -896,6 +937,7 @@ export default {
     else if (pathname === '/notify-picks-ready' && request.method === 'POST')   resp = jsonResp({ ok: true, note: 'picks now written directly to KV by workflow' });
     else if (pathname === '/track'              && request.method === 'POST')   resp = await handleTrack(request, env, subKey);
     else if (pathname === '/health')                                             resp = await handleHealth(env);
+    else if (pathname.startsWith('/espn/')      && request.method === 'GET')    resp = await handleEspnRelay(request);
     else resp = new Response('Not Found', { status: 404 });
 
     const headers = new Headers(resp.headers);
