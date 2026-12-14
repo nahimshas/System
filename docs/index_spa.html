@@ -343,6 +343,7 @@
     /* Prop cards: the bet itself ("Yes 10+ points · Team") reads at the same
        size and colour as the player name above it (user, Dec 13 2026). */
     .prop-card .card-game { font-size: 0.95rem; color: var(--text); }
+    .prop-card .prop-bet { font-weight: 700; }   /* the bet itself bold like the name; team stays regular */
     .card-time { font-size: 0.72rem; color: var(--teal); margin-top: 3px; font-weight: 600; min-height: 1em; }
     .ipl-time  { color: #f59e0b !important; }
 
@@ -492,7 +493,7 @@
     .period-switch button.active { background: rgba(20,184,166,0.15); color: var(--teal); border-color: var(--teal); }
     .period-note { font-size: 0.7rem; color: var(--muted); line-height: 1.4; margin: 0 0 8px; }
     .game-note-chip { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 10px; font-size: 0.7rem; font-weight: 600; color: var(--yellow); border: 1px solid var(--yellow); }   /* non-ordinary game (user, Dec 7) */
-    .prop-role { margin-left: 6px; font-size: 0.72rem; font-weight: 400; color: var(--muted); }   /* Starter / Bench (user, Dec 7) */
+    .prop-role { margin-left: 6px; font-size: 0.95rem; font-weight: 400; color: var(--text); }   /* Starter / Bench: same as the team text below (white, not bold — user, Dec 13) */
     .prop-live-chance:empty { display: none; }
     .prop-live-detail { font-size: 0.78rem; margin-top: 3px; color: var(--muted); }
     .prop-live-detail:empty { display: none; }
@@ -1356,7 +1357,7 @@
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NBA props">#1</span>Danny Wolf<span class="prop-jersey">#2•F</span><span class="prop-role">Starter</span></div>
-      <div class="card-game short-team">Yes 1+ threes · Brooklyn Nets</div>
+      <div class="card-game short-team"><span class="prop-bet">Yes 1+ threes</span> · Brooklyn Nets</div>
       
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
@@ -1441,7 +1442,7 @@
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NBA props">#2</span>RJ Barrett<span class="prop-jersey">#9•F</span><span class="prop-role">Starter</span></div>
-      <div class="card-game short-team">Yes 2+ assists · Toronto Raptors</div>
+      <div class="card-game short-team"><span class="prop-bet">Yes 2+ assists</span> · Toronto Raptors</div>
       
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
@@ -1526,7 +1527,7 @@
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NBA props">#3</span>Ja'Kobe Walter<span class="prop-jersey">#14•G</span><span class="prop-role">Bench</span></div>
-      <div class="card-game short-team">Yes 5+ points · Toronto Raptors</div>
+      <div class="card-game short-team"><span class="prop-bet">Yes 5+ points</span> · Toronto Raptors</div>
       
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
@@ -1611,7 +1612,7 @@
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NBA props">#4</span>Alperen Sengun<span class="prop-jersey">#28•C</span><span class="prop-role">Starter</span></div>
-      <div class="card-game short-team">Yes 15+ points · Houston Rockets</div>
+      <div class="card-game short-team"><span class="prop-bet">Yes 15+ points</span> · Houston Rockets</div>
       
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
@@ -1694,7 +1695,7 @@
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NBA props">#5</span>Immanuel Quickley<span class="prop-jersey">#5•G</span><span class="prop-role">Starter</span></div>
-      <div class="card-game short-team">Yes 10+ points · Toronto Raptors</div>
+      <div class="card-game short-team"><span class="prop-bet">Yes 10+ points</span> · Toronto Raptors</div>
       
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
@@ -2140,7 +2141,7 @@
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NHL props">#1</span>Gage Goncalves<span class="prop-jersey">#93•C</span></div>
-      <div class="card-game short-team">No 2+ points · Tampa Bay Lightning</div>
+      <div class="card-game short-team"><span class="prop-bet">No 2+ points</span> · Tampa Bay Lightning</div>
       
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
@@ -2225,7 +2226,7 @@
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NHL props">#2</span>Sean Monahan<span class="prop-jersey">#23•C</span></div>
-      <div class="card-game short-team">No 1+ goals · Columbus Blue Jackets</div>
+      <div class="card-game short-team"><span class="prop-bet">No 1+ goals</span> · Columbus Blue Jackets</div>
       
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
@@ -2306,7 +2307,7 @@
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NHL props">#3</span>Mason McTavish<span class="prop-jersey">#83•C</span></div>
-      <div class="card-game short-team">No 2+ points · St Louis Blues</div>
+      <div class="card-game short-team"><span class="prop-bet">No 2+ points</span> · St Louis Blues</div>
       
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
@@ -2389,7 +2390,7 @@
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NHL props">#4</span>Darren Raddysh<span class="prop-jersey">#43•D</span></div>
-      <div class="card-game short-team">No 1+ goals · Toronto Maple Leafs</div>
+      <div class="card-game short-team"><span class="prop-bet">No 1+ goals</span> · Toronto Maple Leafs</div>
       
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
@@ -2470,7 +2471,7 @@
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NHL props">#5</span>William Carrier<span class="prop-jersey">#28•LW</span></div>
-      <div class="card-game short-team">No 1+ goals · Carolina Hurricanes</div>
+      <div class="card-game short-team"><span class="prop-bet">No 1+ goals</span> · Carolina Hurricanes</div>
       
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
@@ -2983,7 +2984,7 @@
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NFL props">#1</span>Sione Vaki<span class="prop-jersey">#33•RB</span><span class="prop-role">Backup</span></div>
-      <div class="card-game short-team">No 110+ rush + rec yards · Detroit Lions</div>
+      <div class="card-game short-team"><span class="prop-bet">No 110+ rush + rec yards</span> · Detroit Lions</div>
       
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
@@ -3070,7 +3071,7 @@
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NFL props">#2</span>Derrick Henry<span class="prop-jersey">#22•RB</span><span class="prop-role">Starter</span></div>
-      <div class="card-game short-team">No 20+ receiving yards · Baltimore Ravens</div>
+      <div class="card-game short-team"><span class="prop-bet">No 20+ receiving yards</span> · Baltimore Ravens</div>
       
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
@@ -3159,7 +3160,7 @@
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NFL props">#3</span>Devaughn Vele<span class="prop-jersey">#14•WR</span><span class="prop-role">Starter</span></div>
-      <div class="card-game short-team">Yes 2+ receptions · New Orleans Saints</div>
+      <div class="card-game short-team"><span class="prop-bet">Yes 2+ receptions</span> · New Orleans Saints</div>
       
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
@@ -3246,7 +3247,7 @@
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NFL props">#4</span>Ted Hurst III<span class="prop-jersey">#17•WR</span><span class="prop-role">Starter</span></div>
-      <div class="card-game short-team">No 60+ receiving yards · Tampa Bay Buccaneers</div>
+      <div class="card-game short-team"><span class="prop-bet">No 60+ receiving yards</span> · Tampa Bay Buccaneers</div>
       
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
@@ -3335,7 +3336,7 @@
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick"><span class="prop-rank" title="Rank among today's NFL props">#5</span>Rome Odunze<span class="prop-jersey">#15•WR</span><span class="prop-role">Starter</span></div>
-      <div class="card-game short-team">Yes 25+ receiving yards · Chicago Bears</div>
+      <div class="card-game short-team"><span class="prop-bet">Yes 25+ receiving yards</span> · Chicago Bears</div>
       
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
@@ -6498,7 +6499,7 @@
         
         <div style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;">
           <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:3px;">Last Run</div>
-          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 13, 2026 at 03:42 PM PST</div>
+          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 13, 2026 at 03:59 PM PST</div>
         </div>
         
       </div>
@@ -7514,8 +7515,13 @@ function toggleCtx(el) {
   document.querySelectorAll('.short-game').forEach(function(el) {
     el.textContent = shortenGame(el.textContent);
   });
+  // Shorten each TEXT piece, never el.textContent = ... — that flattened
+  // the prop card's bold bet span (<span class="prop-bet">) into plain text.
   document.querySelectorAll('.short-team').forEach(function(el) {
-    el.textContent = shortenTeam(el.textContent);
+    var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
+    var nodes = [], n;
+    while ((n = walker.nextNode())) nodes.push(n);
+    nodes.forEach(function (t) { t.nodeValue = shortenTeam(t.nodeValue); });
   });
 
   // ── LIVE badge: show when any card has an active live-status ─────────
