@@ -151,3 +151,15 @@ def test_worker_relay_is_allowlisted_and_streams():
     assert rx.match("hockey/nhl/teams/12/roster")
     assert not rx.match("basketball/nba/news")
     assert not rx.match("../../x/scoreboard")
+
+
+def test_prop_bet_bold_team_and_role_regular():
+    html = SPA.read_text()
+    assert re.search(r"\.prop-card \.prop-bet\s*\{[^}]*font-weight:\s*700", html)
+    role = re.search(r"\.prop-role\s*\{([^}]*)\}", html).group(1)
+    assert "font-weight: 400" in role and "var(--text)" in role and "0.95rem" in role
+    assert '<span class="prop-bet">{{ prop.side }} {{ prop.market_line' in html
+    # the team shortener must not flatten the bold span
+    blk = html[html.index("document.querySelectorAll('.short-team')"):]
+    blk = blk[:blk.index("});\n")]
+    assert "textContent =" not in blk and "createTreeWalker" in blk

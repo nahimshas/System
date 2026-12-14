@@ -279,7 +279,7 @@
   <div class="card-row">
     <div style="flex:1;min-width:0;">
       <div class="card-pick">{% if prop.display_rank %}<span class="prop-rank" title="Rank among today's {{ prop.sport }} props">#{{ prop.display_rank }}</span>{% endif %}{{ prop.player }}{% if prop.jersey or prop.position %}<span class="prop-jersey">{% if prop.jersey %}#{{ prop.jersey }}{% endif %}{% if prop.jersey and prop.position %}•{% endif %}{{ prop.position or '' }}</span>{% endif %}{% if prop.role %}<span class="prop-role">{{ prop.role }}</span>{% endif %}</div>
-      <div class="card-game short-team">{% if prop.side and prop.prop_type == 'Double Double' %}{{ prop.side }} double-double{% elif prop.side %}{{ prop.side }} {{ prop.market_line | round | int }}+ {{ prop.prop_type.replace(' Over','')|lower }}{% if prop.team %} · {{ prop.team }}{% endif %}{% else %}{{ prop.team }}{% if prop.opponent %} vs {{ prop.opponent }}{% endif %} · {{ prop.prop_type }}{% endif %}</div>
+      <div class="card-game short-team">{% if prop.side and prop.prop_type == 'Double Double' %}<span class="prop-bet">{{ prop.side }} double-double</span>{% elif prop.side %}<span class="prop-bet">{{ prop.side }} {{ prop.market_line | round | int }}+ {{ prop.prop_type.replace(' Over','')|lower }}</span>{% if prop.team %} · {{ prop.team }}{% endif %}{% else %}{{ prop.team }}{% if prop.opponent %} vs {{ prop.opponent }}{% endif %} · {{ prop.prop_type }}{% endif %}</div>
       {% if prop.game_note %}<div class="game-note-chip">🏆 {{ prop.game_note }}</div>{% endif %}
       <div class="card-time"></div>
       <div class="prop-game-line"></div>
@@ -758,6 +758,7 @@
     /* Prop cards: the bet itself ("Yes 10+ points · Team") reads at the same
        size and colour as the player name above it (user, Dec 13 2026). */
     .prop-card .card-game { font-size: 0.95rem; color: var(--text); }
+    .prop-card .prop-bet { font-weight: 700; }   /* the bet itself bold like the name; team stays regular */
     .card-time { font-size: 0.72rem; color: var(--teal); margin-top: 3px; font-weight: 600; min-height: 1em; }
     .ipl-time  { color: #f59e0b !important; }
 
@@ -907,7 +908,7 @@
     .period-switch button.active { background: rgba(20,184,166,0.15); color: var(--teal); border-color: var(--teal); }
     .period-note { font-size: 0.7rem; color: var(--muted); line-height: 1.4; margin: 0 0 8px; }
     .game-note-chip { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 10px; font-size: 0.7rem; font-weight: 600; color: var(--yellow); border: 1px solid var(--yellow); }   /* non-ordinary game (user, Dec 7) */
-    .prop-role { margin-left: 6px; font-size: 0.72rem; font-weight: 400; color: var(--muted); }   /* Starter / Bench (user, Dec 7) */
+    .prop-role { margin-left: 6px; font-size: 0.95rem; font-weight: 400; color: var(--text); }   /* Starter / Bench: same as the team text below (white, not bold — user, Dec 13) */
     .prop-live-chance:empty { display: none; }
     .prop-live-detail { font-size: 0.78rem; margin-top: 3px; color: var(--muted); }
     .prop-live-detail:empty { display: none; }
@@ -3178,8 +3179,13 @@ function toggleCtx(el) {
   document.querySelectorAll('.short-game').forEach(function(el) {
     el.textContent = shortenGame(el.textContent);
   });
+  // Shorten each TEXT piece, never el.textContent = ... — that flattened
+  // the prop card's bold bet span (<span class="prop-bet">) into plain text.
   document.querySelectorAll('.short-team').forEach(function(el) {
-    el.textContent = shortenTeam(el.textContent);
+    var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
+    var nodes = [], n;
+    while ((n = walker.nextNode())) nodes.push(n);
+    nodes.forEach(function (t) { t.nodeValue = shortenTeam(t.nodeValue); });
   });
 
   // ── LIVE badge: show when any card has an active live-status ─────────
