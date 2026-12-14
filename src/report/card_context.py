@@ -423,6 +423,27 @@ def _mlb_narrative(pick: str, bet_type: str, signals: List[str], research: List[
     return " ".join(parts)
 
 
+def _b2b_sentence(pick: str, b2b: List[str], ew: str) -> str:
+    """One sentence about back-to-back fatigue, oriented to the PICKED team.
+
+    The old wording assumed the tired team was always the opponent, so a pick
+    ON a back-to-back read as "{team} is on zero rest, giving {same team} a
+    fatigue advantage" (Celtics vs Wizards, Dec 14 2026).
+    """
+    teams = list(dict.fromkeys(t.strip() for t in b2b if t and t.strip()))
+    if not teams:
+        return ""
+    if len(teams) >= 2:
+        return ("Both teams are on a back-to-back, so fatigue cancels out "
+                "— no rest edge either way.")
+    tired = teams[0]
+    if pick and (tired in pick or pick in tired):
+        return (f"{tired} is on a back-to-back (zero rest) — the model "
+                f"counts that against {pick}, and still finds the edge despite it.")
+    return (f"Key situational edge: {tired} is on zero rest (back-to-back), "
+            f"giving {pick} a {ew} fatigue advantage tonight.")
+
+
 # ── NBA narrative ─────────────────────────────────────────────────────────────
 
 def _nba_narrative(pick: str, bet_type: str, signals: List[str], research: List[str],
@@ -459,10 +480,7 @@ def _nba_narrative(pick: str, bet_type: str, signals: List[str], research: List[
             parts.append(f"{b2b[0]} is on back-to-back, which may suppress their scoring output.")
     else:
         if b2b:
-            parts.append(
-                f"Key situational edge: {b2b[0]} is on zero rest (back-to-back), "
-                f"giving {pick} a meaningful fatigue advantage tonight."
-            )
+            parts.append(_b2b_sentence(pick, b2b, "meaningful"))
         big_injuries = [(t, p) for t, p in injuries if abs(p) >= 2.0]
         if big_injuries:
             inj = " and ".join(f"{t} ({abs(p):.1f}%)" for t, p in big_injuries)
@@ -500,10 +518,7 @@ def _nhl_narrative(pick: str, bet_type: str, signals: List[str], research: List[
     parts = []
 
     if b2b:
-        parts.append(
-            f"{b2b[0]} is on back-to-back (zero rest), creating a {ew} "
-            f"situational edge for {pick} tonight."
-        )
+        parts.append(_b2b_sentence(pick, b2b, ew))
     big_injuries = [(t, p) for t, p in injuries if abs(p) >= 1.5]
     if big_injuries:
         inj = " and ".join(f"{t} ({abs(p):.1f}%)" for t, p in big_injuries)
