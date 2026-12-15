@@ -248,6 +248,54 @@ def _props_for(date, state):
     return out
 
 
+def _alt_label(r):
+    """'Under 242.5' / 'Edmonton Oilers +2.5' — as the PWA alt card reads."""
+    try:
+        line = float(r.get("line"))
+    except Exception:
+        return f"{r.get('side', '')} {r.get('line', '')}".strip()
+    if r.get("market") == "Total":
+        return f"{r.get('side', '')} {line:g}"
+    return f"{r.get('side', '')} {line:+g}"
+
+
+def _alts_for(date):
+    """The card's shown alternate lines for `date`, graded from state/alt_log/.
+
+    Display-and-log only (Dec 15 2026, user request): like props, alt lines
+    never touch the budget record, P&L or CLV average. The "$25 bet" line is
+    the same pay figure the card showed (`profit_25`, at the morning ask).
+    """
+    try:
+        from src.state.alt_log import shown_for
+        from datetime import date as _d
+        rows = shown_for(_d.fromisoformat(date))
+    except Exception:
+        rows = []
+    out = []
+    for r in rows:
+        oc = r.get("outcome")
+        result = {"win": "WON", "loss": "LOST", "push": "PUSH"}.get(oc, "PENDING")
+        stake_line = ""
+        if result == "WON" and r.get("profit_25") is not None:
+            stake_line = f"$25 bet: {_pnl_str(float(r['profit_25']))}"
+        elif result == "LOST":
+            stake_line = "$25 bet: -$25.00"
+        price = r.get("ask_at_first", r.get("ask"))
+        out.append({
+            "sport": str(r.get("sport", "")).upper(),
+            "game": r.get("game", ""),
+            "label": _alt_label(r),
+            "market": r.get("market", ""),
+            "price": price,
+            "model_prob": r.get("model_prob"),
+            "rank": r.get("rank"),
+            "result": result,
+            "stake_line": stake_line,
+        })
+    return out
+
+
 def build(today=None):
     if not SNAPSHOT.exists():
         print("no results_snapshot.json — nothing to build")
@@ -383,13 +431,18 @@ def build(today=None):
     pr_l = sum(1 for p in props_out if p["result"] == "LOST")
     prop_clvs = [p["clv_pct"] for p in props_out if p.get("clv_pct") is not None]
 
+    alts_out = _alts_for(date)
+    al_w = sum(1 for a in alts_out if a["result"] == "WON")
+    al_l = sum(1 for a in alts_out if a["result"] == "LOST")
+
     won = sum(1 for r, _, _ in budget_results if r == "WON")
     lost = sum(1 for r, _, _ in budget_results if r == "LOST")
     pending = sum(1 for r, _, _ in budget_results if r == "PENDING")
     # Publish when ANYTHING settled — budget OR watchlist. (Was budget-only,
     # which silently skipped every watchlist-only night, e.g. the All-Star
     # break with WNBA/WC games active — user noticed the missing debriefs.)
-    if won + lost == 0 and wl_w + wl_l == 0 and pr_w + pr_l == 0:
+    if won + lost == 0 and wl_w + wl_l == 0 and pr_w + pr_l == 0 \
+            and al_w + al_l == 0:
         print(f"nothing settled yet for {date} — not publishing (morning run will cover)")
         return
 
@@ -404,9 +457,13 @@ def build(today=None):
                                    if p.get("result") in ("WON", "LOST", "PUSH"))
                 prev_settled += sum(1 for p in e.get("props", [])
                                     if p.get("result") in ("WON", "LOST"))
+                prev_settled += sum(1 for a in e.get("alt_lines", [])
+                                    if a.get("result") in ("WON", "LOST", "PUSH"))
                 new_settled = sum(1 for p in picks_out
                                   if p.get("result") in ("WON", "LOST", "PUSH"))
                 new_settled += pr_w + pr_l
+                new_settled += sum(1 for a in alts_out
+                                   if a["result"] in ("WON", "LOST", "PUSH"))
                 if new_settled < prev_settled:
                     print(f"rebuild knows less than published entry "
                           f"({new_settled} vs {prev_settled} settled) — keeping existing")
@@ -472,6 +529,8 @@ def build(today=None):
         "props": props_out,
         "props_record": f"{pr_w}-{pr_l}",
         "avg_props_clv": (round(sum(prop_clvs) / len(prop_clvs), 2) if prop_clvs else None),
+        "alt_lines": alts_out,
+        "alt_lines_record": f"{al_w}-{al_l}",
         "patterns": patterns,
         "model_observations": observations,
     }
@@ -573,6 +632,24 @@ def _prop_card(p):
             + '</div>')
 
 
+def _alt_card(a):
+    col = _RESULT_COLOR.get(a["result"], "#94a3b8")
+    sub = " · ".join(x for x in (
+        a.get("sport", ""), _esc(a.get("game", "")),
+        (f'{round(float(a["price"]) * 100)}¢' if a.get("price") is not None else ""),
+        (f'model {round(float(a["model_prob"]) * 100)}%' if a.get("model_prob") is not None else ""))
+        if x)
+    tail = a.get("stake_line", "")
+    return (f'<div style="background:#1a1d27;border-left:3px solid {col};border-radius:10px;'
+            f'padding:10px 14px;margin-bottom:8px;">'
+            f'<div style="display:flex;justify-content:space-between;align-items:center;">'
+            f'<span style="color:#38bdf8;font-weight:700;">{_esc(a["label"])}</span>'
+            f'<span style="color:{col};font-weight:800;font-size:0.78rem;">{a["result"]}</span></div>'
+            f'<div style="color:#64748b;font-size:0.74rem;margin-top:3px;">{sub}</div>'
+            + (f'<div style="color:#e2e8f0;font-size:0.78rem;margin-top:4px;">{_esc(tail)}</div>' if tail else "")
+            + '</div>')
+
+
 def _render_html(e, clv_str):
     budget = [p for p in e["picks"] if p["in_budget"]]
     wl = [p for p in e["picks"] if not p["in_budget"]]
@@ -612,6 +689,23 @@ def _render_html(e, clv_str):
                 + " (display only — not in the budget)")
         props_html = section(_esc(_ttl), "".join(_prop_card(p) for p in props))
 
+    alts = e.get("alt_lines") or []
+    alts_html = ""
+    if alts:
+        _ttl = (f"Alt Lines — {e.get('alt_lines_record', '')}"
+                " (display only — not in the budget)")
+        by_sport = {}
+        for a in alts:
+            by_sport.setdefault(a.get("sport", "?"), []).append(a)
+        inner = ""
+        for sport, rows in by_sport.items():
+            w = sum(1 for a in rows if a["result"] == "WON")
+            l = sum(1 for a in rows if a["result"] == "LOST")
+            inner += (f'<div style="color:#38bdf8;font-size:0.72rem;font-weight:700;'
+                      f'margin:10px 0 6px;">{_esc(sport)} — {w}-{l}</div>'
+                      + "".join(_alt_card(a) for a in rows))
+        alts_html = section(_esc(_ttl), inner)
+
     bullets = lambda items: ("<ul style='color:#e2e8f0;font-size:0.8rem;line-height:1.7;"
                              "padding-left:18px;margin:0;'>"
                              + "".join(f"<li>{_esc(i)}</li>" for i in items) + "</ul>") if items else \
@@ -634,6 +728,7 @@ Results Snapshot (deterministic — scores, results and CLV are official).</div>
 {section("Today's Card — Budget Picks", "".join(_card(p) for p in budget))}
 {section("Watchlist — All Sport Tabs", wl_html)}
 {props_html}
+{alts_html}
 {section("Patterns Today", bullets(e['patterns']))}
 {section("Model Observations", bullets(e['model_observations']))}
 <div style="color:#64748b;font-size:0.68rem;text-align:center;margin:24px 0 8px;">

@@ -332,6 +332,16 @@ def main() -> int:
     except Exception as e:
         logger.warning(f"Prop grading/CLV failed (non-fatal): {e}")
 
+    # Alternate lines (Dec 15 2026, user request): grade tonight's rungs so the
+    # debrief can show the card's alt lines. Display-and-log only, like props.
+    # alt_log.settle grades the days BEFORE its argument, hence the +1 day.
+    try:
+        from src.state import alt_log as _alt_log
+        logger.info(f"Alt-line log: graded "
+                    f"{_alt_log.settle(picks_date + timedelta(days=1), lookback_days=1)} rung(s)")
+    except Exception as e:
+        logger.warning(f"Alt-line grading failed (non-fatal): {e}")
+
     # Read CLV out of the shadow log regardless of which feed produced it. This
     # is a pure read and costs nothing, so it must NOT sit inside the paid-feed
     # branch — that coupling is what blanked the debrief on the first night.

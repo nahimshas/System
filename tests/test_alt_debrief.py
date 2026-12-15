@@ -1,0 +1,73 @@
+"""Dec 15 2026: the card's shown alt lines in the nightly debrief.
+Display-and-log only — never in the budget record, P&L or CLV average."""
+import inspect
+import json
+
+import pytest
+
+
+@pytest.fixture
+def alog(tmp_path, monkeypatch):
+    from src.state import alt_log
+    monkeypatch.setattr(alt_log, "ALT_LOG_DIR", tmp_path)
+    rows = {
+        "a": {"sport": "NHL", "market": "Spread", "side": "Edmonton Oilers", "line": 2.5,
+              "game": "Edmonton Oilers @ Montreal Canadiens", "ask_at_first": 0.81, "ask": 0.80,
+              "model_prob": 0.86, "profit_25": 5.36, "shown": True, "rank": 1, "outcome": "win"},
+        "b": {"sport": "NBA", "market": "Total", "side": "Under", "line": 242.5,
+              "game": "Minnesota Timberwolves @ Utah Jazz", "ask_at_first": 0.84,
+              "model_prob": 0.88, "profit_25": 4.36, "shown": True, "rank": 1, "outcome": "loss"},
+        "c": {"sport": "NBA", "market": "Total", "side": "Over", "line": 197.5,
+              "game": "X @ Y", "ask_at_first": 0.79, "model_prob": 0.8, "profit_25": 6.14,
+              "shown": True, "rank": 2},
+        "d": {"sport": "NBA", "market": "Total", "side": "Over", "line": 190.5,
+              "game": "X @ Y", "shown": False, "outcome": "win"},
+    }
+    (tmp_path / "2026-12-14.json").write_text(json.dumps(
+        {"schema_version": 1, "date": "2026-12-14", "entries": rows}))
+    return tmp_path
+
+
+def test_alts_for_reads_only_shown_rows_with_results(alog):
+    from src.report.debrief_builder import _alts_for
+    out = _alts_for("2026-12-14")
+    assert [a["label"] for a in out] == ["Under 242.5", "Over 197.5", "Edmonton Oilers +2.5"]
+    assert [a["result"] for a in out] == ["LOST", "PENDING", "WON"]
+    assert out[0]["stake_line"] == "$25 bet: -$25.00"
+    assert out[2]["stake_line"] == "$25 bet: +$5.36"
+    assert out[2]["price"] == 0.81          # the morning ask the card showed
+    assert out[1]["stake_line"] == ""
+
+
+def test_render_has_alt_section_grouped_by_sport(alog):
+    from src.report.debrief_builder import _alts_for, _render_html
+    a = _alts_for("2026-12-14")
+    e = {"date": "2026-12-14", "headline": "", "budget_record": "0-0",
+         "watchlist_record": "0-0", "budget_pnl": 0, "picks": [], "props": [],
+         "alt_lines": a, "alt_lines_record": "1-1", "patterns": [],
+         "model_observations": [], "generated_at": "now"}
+    html = _render_html(e, "n/a")
+    assert "Alt Lines — 1-1" in html and "NBA — 0-1" in html and "NHL — 1-0" in html
+    assert "Edmonton Oilers +2.5" in html
+
+
+def test_alts_never_reach_budget_numbers():
+    from src.report import debrief_builder
+    src = inspect.getsource(debrief_builder.build)
+    for name in ("budget_pnl", "avg_clv", "budget_results"):
+        for line in src.splitlines():
+            if name in line and "=" in line.split(name, 1)[1][:3]:
+                assert "alts_out" not in line and "al_w" not in line
+
+
+def test_nightly_snapshot_grades_alt_lines():
+    from src.data import results_snapshot
+    src = inspect.getsource(results_snapshot)
+    assert "_alt_log.settle(picks_date + timedelta(days=1), lookback_days=1)" in src
+    wf = open(".github/workflows/results_snapshot.yml").read()
+    assert "state/alt_log/" in wf
+
+
+def test_pwa_debrief_renders_alt_lines():
+    tpl = open("src/report/templates/report_spa.html").read()
+    assert "entry.alt_lines" in tpl and 'data-debrief-alt="1"' in tpl
