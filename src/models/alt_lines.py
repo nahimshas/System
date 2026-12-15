@@ -61,6 +61,11 @@ ALT_DISPLAY_MARKETS = frozenset({
 
 ALT_MIN_EDGE = 0.03          # vs the ASK, in probability points
 ALT_MIN_PRICE = 0.15         # below this, the normal tail is doing the work
+# User, Dec 14 2026: alternates exist to offer HIGH-probability bets. A game
+# whose only qualifying rung was Colorado -2.5 at 26c (model 29%) put a long
+# shot on the card; the model must now give a shown rung at least 70%. The 3pp
+# edge gate stays. Rows below the floor are still scored and logged.
+ALT_MIN_PROB = 0.70
 ALT_TOP_PER_SPORT = 5
 _FIT_BAND = (0.05, 0.95)     # rungs used to fit the market's width
 
@@ -215,7 +220,8 @@ def _direction(r: Dict[str, Any]) -> str:
 def select(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Mark qualifying rows and the shown ones in place; returns the shown rows.
 
-    Qualifies: edge vs ask >= ALT_MIN_EDGE, price in [ALT_MIN_PRICE, pay cap]
+    Qualifies: edge vs ask >= ALT_MIN_EDGE, model prob >= ALT_MIN_PROB (70%),
+    price in [ALT_MIN_PRICE, pay cap]
     (pay cap = $25 wins >= $4, ~85c), and not the main line (the regular game
     card already prices that one).
 
@@ -230,7 +236,8 @@ def select(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     for r in rows:
         r["qualifies"] = bool(
             r.get("ask") and r.get("edge") is not None and r["edge"] >= ALT_MIN_EDGE
-            and r["ask"] >= ALT_MIN_PRICE and r.get("pays") and r.get("growth"))
+            and r["ask"] >= ALT_MIN_PRICE and r.get("pays") and r.get("growth")
+            and float(r.get("model_prob") or 0.0) >= ALT_MIN_PROB)
         r["shown"] = False
         r["rank"] = None
 

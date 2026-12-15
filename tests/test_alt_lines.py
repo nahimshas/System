@@ -213,3 +213,23 @@ def test_select_ranks_by_probability_not_growth():
     shown = select(rows)
     assert [(x["game"], x["line"]) for x in shown] == [("A@B", 1.5), ("C@D", 2.5)]
     assert shown[0]["rank"] == 1
+
+
+def test_select_floor_keeps_long_shots_off_the_card():
+    """User, Dec 14 2026: Colorado -2.5 at 26c (model 29%) was the only rung of
+    its game to clear 3pp and took a card. Shown rungs need the model >= 70%;
+    the 3pp gate stays, and below-floor rows are still logged (not shown)."""
+    from src.models.alt_lines import select, ALT_MIN_PROB, ALT_MIN_EDGE
+    assert ALT_MIN_PROB == 0.70 and ALT_MIN_EDGE == 0.03
+
+    def r(game, line, q, ask):
+        return {"sport": "NHL", "market": "Spread", "game": game, "side": "X",
+                "line": line, "ask": ask, "edge": q - ask, "model_prob": q,
+                "growth": 0.01, "pays": True, "is_main": False}
+    rows = [r("UTA@COL", -2.5, 0.290, 0.26),     # long shot: +3.0pp, 29%
+            r("UTA@COL", 1.5, 0.806, 0.78),      # 80.6% but only +2.6pp
+            r("BUF@OTT", 1.5, 0.846, 0.81),      # passes both
+            r("X@Y", 1.5, 0.695, 0.65)]          # +4.5pp but 69.5%
+    shown = select(rows)
+    assert [x["game"] for x in shown] == ["BUF@OTT"]
+    assert rows[0]["qualifies"] is False and rows[3]["qualifies"] is False
