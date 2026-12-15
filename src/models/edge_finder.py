@@ -2712,7 +2712,12 @@ def analyze_nfl_game(game: Dict, nfl_ctx: Dict, nfl_injuries: Dict, min_edge: fl
         "home_strength": _lv.get("home_strength"), "away_strength": _lv.get("away_strength"),
         "base_margin": _lv.get("base_margin"), "effective_margin": _lv.get("effective_margin"),
         "win_prob_adj": _lv.get("adj"), "rest_diff": _lv.get("rest_diff"),
-        "expected_total": _lv.get("blended_total"), "total_std": _lv.get("total_std"),
+        # Dec 14 2026: the NFL total block names its projection `expected_total`
+        # (there is no market-anchored `blended_total` in NFL), so this stamp read
+        # a name that never exists and logged None on every NFL row since the
+        # decision log began — which also left NFL alternate TOTALS unscored.
+        "expected_total": _lv.get("expected_total"),
+        "total_std": NFL_TOTAL_STD if _lv.get("expected_total") is not None else None,
         "home_rest": _lv.get("home_rest"), "away_rest": _lv.get("away_rest"),
         "home_inj": _lv.get("home_inj"), "away_inj": _lv.get("away_inj"),
         "playoff": _lv.get("playoff"), "stats_available": stats_available,
