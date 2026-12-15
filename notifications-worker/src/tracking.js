@@ -535,6 +535,11 @@ export function stepGame(bet, st, g, nowMs) {
     st.breakPushed = g.period;
     st.status = r.status === 'level' ? st.status : r.status;
     delete st.cand;
+    // End of the 4th (or of an overtime) with the score NOT tied is the end
+    // of the game: the WON/LOST push follows within a minute, so this one
+    // would only say the same thing twice. A tie means overtime is coming,
+    // and that one is still worth a push.
+    if (g.period >= 4 && g.home.score !== g.away.score) return { state: st, msgs };
     push(`⏱ ${clockText(g) || 'End of period'} · ${label}`, `${scoreLine(g)} · ${r.text}${paceText(bet, g)}`);
     return { state: st, msgs };
   }

@@ -188,6 +188,18 @@ class TestGameBets:
         assert len(out[2]) == 1 and "End of 1st" in out[2][0] and "Covering by 2.5" in out[2][0]
         assert out[3] == []
 
+    def test_end_of_4th_is_silent_unless_tied(self):
+        # Dec 14 2026: "End of 4th" arrived two minutes before "WON" with the
+        # same score. A decided regulation end is the final; a tie means OT.
+        bet = _gbet("Moneyline", path="basketball/nba", label="Boston Celtics ML")
+        end4 = lambda h, a: [_game("in", h, a, 4, "0.0", name="STATUS_END_PERIOD", detail="End of 4th"), None]
+        out = _replay(bet, [[_game("pre"), None, 0], [_game("in"), None, 1],
+                            end4(134, 103) + [2], [_game("post", 134, 103), None, 3]], kind="game")
+        assert out[2] == [] and out[3] and "WON" in out[3][0]
+        out = _replay(bet, [[_game("pre"), None, 0], [_game("in"), None, 1],
+                            end4(110, 110) + [2]], kind="game")
+        assert len(out[2]) == 1 and "End of 4th" in out[2][0]
+
     def test_total_clinch_mid_game_then_quiet(self):
         bet = _gbet("Total", path="basketball/nba", line=220.5, over=True, label="Over 220.5")
         out = _replay(bet, [[_game("pre"), None, 0], [_game("in"), None, 1],
