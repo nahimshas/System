@@ -118,7 +118,7 @@
       <div class="stats-grid" style="margin-bottom:12px;">
         <div class="stat-box"><div class="stat-label">Props Settled</div><div class="stat-value blue" id="pa-total{{ sfx }}">{{ pa.total }}</div></div>
         <div class="stat-box"><div class="stat-label">Model Hit Rate</div>
-          <div class="stat-value {% if pa.all.hit_rate and pa.all.hit_rate >= 55 %}green{% elif pa.all.hit_rate and pa.all.hit_rate >= 45 %}yellow{% else %}red{% endif %}" id="pa-hit-rate{{ sfx }}">{% if pa.all.hit_rate is not none %}{{ pa.all.hit_rate }}%{% else %}—{% endif %}</div>
+          <div class="stat-value {% if pa.all.hit_rate and pa.all.hit_rate >= 70 %}green{% elif pa.all.hit_rate and pa.all.hit_rate >= 50 %}yellow{% else %}red{% endif %}" id="pa-hit-rate{{ sfx }}">{% if pa.all.hit_rate is not none %}{{ pa.all.hit_rate }}%{% else %}—{% endif %}</div>
         </div>
         <div class="stat-box"><div class="stat-label">Avg Error</div>
           <div class="stat-value {% if pa.all.avg_err and pa.all.avg_err > 0 %}green{% elif pa.all.avg_err and pa.all.avg_err < -1 %}red{% else %}teal{% endif %}" id="pa-avg-err{{ sfx }}">{% if pa.all.avg_err is not none %}{{ "%+.1f"|format(pa.all.avg_err) }}{% else %}—{% endif %}</div>
@@ -146,7 +146,7 @@
           <tr style="border-top:1px solid var(--border);" data-sport="{{ sp }}" data-prop-type="{{ pt }}" data-type-total="{{ hst.get('total', 0) }}" data-type-hits="{{ hst.get('hits', 0) }}">
             <td style="padding:5px 0;">{{ pt.replace(" Over (1+)", "").replace(" Over", "") }}</td>
             <td style="text-align:right;padding:5px 6px;color:var(--muted);">{{ stats.total }}</td>
-            <td style="text-align:right;padding:5px 6px;font-weight:600;color:{% if stats.hit_rate and stats.hit_rate >= 55 %}var(--green){% elif stats.hit_rate and stats.hit_rate >= 45 %}var(--yellow){% else %}var(--red){% endif %};">{% if stats.hit_rate is not none %}{{ stats.hit_rate }}%{% else %}—{% endif %}</td>
+            <td style="text-align:right;padding:5px 6px;font-weight:600;color:{% if stats.hit_rate and stats.hit_rate >= 70 %}var(--green){% elif stats.hit_rate and stats.hit_rate >= 50 %}var(--yellow){% else %}var(--red){% endif %};">{% if stats.hit_rate is not none %}{{ stats.hit_rate }}%{% else %}—{% endif %}</td>
             <td style="text-align:right;padding:5px 6px;color:var(--muted);">{{ stats.avg_proj if stats.avg_proj is not none else "—" }}</td>
             <td style="text-align:right;padding:5px 6px;color:var(--muted);">{{ stats.avg_actual if stats.avg_actual is not none else "—" }}</td>
             <td style="text-align:right;padding:5px 6px;font-weight:600;color:{% if stats.avg_err and stats.avg_err > 0 %}var(--green){% elif stats.avg_err and stats.avg_err < -1 %}var(--red){% else %}var(--muted){% endif %};">{% if stats.avg_err is not none %}{{ "%+.1f"|format(stats.avg_err) }}{% else %}—{% endif %}</td>
@@ -162,7 +162,7 @@
         {% set hsc = pa.hist_by_conf.get(conf, {}) %}
         <div style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;" data-conf="{{ conf }}" data-conf-total="{{ hsc.get('total', 0) }}" data-conf-hits="{{ hsc.get('hits', 0) }}" data-conf-misses="{{ hsc.get('misses', 0) }}">
           <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:4px;">{{ conf }} confidence</div>
-          <div class="conf-hit-rate" style="font-size:1.1rem;font-weight:700;color:{% if stats.hit_rate and stats.hit_rate >= 55 %}var(--green){% elif stats.hit_rate and stats.hit_rate >= 45 %}var(--yellow){% else %}var(--red){% endif %};">{% if stats.hit_rate is not none %}{{ stats.hit_rate }}%{% else %}—{% endif %}</div>
+          <div class="conf-hit-rate" style="font-size:1.1rem;font-weight:700;color:{% if stats.hit_rate and stats.hit_rate >= 70 %}var(--green){% elif stats.hit_rate and stats.hit_rate >= 50 %}var(--yellow){% else %}var(--red){% endif %};">{% if stats.hit_rate is not none %}{{ stats.hit_rate }}%{% else %}—{% endif %}</div>
           <div class="conf-count" style="font-size:0.72rem;color:var(--muted);">{{ stats.hits }}H / {{ stats.misses }}M ({{ stats.total }} settled)</div>
         </div>
         {% endfor %}
@@ -178,7 +178,7 @@
           <div id="pa-sport-{{ sp }}{{ sfx }}" style="flex:1;min-width:130px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;"
                data-sport="{{ sp }}" data-hist-sport-total="{{ hsp.get('total', 0) }}" data-hist-sport-hits="{{ hsp.get('hits', 0) }}">
             <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:4px;">{{ sp }}</div>
-            <div class="sport-hit-rate" style="font-size:1.05rem;font-weight:700;color:{% if stats.hit_rate and stats.hit_rate >= 55 %}var(--green){% elif stats.hit_rate and stats.hit_rate >= 45 %}var(--yellow){% else %}var(--red){% endif %};">{% if stats.hit_rate is not none %}{{ stats.hit_rate }}%{% else %}—{% endif %}</div>
+            <div class="sport-hit-rate" style="font-size:1.05rem;font-weight:700;color:{% if stats.hit_rate and stats.hit_rate >= 70 %}var(--green){% elif stats.hit_rate and stats.hit_rate >= 50 %}var(--yellow){% else %}var(--red){% endif %};">{% if stats.hit_rate is not none %}{{ stats.hit_rate }}%{% else %}—{% endif %}</div>
             <div class="sport-count" style="font-size:0.72rem;color:var(--muted);">{{ stats.hits }}H / {{ stats.misses }}M ({{ stats.total }} settled)</div>
           </div>
           {% endfor %}
@@ -212,9 +212,9 @@
 {%- macro _usd(x) -%}{% if x > 0.004 %}+${{ "%.2f"|format(x) }}{% elif x < -0.004 %}−${{ "%.2f"|format(-x) }}{% else %}$0.00{% endif %}{%- endmacro -%}
 {%- macro _col(x) -%}{% if x is none %}var(--muted){% elif x > 0 %}var(--green){% elif x < -2 %}var(--red){% else %}var(--yellow){% endif %}{%- endmacro -%}
 {#- Win-rate colour (Dec 15 2026, user): the straight percentage, same bands
-    as the props sections — green >= 55, yellow >= 45, red below. The user bets
+    as the props sections — green >= 70, yellow >= 50, red below (user, Dec 15). The user bets
     only some lines, so colouring against the average price did not help. -#}
-{%- macro _wcol(wr, mp) -%}{% if wr is none %}var(--muted){% elif wr >= 55 %}var(--green){% elif wr >= 45 %}var(--yellow){% else %}var(--red){% endif %}{%- endmacro -%}
+{%- macro _wcol(wr, mp) -%}{% if wr is none %}var(--muted){% elif wr >= 70 %}var(--green){% elif wr >= 50 %}var(--yellow){% else %}var(--red){% endif %}{%- endmacro -%}
 <div class="card alt-perf-card" id="alt-perf-card{{ sfx }}" data-alt-live="{{ 1 if live else 0 }}"
      data-hist-n="{{ a.n }}" data-hist-wins="{{ a.wins }}" data-hist-sum-price="{{ a.sum_price }}" data-hist-pnl="{{ a.pnl_sum }}">
   <div class="stats-grid" style="margin-bottom:12px;">

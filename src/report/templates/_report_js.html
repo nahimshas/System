@@ -2706,7 +2706,7 @@
     var hrEl = document.getElementById("pa-hit-rate" + sfx);
     if (hrEl) {
       hrEl.textContent = newHitRate + "%";
-      hrEl.style.color = newHitRate >= 55 ? "#4ade80" : newHitRate >= 45 ? "#facc15" : "#f87171";
+      hrEl.style.color = newHitRate >= 70 ? "#4ade80" : newHitRate >= 50 ? "#facc15" : "#f87171";
     }
 
     var errEl = document.getElementById("pa-avg-err" + sfx);
@@ -2769,7 +2769,7 @@
       if (cells[1]) cells[1].textContent = newRowTotal;
       if (cells[2]) {
         cells[2].textContent = newRowHR + "%";
-        cells[2].style.color = newRowHR >= 55 ? "#4ade80" : newRowHR >= 45 ? "#facc15" : "#f87171";
+        cells[2].style.color = newRowHR >= 70 ? "#4ade80" : newRowHR >= 50 ? "#facc15" : "#f87171";
       }
     });
 
@@ -2789,7 +2789,7 @@
       var hrEl2  = block.querySelector(".conf-hit-rate");
       if (hrEl2) {
         hrEl2.textContent = newCHR + "%";
-        hrEl2.style.color = newCHR >= 55 ? "#4ade80" : newCHR >= 45 ? "#facc15" : "#f87171";
+        hrEl2.style.color = newCHR >= 70 ? "#4ade80" : newCHR >= 50 ? "#facc15" : "#f87171";
       }
       var cntEl = block.querySelector(".conf-count");
       if (cntEl) cntEl.textContent = newCH + "H / " + newCM + "M (" + newCT + " settled)";
@@ -2839,7 +2839,7 @@
       var hrDiv = tile.querySelector(".sport-hit-rate");
       if (hrDiv) {
         hrDiv.textContent = newHR + "%";
-        hrDiv.style.color = newHR >= 55 ? "#4ade80" : newHR >= 45 ? "#facc15" : "#f87171";
+        hrDiv.style.color = newHR >= 70 ? "#4ade80" : newHR >= 50 ? "#facc15" : "#f87171";
       }
       var cntDiv = tile.querySelector(".sport-count");
       if (cntDiv) cntDiv.textContent = newH + "H / " + newM + "M (" + newT + " settled)";
@@ -2875,11 +2875,11 @@
       return (x > 0 ? "+$" : "\u2212$") + Math.abs(x).toFixed(2);
     }
     function pct(x) { return (x * 100).toFixed(1) + "%"; }
-    // Straight win rate, same bands as the props sections (user, Dec 15 2026).
+    // Straight win rate, 70/50 like the props sections (user, Dec 15 2026).
     function wcol(w, n) {
       if (!n) return "var(--muted)";
       var r = w / n * 100;
-      return r >= 55 ? "var(--green)" : r >= 45 ? "var(--yellow)" : "var(--red)";
+      return r >= 70 ? "var(--green)" : r >= 50 ? "var(--yellow)" : "var(--red)";
     }
     function add(el, list) {
       var n = parseInt(el.getAttribute("data-hist-n") || "0", 10);
