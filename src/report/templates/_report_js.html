@@ -2875,6 +2875,12 @@
       return (x > 0 ? "+$" : "\u2212$") + Math.abs(x).toFixed(2);
     }
     function pct(x) { return (x * 100).toFixed(1) + "%"; }
+    // Win rate vs the price paid, same bands as "Beat the Price By".
+    function wcol(w, n, sp) {
+      if (!n) return "var(--muted)";
+      var d = (w - sp) / n * 100;
+      return d > 0 ? "var(--green)" : d < -2 ? "var(--red)" : "var(--yellow)";
+    }
     function add(el, list) {
       var n = parseInt(el.getAttribute("data-hist-n") || "0", 10);
       var w = parseInt(el.getAttribute("data-hist-wins") || "0", 10);
@@ -2896,7 +2902,7 @@
       set("n", s.n);
       if (s.n) {
         var edge = (s.w - s.sp) / s.n * 100;
-        set("win_rate", pct(s.w / s.n));
+        set("win_rate", pct(s.w / s.n), wcol(s.w, s.n, s.sp));
         set("mean_price", pct(s.sp / s.n));
         set("edge", (edge >= 0 ? "+" : "") + edge.toFixed(1) + " pts",
             edge > 0 ? "var(--green)" : edge < -2 ? "var(--red)" : "var(--yellow)");
@@ -2920,7 +2926,7 @@
             row.innerHTML = '<td style="padding:5px 0;font-weight:600;"></td>' +
               '<td style="text-align:right;padding:5px 6px;color:var(--muted);"></td>' +
               '<td style="text-align:right;padding:5px 6px;"></td>' +
-              '<td style="text-align:right;padding:5px 6px;"></td>' +
+              '<td style="text-align:right;padding:5px 6px;font-weight:600;"></td>' +
               '<td style="text-align:right;padding:5px 6px;color:var(--muted);"></td>' +
               '<td style="text-align:right;padding:5px 6px;font-weight:600;"></td>';
             row.cells[0].textContent = key;
@@ -2931,6 +2937,7 @@
           c[1].textContent = g.n;
           c[2].textContent = g.w + "-" + (g.n - g.w);
           c[3].textContent = g.n ? pct(g.w / g.n) : "\u2014";
+          c[3].style.color = wcol(g.w, g.n, g.sp);
           c[4].textContent = g.n ? pct(g.sp / g.n) : "\u2014";
           c[5].textContent = fmtUsd(g.pl);
           c[5].style.color = g.pl > 0 ? "var(--green)" : g.pl < 0 ? "var(--red)" : "var(--muted)";

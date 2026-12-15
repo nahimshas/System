@@ -211,11 +211,15 @@
 {%- macro _pp(x) -%}{% if x is not none %}{{ "%+.1f"|format(x) }} pts{% else %}—{% endif %}{%- endmacro -%}
 {%- macro _usd(x) -%}{% if x > 0.004 %}+${{ "%.2f"|format(x) }}{% elif x < -0.004 %}−${{ "%.2f"|format(-x) }}{% else %}$0.00{% endif %}{%- endmacro -%}
 {%- macro _col(x) -%}{% if x is none %}var(--muted){% elif x > 0 %}var(--green){% elif x < -2 %}var(--red){% else %}var(--yellow){% endif %}{%- endmacro -%}
+{#- Win-rate colour (Dec 15 2026, user): judged against the price paid, not a
+    fixed 55/45 — an 80% win rate on 85c lines loses money. Same bands as
+    "Beat the Price By": green above the price, yellow within 2 pts, red below. -#}
+{%- macro _wcol(wr, mp) -%}{% if wr is none or mp is none %}var(--muted){% else %}{{ _col(wr - mp) }}{% endif %}{%- endmacro -%}
 <div class="card alt-perf-card" id="alt-perf-card{{ sfx }}" data-alt-live="{{ 1 if live else 0 }}"
      data-hist-n="{{ a.n }}" data-hist-wins="{{ a.wins }}" data-hist-sum-price="{{ a.sum_price }}" data-hist-pnl="{{ a.pnl_sum }}">
   <div class="stats-grid" style="margin-bottom:12px;">
     <div class="stat-box"><div class="stat-label">Graded</div><div class="stat-value blue" data-ap="n">{{ a.n }}</div></div>
-    <div class="stat-box"><div class="stat-label">Win Rate</div><div class="stat-value teal" data-ap="win_rate">{{ _pct(a.win_rate) }}</div></div>
+    <div class="stat-box"><div class="stat-label">Win Rate</div><div class="stat-value" data-ap="win_rate" style="color:{{ _wcol(a.win_rate, a.mean_price) }};">{{ _pct(a.win_rate) }}</div></div>
     <div class="stat-box"><div class="stat-label">Mean Price</div><div class="stat-value" data-ap="mean_price">{{ _pct(a.mean_price) }}</div></div>
     <div class="stat-box"><div class="stat-label">Beat the Price By</div><div class="stat-value" data-ap="edge" style="color:{{ _col(a.edge_pp) }};">{{ _pp(a.edge_pp) }}</div></div>
     <div class="stat-box"><div class="stat-label">$25 Each</div><div class="stat-value" data-ap="pnl" style="color:{% if a.pnl > 0 %}var(--green){% elif a.pnl < 0 %}var(--red){% else %}var(--muted){% endif %};">{{ _usd(a.pnl) }}</div></div>
@@ -242,7 +246,7 @@
         <td style="padding:5px 0;font-weight:600;">{{ key }}</td>
         <td style="text-align:right;padding:5px 6px;color:var(--muted);">{{ g.n }}</td>
         <td style="text-align:right;padding:5px 6px;">{{ g.wins }}-{{ g.losses }}</td>
-        <td style="text-align:right;padding:5px 6px;">{{ _pct(g.win_rate) }}</td>
+        <td style="text-align:right;padding:5px 6px;font-weight:600;color:{{ _wcol(g.win_rate, g.mean_price) }};">{{ _pct(g.win_rate) }}</td>
         <td style="text-align:right;padding:5px 6px;color:var(--muted);">{{ _pct(g.mean_price) }}</td>
         <td style="text-align:right;padding:5px 6px;font-weight:600;color:{% if g.pnl > 0 %}var(--green){% elif g.pnl < 0 %}var(--red){% else %}var(--muted){% endif %};">{{ _usd(g.pnl) }}</td>
       </tr>
