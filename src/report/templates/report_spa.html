@@ -211,10 +211,10 @@
 {%- macro _pp(x) -%}{% if x is not none %}{{ "%+.1f"|format(x) }} pts{% else %}—{% endif %}{%- endmacro -%}
 {%- macro _usd(x) -%}{% if x > 0.004 %}+${{ "%.2f"|format(x) }}{% elif x < -0.004 %}−${{ "%.2f"|format(-x) }}{% else %}$0.00{% endif %}{%- endmacro -%}
 {%- macro _col(x) -%}{% if x is none %}var(--muted){% elif x > 0 %}var(--green){% elif x < -2 %}var(--red){% else %}var(--yellow){% endif %}{%- endmacro -%}
-{#- Win-rate colour (Dec 15 2026, user): judged against the price paid, not a
-    fixed 55/45 — an 80% win rate on 85c lines loses money. Same bands as
-    "Beat the Price By": green above the price, yellow within 2 pts, red below. -#}
-{%- macro _wcol(wr, mp) -%}{% if wr is none or mp is none %}var(--muted){% else %}{{ _col(wr - mp) }}{% endif %}{%- endmacro -%}
+{#- Win-rate colour (Dec 15 2026, user): the straight percentage, same bands
+    as the props sections — green >= 55, yellow >= 45, red below. The user bets
+    only some lines, so colouring against the average price did not help. -#}
+{%- macro _wcol(wr, mp) -%}{% if wr is none %}var(--muted){% elif wr >= 55 %}var(--green){% elif wr >= 45 %}var(--yellow){% else %}var(--red){% endif %}{%- endmacro -%}
 <div class="card alt-perf-card" id="alt-perf-card{{ sfx }}" data-alt-live="{{ 1 if live else 0 }}"
      data-hist-n="{{ a.n }}" data-hist-wins="{{ a.wins }}" data-hist-sum-price="{{ a.sum_price }}" data-hist-pnl="{{ a.pnl_sum }}">
   <div class="stats-grid" style="margin-bottom:12px;">

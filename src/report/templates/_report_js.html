@@ -2875,11 +2875,11 @@
       return (x > 0 ? "+$" : "\u2212$") + Math.abs(x).toFixed(2);
     }
     function pct(x) { return (x * 100).toFixed(1) + "%"; }
-    // Win rate vs the price paid, same bands as "Beat the Price By".
-    function wcol(w, n, sp) {
+    // Straight win rate, same bands as the props sections (user, Dec 15 2026).
+    function wcol(w, n) {
       if (!n) return "var(--muted)";
-      var d = (w - sp) / n * 100;
-      return d > 0 ? "var(--green)" : d < -2 ? "var(--red)" : "var(--yellow)";
+      var r = w / n * 100;
+      return r >= 55 ? "var(--green)" : r >= 45 ? "var(--yellow)" : "var(--red)";
     }
     function add(el, list) {
       var n = parseInt(el.getAttribute("data-hist-n") || "0", 10);
