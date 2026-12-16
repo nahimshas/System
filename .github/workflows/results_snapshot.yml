@@ -110,6 +110,30 @@ jobs:
               debrief_date = json.load(open('state/results_snapshot.json')).get('date', today)
           except Exception:
               debrief_date = today
+          # Only notify for a FINISHED debrief (Dec 16 2026). GitHub delays the
+          # backup crons by up to ~20h, so they land the next afternoon while
+          # that day's games are still to come; the partial debrief they built
+          # used up the day's one notification (2:18pm Dec 13, 3:31pm Dec 14,
+          # 6:39pm Dec 15) and the real 10:46pm run then skipped as a
+          # "duplicate". Send only when no budget pick is pending, or in the
+          # nightly window (10pm-6am Pacific) where the 10:46pm run lives.
+          try:
+              now_pt = datetime.datetime.now(ZoneInfo('America/Los_Angeles'))
+              nightly = now_pt.hour >= 22 or now_pt.hour < 6
+          except Exception:
+              nightly = True
+          pending = 0
+          try:
+              for e in json.load(open('docs/debrief_history.json')).get('entries', []):
+                  if e.get('date') == debrief_date:
+                      pending = sum(1 for p in e.get('picks', [])
+                                    if p.get('in_budget') and p.get('result') == 'PENDING')
+          except Exception:
+              pass
+          if pending and not nightly:
+              print(f'debrief {debrief_date} still has {pending} pending budget pick(s) '
+                    f'at {now_pt:%H:%M} PT — not notifying; the 10:46pm run will')
+              raise SystemExit(0)
           key = urllib.parse.quote(f'debrief_notify:{today}', safe='')
           url = (f'https://api.cloudflare.com/client/v4/accounts/{acct}'
                  f'/storage/kv/namespaces/{ns}/values/{key}')
