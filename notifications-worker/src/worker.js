@@ -193,7 +193,7 @@ function shouldSend(prefs, context) {
 // same start/final notification arriving twice.
 async function broadcastFiltered(payload, context, env, excludeSubs) {
   const list = await env.SUBSCRIPTIONS.list({ limit: 1000 });
-  if (!list.keys.length) return;
+  if (!list.keys.length) return 0;
 
   const results = await Promise.allSettled(
     list.keys.map(async ({ name }) => {
@@ -209,6 +209,7 @@ async function broadcastFiltered(payload, context, env, excludeSubs) {
 
   const sent = results.filter(r => r.status === 'fulfilled' && r.value).length;
   console.log(`broadcast[${JSON.stringify(context)}] "${payload.title}": ${sent}/${list.keys.length}`);
+  return sent;
 }
 
 // ─── KV key for a subscription ────────────────────────────────────────────────
@@ -403,13 +404,14 @@ async function runCron(env, scheduledTime) {
     if (debriefRawEarly) {
       const debrief = JSON.parse(debriefRawEarly);
       if (!debrief.notified) {
-        await broadcastFiltered({
+        debrief.sent = await broadcastFiltered({
           title: debrief.title || '📊 Nightly Debrief ready',
           body:  debrief.body  || "Today's picks analyzed — tap to review",
           tag:   `debrief-${isoDate}`,
           url:   debrief.url  || '/debrief_latest.html',
         }, { isPicksReady: true }, env);
         debrief.notified = true;
+        debrief.notified_at = new Date().toISOString();
         await env.PICKS_STORE.put(debriefKeyEarly, JSON.stringify(debrief), { expirationTtl: 86400 });
         console.log(`Debrief notification fired (early path) for ${isoDate}`);
       }
@@ -864,9 +866,24 @@ async function handleHealth(env) {
     }
   }
 
+  // Debrief notification state (Dec 17 2026): whether tonight's / last
+  // night's debrief key exists and was sent. No subscriber data. One KV read
+  // per date, only when /health is opened.
+  const debrief = {};
+  for (const back of [0, 1]) {
+    const d = new Date(Date.now() - 7 * 60 * 60 * 1000 - back * 86400000).toISOString().slice(0, 10);
+    try {
+      const v = await env.PICKS_STORE.get(`debrief_notify:${d}`);
+      const j = v ? JSON.parse(v) : null;
+      debrief[d] = j ? { exists: true, notified: !!j.notified, debrief_date: j.debrief_date || null,
+                         notified_at: j.notified_at || null, sent: j.sent ?? null } : { exists: false };
+    } catch (e) { debrief[d] = { error: String(e) }; }
+  }
+
   return jsonResp({
     ok:           true,
     pacificDate:  isoDate,
+    debrief,
     dateStr:      todayDateStr(),
     hasPicks:     !!store,
     singles:      store ? (store.singles     || []).length : 0,
