@@ -175,12 +175,16 @@ async function sendPush(sub, payload, env) {
 // ─── Preference-filtered broadcast ───────────────────────────────────────────
 //
 // context shape:
-//   { isPicksReady: true }
+//   { isPicksReady: true }   morning "picks ready" + nightly debrief
 //   { isParlay: true }
 //   { sport: 'MLB', inTodaysCard: true/false }
+//
+// Dec 17 2026 (user): the morning and debrief notifications go to EVERY
+// subscribed phone. The bells only control game pushes (starts, scores,
+// finals) — they used to gate these two as well, via prefs.today.
 
 function shouldSend(prefs, context) {
-  if (context.isPicksReady) return !!prefs.today;
+  if (context.isPicksReady) return true;
   if (context.isParlay)     return !!prefs.today;
   // Single pick: sport tab OR today's card (if in today's card)
   if (prefs[context.sport]) return true;
@@ -822,7 +826,7 @@ async function handleNotifyPicksReady(req, env) {
     date, singles: storedSingles, parlay_legs: parlayLegs, parlays: storedParlays,
   }), { expirationTtl: 604800 });
 
-  // Picks-ready: only today's-card subscribers
+  // Picks-ready: every subscribed phone (Dec 17 2026)
   const pickWord = pickCount === 1 ? '1 pick' : `${pickCount} picks`;
   const propPart = propCount > 0 ? ` · ${propCount} props` : '';
   await broadcastFiltered({
