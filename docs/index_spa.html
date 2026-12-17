@@ -686,7 +686,7 @@
   </style>
 </head>
 <body>
-<div id="spa-wrap" data-report-date="2026-12-17" data-fresh-odds="true">
+<div id="spa-wrap" data-report-date="2026-12-17" data-fresh-odds="false">
 
 <!-- Header (stats bar) -->
 <div class="app-header">
@@ -6293,7 +6293,7 @@
         
         <div style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;">
           <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:3px;">Last Run</div>
-          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 17, 2026 at 08:30 AM PST</div>
+          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 17, 2026 at 02:44 PM PST</div>
         </div>
         
       </div>
@@ -6842,6 +6842,8 @@ window._reportDate = "2026-12-17";
               '</div>' +
               '<div style="font-size:0.7rem;color:var(--muted);margin-top:3px;">' + sub + '</div>' +
               (a.stake_line ? '<div style="font-size:0.74rem;margin-top:4px;">' + a.stake_line + '</div>' : '') +
+              (a.score ? '<div style="font-size:0.72rem;color:var(--muted);margin-top:4px;">📊 ' + a.score + '</div>' : '') +
+              (a.what_happened ? '<div style="font-size:0.76rem;color:var(--muted);margin-top:6px;padding-top:6px;border-top:1px solid var(--border);line-height:1.5;">' + a.what_happened + '</div>' : '') +
             '</div>';
         });
       });
