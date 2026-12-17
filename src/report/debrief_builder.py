@@ -107,6 +107,14 @@ def _fetch_narratives(sports, date_str):
     """Game narratives from ESPN scoreboard headlines — the deterministic
     replacement for the retired routine's WebSearch recaps. Returns
     {sport: [(event_name_lower, headline), ...]}. Fully non-fatal."""
+    return {sp: [(n, h) for n, h, _ in rows if h]
+            for sp, rows in _fetch_events(sports, date_str).items()}
+
+
+def _fetch_events(sports, date_str):
+    """{sport: [(event_name_lower, headline_or_'', final_score_or_'')]} from
+    ESPN scoreboards. The score reads "Away 2, Home 4", like the game cards,
+    and only for finished games. Fully non-fatal."""
     try:
         from src.data.outcome_checker import ESPN_BASE, ESPN_SPORT_PATHS, ESPN_WATCHLIST_PATHS
         paths = {**ESPN_SPORT_PATHS, **ESPN_WATCHLIST_PATHS}
@@ -129,14 +137,42 @@ def _fetch_narratives(sports, date_str):
             for ev in r.json().get("events", []):
                 comps = ev.get("competitions", [])
                 heads = comps[0].get("headlines", []) if comps else []
+                text = ""
                 if heads:
-                    text = heads[0].get("shortLinkText") or heads[0].get("description") or ""
-                    if text:
-                        rows.append(((ev.get("name") or "").lower(), text.strip()))
+                    text = (heads[0].get("shortLinkText") or heads[0].get("description") or "").strip()
+                score = ""
+                try:
+                    if comps and ((comps[0].get("status") or {}).get("type") or {}).get("completed"):
+                        cs = {c.get("homeAway"): c for c in comps[0].get("competitors", [])}
+                        a, h = cs.get("away"), cs.get("home")
+                        if a and h:
+                            score = (f'{a["team"]["displayName"]} {a.get("score")}, '
+                                     f'{h["team"]["displayName"]} {h.get("score")}')
+                except Exception:
+                    score = ""
+                if text or score:
+                    rows.append(((ev.get("name") or "").lower(), text, score))
             out[sport] = rows
         except Exception:
             continue
     return out
+
+
+def _event_for(pick, events):
+    """(headline, score) of the ESPN event matching a pick's teams, or None."""
+    rows = events.get(pick.get("sport", ""), [])
+    home = (pick.get("home_team") or "").lower()
+    away = (pick.get("away_team") or "").lower()
+    if not rows or not (home or away):
+        return None
+    def toks(s):
+        return {t for t in re.split(r"[^a-z0-9]+", s) if len(t) > 2}
+    ht, at = toks(home), toks(away)
+    for name, headline, score in rows:
+        nt = toks(name)
+        if (ht & nt or not ht) and (at & nt or not at) and (ht & nt or at & nt):
+            return headline, score
+    return None
 
 
 def _narrative_for(pick, narratives):
@@ -272,6 +308,10 @@ def _alts_for(date):
         rows = shown_for(_d.fromisoformat(date))
     except Exception:
         rows = []
+    try:
+        events = _fetch_events(sorted({str(r.get("sport", "")).upper() for r in rows}), date) if rows else {}
+    except Exception:
+        events = {}
     out = []
     for r in rows:
         oc = r.get("outcome")
@@ -282,6 +322,15 @@ def _alts_for(date):
         elif result == "LOST":
             stake_line = "$25 bet: -$25.00"
         price = r.get("ask_at_first", r.get("ask"))
+        ev = _event_for({"sport": str(r.get("sport", "")).upper(),
+                         "home_team": r.get("home_team"), "away_team": r.get("away_team")},
+                        events) or ("", "")
+        score = ev[1] if result in ("WON", "LOST", "PUSH") else ""
+        what = ""
+        if result in ("WON", "LOST", "PUSH"):
+            what = ev[0] or (f"Final: {score}." if score else "")
+            if what and not what.endswith((".", "!", "?")):
+                what += "."
         out.append({
             "sport": str(r.get("sport", "")).upper(),
             "game": r.get("game", ""),
@@ -292,6 +341,8 @@ def _alts_for(date):
             "rank": r.get("rank"),
             "result": result,
             "stake_line": stake_line,
+            "score": score,
+            "what_happened": what,
         })
     return out
 
@@ -640,6 +691,12 @@ def _alt_card(a):
         (f'model {round(float(a["model_prob"]) * 100)}%' if a.get("model_prob") is not None else ""))
         if x)
     tail = a.get("stake_line", "")
+    extra = ""
+    if a.get("score"):
+        extra += f'<div style="color:#e2e8f0;font-size:0.78rem;margin-top:4px;">📊 {_esc(a["score"])}</div>'
+    if a.get("what_happened"):
+        extra += (f'<div style="color:#94a3b8;font-size:0.76rem;margin-top:4px;line-height:1.5;">'
+                  f'{_esc(a["what_happened"])}</div>')
     return (f'<div style="background:#1a1d27;border-left:3px solid {col};border-radius:10px;'
             f'padding:10px 14px;margin-bottom:8px;">'
             f'<div style="display:flex;justify-content:space-between;align-items:center;">'
@@ -647,6 +704,7 @@ def _alt_card(a):
             f'<span style="color:{col};font-weight:800;font-size:0.78rem;">{a["result"]}</span></div>'
             f'<div style="color:#64748b;font-size:0.74rem;margin-top:3px;">{sub}</div>'
             + (f'<div style="color:#e2e8f0;font-size:0.78rem;margin-top:4px;">{_esc(tail)}</div>' if tail else "")
+            + extra
             + '</div>')
 
 

@@ -2716,6 +2716,8 @@ window._reportDate = "{{ report.run_date_iso }}";
               '</div>' +
               '<div style="font-size:0.7rem;color:var(--muted);margin-top:3px;">' + sub + '</div>' +
               (a.stake_line ? '<div style="font-size:0.74rem;margin-top:4px;">' + a.stake_line + '</div>' : '') +
+              (a.score ? '<div style="font-size:0.72rem;color:var(--muted);margin-top:4px;">📊 ' + a.score + '</div>' : '') +
+              (a.what_happened ? '<div style="font-size:0.76rem;color:var(--muted);margin-top:6px;padding-top:6px;border-top:1px solid var(--border);line-height:1.5;">' + a.what_happened + '</div>' : '') +
             '</div>';
         });
       });
