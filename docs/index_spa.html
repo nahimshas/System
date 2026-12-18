@@ -479,6 +479,11 @@
                  cursor: pointer; font-family: inherit; line-height: 1.4; }
     .track-btn.on { border-color: var(--green); color: var(--green); background: rgba(74,222,128,0.10); font-weight: 600; }
     .alloc-top .track-btn { margin-left: auto; }
+    /* Today's Card: edge stacked above the Track button at the top right
+       (Dec 18 2026, user) — side by side, two auto margins put the edge
+       in the middle of the card. */
+    .alloc-right { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+    .alloc-right .alloc-edge, .alloc-right .track-btn { margin-left: 0; }
     .prop-card .card-time { font-size: 0.85rem; font-weight: 700; color: var(--text); margin-top: 4px; }
     .prop-rank { display: inline-block; min-width: 26px; padding: 1px 6px; margin-right: 7px;
                  border-radius: 6px; background: var(--yellow); color: #111; font-size: 0.78rem;
@@ -686,7 +691,7 @@
   </style>
 </head>
 <body>
-<div id="spa-wrap" data-report-date="2026-12-18" data-fresh-odds="true">
+<div id="spa-wrap" data-report-date="2026-12-18" data-fresh-odds="false">
 
 <!-- Header (stats bar) -->
 <div class="app-header">
@@ -6069,7 +6074,7 @@
         
         <div style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;">
           <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:3px;">Last Run</div>
-          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 18, 2026 at 08:32 AM PST</div>
+          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 18, 2026 at 08:50 AM PST</div>
         </div>
         
       </div>
@@ -12840,6 +12845,14 @@ if ('serviceWorker' in navigator) {
         var slot = card.classList.contains('alloc-card')
           ? card.querySelector('.alloc-top')
           : card.querySelector('.card-row > div:last-child');
+        var edge = card.classList.contains('alloc-card') && slot && slot.querySelector(':scope > .alloc-edge');
+        if (edge) {
+          var right = document.createElement('div');
+          right.className = 'alloc-right';
+          slot.insertBefore(right, edge);
+          right.appendChild(edge);
+          slot = right;
+        }
         (slot || card).appendChild(btn);
       }
       var on = !!t[btn.getAttribute('data-track-key')];
