@@ -898,6 +898,11 @@
                  cursor: pointer; font-family: inherit; line-height: 1.4; }
     .track-btn.on { border-color: var(--green); color: var(--green); background: rgba(74,222,128,0.10); font-weight: 600; }
     .alloc-top .track-btn { margin-left: auto; }
+    /* Today's Card: edge stacked above the Track button at the top right
+       (Dec 18 2026, user) — side by side, two auto margins put the edge
+       in the middle of the card. */
+    .alloc-right { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+    .alloc-right .alloc-edge, .alloc-right .track-btn { margin-left: 0; }
     .prop-card .card-time { font-size: 0.85rem; font-weight: 700; color: var(--text); margin-top: 4px; }
     .prop-rank { display: inline-block; min-width: 26px; padding: 1px 6px; margin-right: 7px;
                  border-radius: 6px; background: var(--yellow); color: #111; font-size: 0.78rem;
@@ -3545,6 +3550,14 @@ if ('serviceWorker' in navigator) {
         var slot = card.classList.contains('alloc-card')
           ? card.querySelector('.alloc-top')
           : card.querySelector('.card-row > div:last-child');
+        var edge = card.classList.contains('alloc-card') && slot && slot.querySelector(':scope > .alloc-edge');
+        if (edge) {
+          var right = document.createElement('div');
+          right.className = 'alloc-right';
+          slot.insertBefore(right, edge);
+          right.appendChild(edge);
+          slot = right;
+        }
         (slot || card).appendChild(btn);
       }
       var on = !!t[btn.getAttribute('data-track-key')];
