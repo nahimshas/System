@@ -971,6 +971,10 @@
     .stat-box { background: var(--card2); border-radius: 8px; padding: 8px 10px; text-align: center; }
     .stat-label { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
     .stat-value { font-size: 1.05rem; font-weight: 700; margin-top: 2px; }
+    /* A dollar amount must never break after its minus sign (Dec 24 2026: "-" sat
+       alone above "$126.55" in the 4-up Model Performance row on a phone). */
+    .stat-box-money { padding-left: 4px; padding-right: 4px; }
+    .stat-box-money .stat-value { font-size: 0.85rem; white-space: nowrap; }
     .stat-value.green, .green { color: var(--green); }
     .stat-value.yellow, .yellow { color: var(--yellow); }
     .stat-value.red, .red { color: var(--red); }
@@ -1681,7 +1685,7 @@
           <div class="stat-label">Win Rate</div>
           <div class="stat-value {% if p.win_rate_pct is not none and p.win_rate_pct >= 60 %}green{% elif p.win_rate_pct is not none and p.win_rate_pct >= 45 %}yellow{% elif p.win_rate_pct is not none %}red{% endif %}" id="perf-winrate">{% if p.win_rate_pct is not none %}{{ p.win_rate_pct }}%{% else %}—{% endif %}</div>
         </div>
-        <div class="stat-box">
+        <div class="stat-box stat-box-money">
           <div class="stat-label">Total PnL</div>
           <div class="stat-value {% if p.total_pnl > 0 %}green{% elif p.total_pnl < 0 %}red{% endif %}" id="perf-pnl">{{ '+' if p.total_pnl >= 0 else '-' }}${{ "%.2f"|format(p.total_pnl|abs) }}</div>
         </div>
