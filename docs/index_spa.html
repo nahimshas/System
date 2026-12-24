@@ -552,6 +552,10 @@
     .stat-box { background: var(--card2); border-radius: 8px; padding: 8px 10px; text-align: center; }
     .stat-label { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
     .stat-value { font-size: 1.05rem; font-weight: 700; margin-top: 2px; }
+    /* A dollar amount must never break after its minus sign (Dec 24 2026: "-" sat
+       alone above "$126.55" in the 4-up Model Performance row on a phone). */
+    .stat-box-money { padding-left: 4px; padding-right: 4px; }
+    .stat-box-money .stat-value { font-size: 0.85rem; white-space: nowrap; }
     .stat-value.green, .green { color: var(--green); }
     .stat-value.yellow, .yellow { color: var(--yellow); }
     .stat-value.red, .red { color: var(--red); }
@@ -691,7 +695,7 @@
   </style>
 </head>
 <body>
-<div id="spa-wrap" data-report-date="2026-12-24" data-fresh-odds="true">
+<div id="spa-wrap" data-report-date="2026-12-24" data-fresh-odds="false">
 
 <!-- Header (stats bar) -->
 <div class="app-header">
@@ -1678,7 +1682,7 @@
           <div class="stat-label">Win Rate</div>
           <div class="stat-value yellow" id="perf-winrate">48.4%</div>
         </div>
-        <div class="stat-box">
+        <div class="stat-box stat-box-money">
           <div class="stat-label">Total PnL</div>
           <div class="stat-value red" id="perf-pnl">-$126.55</div>
         </div>
@@ -4599,7 +4603,7 @@
         
         <div style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;">
           <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:3px;">Last Run</div>
-          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 24, 2026 at 08:29 AM PST</div>
+          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 24, 2026 at 03:51 PM PST</div>
         </div>
         
       </div>
