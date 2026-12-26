@@ -1422,6 +1422,12 @@ def build_prop_chart_data(start: Optional[str] = None, end: Optional[str] = None
     hist_records = [r for r in records if r.get("date", "") < today_str
                     and not r.get("dnp") and isinstance(r.get("hit"), bool)]
 
+    return hit_rate_chart(hist_records)
+
+
+def hit_rate_chart(hist_records: List[Dict]) -> Dict:
+    """Rolling hit-rate chart from date-ordered {date, hit} rows (props, and
+    alt lines since Dec 26 2026). Same canvas and window as the page's JS."""
     empty = {"has_data": False, "hist_records_json": "[]"}
     if len(hist_records) < 3:
         return empty
