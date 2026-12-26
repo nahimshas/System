@@ -71,3 +71,26 @@ def test_nightly_snapshot_grades_alt_lines():
 def test_pwa_debrief_renders_alt_lines():
     tpl = open("src/report/templates/report_spa.html").read()
     assert "entry.alt_lines" in tpl and 'data-debrief-alt="1"' in tpl
+
+
+def test_alt_win_rate_trend_chart_is_built_per_period():
+    """Dec 26 2026 (user): Alt Lines Performance gets the props' Win Rate Trend
+    chart. Same maths as the props chart; fewer than 3 graded = no chart."""
+    from src.data.outcome_checker import hit_rate_chart
+    rows = [{"date": f"2026-12-{d:02d}", "hit": d % 3 != 0} for d in range(7, 20)]
+    c = hit_rate_chart(rows)
+    assert c["has_data"] and c["total"] == len(rows)
+    assert c["x_labels"][0]["val"] == "12-07" and c["x_labels"][-1]["val"] == "12-19"
+    assert len(c["wr_points"].split()) == len(rows) - 2
+    assert not hit_rate_chart(rows[:2])["has_data"]
+
+
+def test_alt_chart_markup_and_live_hook():
+    src = open("src/report/templates/report_spa.html", encoding="utf-8").read()
+    js = open("src/report/templates/_report_js.html", encoding="utf-8").read()
+    assert 'id="svg-alt-hr{{ sfx }}"' in src and 'id="alt-hist-data{{ sfx }}"' in src
+    assert 'data-alt-sfx="{{ sfx }}"' in src
+    assert "function updateAltHitRateChart" in js
+    # the live alt updater redraws the chart after today's results land
+    body = js[js.index("function updateAltPerf"):js.index("function initChartScrubs")]
+    assert "updateAltHitRateChart(" in body

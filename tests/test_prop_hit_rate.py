@@ -837,7 +837,7 @@ def _run_analytics(tmp_path, body):
              _re.search(r"var _PLOT_W = [^;]+;", src).group(0),
              _re.search(r"var _PLOT_H = [^;]+;", src).group(0)]
     for fn in ("updatePropMarket", "updatePropAccuracy", "_updatePaCard", "updateAltPerf",
-               "updatePropHitRateChart",
+               "updatePropHitRateChart", "updateAltHitRateChart", "drawHitRateChart",
                "_sx", "_sy", "_pts"):
         parts.append(_js_func(src, fn))
     dom = tmp_path / "dom.json"

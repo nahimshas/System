@@ -215,7 +215,7 @@
     as the props sections — green >= 70, yellow >= 50, red below (user, Dec 15). The user bets
     only some lines, so colouring against the average price did not help. -#}
 {%- macro _wcol(wr, mp) -%}{% if wr is none %}var(--muted){% elif wr >= 70 %}var(--green){% elif wr >= 50 %}var(--yellow){% else %}var(--red){% endif %}{%- endmacro -%}
-<div class="card alt-perf-card" id="alt-perf-card{{ sfx }}" data-alt-live="{{ 1 if live else 0 }}"
+<div class="card alt-perf-card" id="alt-perf-card{{ sfx }}" data-alt-sfx="{{ sfx }}" data-alt-live="{{ 1 if live else 0 }}"
      data-hist-n="{{ a.n }}" data-hist-wins="{{ a.wins }}" data-hist-sum-price="{{ a.sum_price }}" data-hist-pnl="{{ a.pnl_sum }}">
   <div class="stats-grid" style="margin-bottom:12px;">
     <div class="stat-box"><div class="stat-label">Graded</div><div class="stat-value blue" data-ap="n">{{ a.n }}</div></div>
@@ -255,6 +255,22 @@
   </table>
   {% endif %}
   {% endfor %}
+  {#- Win Rate Trend (Dec 26 2026, user): same chart as the props'. -#}
+  {%- set acd = v.chart -%}
+  {% if acd and acd.has_data %}
+  <details id="sect-alt-hr-chart{{ sfx }}" style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">
+    <summary style="font-size:0.72rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--teal);cursor:pointer;list-style:none;padding:4px 0;">
+      ▶ Win Rate Trend (<span id="alt-chart-count{{ sfx }}">{{ acd.total }}</span> graded alt lines)
+    </summary>
+    <svg id="svg-alt-hr{{ sfx }}" viewBox="0 0 {{ acd.svg_w }} {{ acd.svg_h }}" style="width:100%;display:block;overflow:visible;margin-top:10px;" xmlns="http://www.w3.org/2000/svg">
+      <line x1="{{ acd.pad_l }}" y1="{{ acd.ref50_y }}" x2="{{ acd.svg_w - 12 }}" y2="{{ acd.ref50_y }}" stroke="#2d3148" stroke-width="1" stroke-dasharray="3,3"/>
+      <polyline points="{{ acd.wr_points }}" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      {% for lbl in acd.wr_y_labels %}<text x="{{ acd.pad_l - 4 }}" y="{{ lbl.y + 4 }}" text-anchor="end" font-size="9" fill="#94a3b8">{{ lbl.val }}</text>{% endfor %}
+      {% for lbl in acd.x_labels %}<text x="{{ lbl.x }}" y="{{ acd.svg_h - 4 }}" text-anchor="middle" font-size="9" fill="#94a3b8">{{ lbl.val }}</text>{% endfor %}
+    </svg>
+    <script id="alt-hist-data{{ sfx }}" type="application/json">{{ acd.hist_records_json | safe }}</script>
+  </details>
+  {% endif %}
 </div>
 {% endmacro %}
 {% macro prop_card(prop, badge_class, badge_label) %}

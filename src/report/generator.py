@@ -924,14 +924,21 @@ def build_report(
         _rows = _alt_rows(before_date=_today_iso)
         _sports = sorted({r["sport"] for r in _rows})
         _markets = sorted({r["market"] for r in _rows})
+        from src.data.outcome_checker import hit_rate_chart as _hrc
+
+        def _alt_chart(st=None, en=None):
+            return _hrc([{"date": r["date"], "hit": r["won"]} for r in _rows
+                         if (not st or r["date"] >= st) and (not en or r["date"] < en)])
+
         alt_perf = {
             "split_label": _period_label(ALT_ERA_START),
             "views": {
-                "all": dict(_alt_period(_rows, sports=_sports, markets=_markets), live=True),
+                "all": dict(_alt_period(_rows, sports=_sports, markets=_markets), live=True,
+                             chart=_alt_chart()),
                 "before": dict(_alt_period(_rows, end=ALT_ERA_START, sports=_sports, markets=_markets),
-                               live=_today_iso < ALT_ERA_START),
+                               live=_today_iso < ALT_ERA_START, chart=_alt_chart(en=ALT_ERA_START)),
                 "since": dict(_alt_period(_rows, start=ALT_ERA_START, sports=_sports, markets=_markets),
-                              live=_today_iso >= ALT_ERA_START),
+                              live=_today_iso >= ALT_ERA_START, chart=_alt_chart(st=ALT_ERA_START)),
             },
         }
     except Exception as _e:

@@ -2946,6 +2946,9 @@
     });
     var badge = document.getElementById("alt-perf-live-badge");
     if (badge && any) badge.style.display = "inline-block";
+    document.querySelectorAll('.alt-perf-card[data-alt-live="1"]').forEach(function (c) {
+      try { updateAltHitRateChart(c.getAttribute("data-alt-sfx") || "", true); } catch (e) {}
+    });
   }
 
   // ── Analytics period switch (Dec 10 2026) ────────────────────────────────
@@ -2966,6 +2969,12 @@
     if (!document.querySelector("[data-pa-card]")) {
       try { updatePropHitRateChart(""); } catch (e) {}
     }
+    document.querySelectorAll(".alt-perf-card[data-alt-sfx]").forEach(function (c) {
+      try {
+        updateAltHitRateChart(c.getAttribute("data-alt-sfx") || "",
+                              c.getAttribute("data-alt-live") !== "0");
+      } catch (e) {}
+    });
   }
   // Deferred: the chart canvas constants (_SVG_W ...) are assigned further
   // down this script, so run only after the whole script has executed.
@@ -2998,19 +3007,22 @@
     });
   })();
 
+  // Alt lines Win Rate Trend (Dec 26 2026): today's finished alt cards are
+  // added on top of the baked-in history, like the props chart.
+  function updateAltHitRateChart(sfx, includeToday) {
+    sfx = sfx || "";
+    if (includeToday === undefined) includeToday = true;
+    var today = [];
+    if (includeToday) document.querySelectorAll(".alt-card[data-live-result]").forEach(function (c) {
+      var r = c.getAttribute("data-live-result");
+      if (r === "WON" || r === "LOST") today.push({ date: TODAY_DATE, hit: r === "WON" });
+    });
+    drawHitRateChart("svg-alt-hr" + sfx, "alt-hist-data" + sfx, "alt-chart-count" + sfx, today);
+  }
+
   function updatePropHitRateChart(sfx, includeToday) {
     sfx = sfx || "";
     if (includeToday === undefined) includeToday = true;
-    var svg = document.getElementById("svg-prop-hr" + sfx);
-    if (!svg) return;
-
-    // Load historical baseline baked in at render time
-    var histEl = document.getElementById("prop-hist-data" + sfx);
-    var histRecords = [];
-    if (histEl) {
-      try { histRecords = JSON.parse(histEl.textContent || "[]"); } catch(e) {}
-    }
-
     // Build today's settled props from live prop cards
     var todayRecords = [];
     if (includeToday) document.querySelectorAll(".prop-card[data-prop-result]").forEach(function(card) {
@@ -3020,6 +3032,19 @@
         hit:  card.getAttribute("data-prop-result") === "HIT",
       });
     });
+    drawHitRateChart("svg-prop-hr" + sfx, "prop-hist-data" + sfx, "prop-chart-count" + sfx, todayRecords);
+  }
+
+  function drawHitRateChart(svgId, histId, cntId, todayRecords) {
+    var svg = document.getElementById(svgId);
+    if (!svg) return;
+
+    // Load historical baseline baked in at render time
+    var histEl = document.getElementById(histId);
+    var histRecords = [];
+    if (histEl) {
+      try { histRecords = JSON.parse(histEl.textContent || "[]"); } catch(e) {}
+    }
 
     var allRecords = histRecords.concat(todayRecords);
     if (allRecords.length < 3) return;
@@ -3073,7 +3098,7 @@
     }));
 
     // Update count in the summary label
-    var cntEl = document.getElementById("prop-chart-count" + sfx);
+    var cntEl = document.getElementById(cntId);
     if (cntEl) cntEl.textContent = n;
   }
 
