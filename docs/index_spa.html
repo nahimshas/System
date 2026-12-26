@@ -695,7 +695,7 @@
   </style>
 </head>
 <body>
-<div id="spa-wrap" data-report-date="2026-12-26" data-fresh-odds="true">
+<div id="spa-wrap" data-report-date="2026-12-26" data-fresh-odds="false">
 
 <!-- Header (stats bar) -->
 <div class="app-header">
@@ -929,7 +929,7 @@
             <span class="badge badge-nfl">NFL</span>
             
             <span class="alloc-edge" style="color:var(--green);">+10.5%</span>
-            
+            <span class="lock-badge">🔒</span>
           </div>
           <div class="alloc-pick">Indianapolis Colts +9.5<span class="pick-live-pill live-pill" style="display:none;margin-left:6px;font-size:0.68rem;">● LIVE</span></div>
           <div class="alloc-game short-game">Cincinnati Bengals @ Indianapolis Colts</div>
@@ -1314,7 +1314,7 @@
       <div class="card-time"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       
       <span class="badge badge-conf-MEDIUM">MEDIUM</span>
       <span class="badge badge-notbet">NOT BET</span>
@@ -2771,7 +2771,7 @@
       <div class="tab-header-text">
         <div class="tab-header-title">🏈 NFL</div>
         <div class="tab-header-sub">
-          1 pick &middot; 5 props &middot; monitoring
+          2 picks &middot; 5 props &middot; monitoring
           
         </div>
       </div>
@@ -2783,8 +2783,61 @@
     <summary class="sec-label" style="cursor:pointer;list-style:none;display:flex;align-items:center;"><span class="det-arrow">▶</span>Singles</summary>
     
     
-<div class="card"
+<div class="card budget-single"
      id="nfl-1"
+     
+     data-home-team="Indianapolis Colts"
+     data-away-team="Cincinnati Bengals"
+     data-bet-type="Spread"
+     data-pick="Indianapolis Colts +9.5"
+     data-sport="NFL"
+     data-cost="0.53"
+     data-profit="0.47"
+     data-confidence="HIGH"
+     data-edge-pct="10.5"
+     data-model-prob-pct="61.0"
+     data-market-prob-pct="50.5"
+     data-commence-time="2026-12-26T21:30Z"
+     
+     data-in-budget="true">
+  <div class="card-row">
+    <div style="flex:1;min-width:0;">
+      <div class="card-pick">Indianapolis Colts +9.5<span class="pick-live-pill live-pill" style="display:none;margin-left:6px;font-size:0.68rem;">● LIVE</span></div>
+      <div class="card-game short-game">Cincinnati Bengals @ Indianapolis Colts · Spread</div>
+      
+      <div class="card-time"></div>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
+      <span class="lock-badge">🔒</span>
+      
+      <span class="badge badge-conf-HIGH">HIGH</span>
+      <span class="badge badge-oncard">CARD #5</span>
+      
+    </div>
+  </div>
+  
+  <div class="live-status" style="min-height:0;"></div>
+  <div class="proj-score-hl context-toggle" onclick="toggleCtx(this)" data-target="ctx-nfl-1"><span class="ctx-arrow">›</span> Model projected score: Indianapolis Colts 21 — Cincinnati Bengals 26</div>
+  <div class="edge-row">
+    <span class="mkt-mdl">Mkt 50.5% → Model <b style="color:var(--blue)">61.0%</b></span>
+    <div class="edge-bar-wrap"><div class="edge-bar" style="width:63%;"></div></div>
+    <span class="edge-pct">+10.5%</span>
+  </div>
+  
+  <div class="context-body" id="ctx-nfl-1">
+    
+    <div class="context-item">Model projected score: Indianapolis Colts 21 — Cincinnati Bengals 26</div><div class="context-item">Indianapolis Colts: 4W-10L | 20.1 PPG | 25.1 OPP PPG | NetRtg -4.9</div><div class="context-item">Cincinnati Bengals: 9W-5L | 26.9 PPG | 22.6 OPP PPG | NetRtg 4.4</div><div class="context-item">Indianapolis Colts last 14 days: NetRtg 10.5 | Win% 50%</div><div class="context-item">Cincinnati Bengals last 14 days: NetRtg -7.5 | Win% 50%</div><div class="context-item">Rest days — Indianapolis Colts: 6 | Cincinnati Bengals: 6</div><div class="context-item">Indianapolis Colts injury impact (-1.8%)</div><div class="context-item">Cincinnati Bengals injuries benefit Indianapolis Colts (+5.7%)</div><div class="context-item">Home field advantage: Indianapolis Colts (+2%)</div><div class="context-item">⚕ Indianapolis Colts — Justin Walley (CB): OUT</div><div class="context-item">⚕ Cincinnati Bengals — Oren Burks (LB): QUESTIONABLE</div><div class="context-item">⚕ Cincinnati Bengals — Colbie Young (WR): QUESTIONABLE</div><div class="context-item">⚕ Cincinnati Bengals — Chase Brown (RB): QUESTIONABLE</div><div class="context-item">⚕ Cincinnati Bengals — Jonathan Allen (DT): QUESTIONABLE</div><div class="context-item">⚕ Cincinnati Bengals — Cedric Johnson (DE): OUT</div><div class="context-item">⚕ Cincinnati Bengals — Swayze Bozeman (LB): OUT</div>
+    
+    <div style="margin-top:8px;font-size:0.72rem;color:var(--teal);">📋 Slot #5 in Today's Card</div>
+    
+  </div>
+  
+</div>
+
+    
+    
+<div class="card"
+     id="nfl-2"
      
      data-home-team="Minnesota Vikings"
      data-away-team="Washington Commanders"
@@ -2818,14 +2871,14 @@
   <div class="not-bet-why">Not on today's card — effective edge 4.6% is under the 5% real-money floor</div>
   
   <div class="live-status" style="min-height:0;"></div>
-  <div class="proj-score-hl context-toggle" onclick="toggleCtx(this)" data-target="ctx-nfl-1"><span class="ctx-arrow">›</span> Model projected score: Minnesota Vikings 25 — Washington Commanders 16</div>
+  <div class="proj-score-hl context-toggle" onclick="toggleCtx(this)" data-target="ctx-nfl-2"><span class="ctx-arrow">›</span> Model projected score: Minnesota Vikings 25 — Washington Commanders 16</div>
   <div class="edge-row">
     <span class="mkt-mdl">Mkt 47.5% → Model <b style="color:var(--blue)">53.1%</b></span>
     <div class="edge-bar-wrap"><div class="edge-bar" style="width:33%;background:var(--yellow);"></div></div>
     <span class="edge-pct yellow">+5.6%</span>
   </div>
   
-  <div class="context-body" id="ctx-nfl-1">
+  <div class="context-body" id="ctx-nfl-2">
     
     <div class="context-item">Model projected score: Minnesota Vikings 25 — Washington Commanders 16</div><div class="context-item">Minnesota Vikings: 10W-4L | 19.9 PPG | 16.3 OPP PPG | NetRtg 3.6</div><div class="context-item">Washington Commanders: 6W-7L | 22.0 PPG | 23.4 OPP PPG | NetRtg -1.4</div><div class="context-item">Minnesota Vikings last 14 days: NetRtg -3.0 | Win% 0%</div><div class="context-item">Washington Commanders last 14 days: NetRtg 1.0 | Win% 50%</div><div class="context-item">Rest days — Minnesota Vikings: 6 | Washington Commanders: 6</div><div class="context-item">Minnesota Vikings injury impact (-2.3%)</div><div class="context-item">Washington Commanders injuries benefit Minnesota Vikings (+5.4%)</div><div class="context-item">Home field advantage: Minnesota Vikings (+2%)</div><div class="context-item">⚕ Minnesota Vikings — Kyle Van Noy (LB): OUT</div><div class="context-item">⚕ Minnesota Vikings — James Pierre (CB): QUESTIONABLE</div><div class="context-item">⚕ Washington Commanders — Frankie Luvu (LB): QUESTIONABLE</div><div class="context-item">⚕ Washington Commanders — Quan Martin (S): OUT</div><div class="context-item">⚕ Washington Commanders — Charles Omenihu (DE): OUT</div><div class="context-item">⚕ Washington Commanders — Treylon Burks (WR): OUT</div>
     
@@ -3042,7 +3095,7 @@
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-MEDIUM">MEDIUM</span>
     </div>
   </div>
@@ -3129,7 +3182,7 @@
       <div class="prop-live-chance"></div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
-      
+      <span class="lock-badge">🔒</span>
       <span class="badge badge-conf-MEDIUM">MEDIUM</span>
     </div>
   </div>
@@ -5335,7 +5388,7 @@
     </div>
     <div class="period-note">Split on Dec 9, 2026, when alt lines switched from long shots ranked by growth to the most likely line up to 85¢. Tracking started Dec 7, 2026. Display and log only.</div>
     
-    <div class="period-view" data-period-group="alt" data-period="all"><div class="card alt-perf-card" id="alt-perf-card" data-alt-live="1"
+    <div class="period-view" data-period-group="alt" data-period="all"><div class="card alt-perf-card" id="alt-perf-card" data-alt-sfx="" data-alt-live="1"
      data-hist-n="146" data-hist-wins="116" data-hist-sum-price="116.11" data-hist-pnl="-25.63">
   <div class="stats-grid" style="margin-bottom:12px;">
     <div class="stat-box"><div class="stat-label">Graded</div><div class="stat-value blue" data-ap="n">146</div></div>
@@ -5441,10 +5494,23 @@
   </table>
   
   
+  <details id="sect-alt-hr-chart" style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">
+    <summary style="font-size:0.72rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--teal);cursor:pointer;list-style:none;padding:4px 0;">
+      ▶ Win Rate Trend (<span id="alt-chart-count">146</span> graded alt lines)
+    </summary>
+    <svg id="svg-alt-hr" viewBox="0 0 460 130" style="width:100%;display:block;overflow:visible;margin-top:10px;" xmlns="http://www.w3.org/2000/svg">
+      <line x1="42" y1="56.0" x2="448" y2="56.0" stroke="#2d3148" stroke-width="1" stroke-dasharray="3,3"/>
+      <polyline points="47.6,102.0 50.4,79.0 53.2,65.2 56.0,56.0 58.8,49.5 61.6,44.5 64.4,50.8 67.2,46.8 70.0,43.5 72.8,40.6 75.6,45.4 78.4,42.8 81.2,40.6 84.0,38.7 86.8,42.5 89.6,40.6 92.4,39.1 95.2,42.2 98.0,37.6 100.8,33.0 103.6,28.4 106.4,28.4 109.2,28.4 112.0,28.4 114.8,28.4 117.6,33.0 120.4,28.4 123.2,28.4 126.0,28.4 128.8,28.4 131.6,28.4 134.4,28.4 137.2,28.4 140.0,28.4 142.8,23.8 145.6,28.4 148.4,28.4 151.2,23.8 154.0,23.8 156.8,23.8 159.6,23.8 162.4,28.4 165.2,28.4 168.0,33.0 170.8,37.6 173.6,33.0 176.4,33.0 179.2,33.0 182.0,37.6 184.8,37.6 187.6,33.0 190.4,33.0 193.2,33.0 196.0,33.0 198.8,33.0 201.6,33.0 204.4,33.0 207.2,33.0 210.0,33.0 212.8,33.0 215.6,33.0 218.4,28.4 221.2,28.4 224.0,23.8 226.8,19.2 229.6,19.2 232.4,19.2 235.2,23.8 238.0,19.2 240.8,19.2 243.6,19.2 246.4,19.2 249.2,19.2 252.0,23.8 254.8,23.8 257.6,19.2 260.4,19.2 263.2,19.2 266.0,19.2 268.8,19.2 271.6,19.2 274.4,23.8 277.2,23.8 280.0,23.8 282.8,23.8 285.6,23.8 288.4,23.8 291.2,19.2 294.0,19.2 296.8,19.2 299.6,19.2 302.4,19.2 305.2,19.2 308.0,14.6 310.8,14.6 313.6,14.6 316.4,14.6 319.2,14.6 322.0,19.2 324.8,19.2 327.6,23.8 330.4,23.8 333.2,28.4 336.0,28.4 338.8,28.4 341.6,28.4 344.4,28.4 347.2,28.4 350.0,28.4 352.8,28.4 355.6,28.4 358.4,28.4 361.2,28.4 364.0,28.4 366.8,28.4 369.6,33.0 372.4,33.0 375.2,33.0 378.0,33.0 380.8,37.6 383.6,37.6 386.4,33.0 389.2,28.4 392.0,33.0 394.8,33.0 397.6,33.0 400.4,33.0 403.2,33.0 406.0,33.0 408.8,33.0 411.6,33.0 414.4,37.6 417.2,37.6 420.0,37.6 422.8,37.6 425.6,37.6 428.4,37.6 431.2,37.6 434.0,37.6 436.8,33.0 439.6,28.4 442.4,28.4 445.2,28.4 448.0,23.8" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      <text x="38" y="14.0" text-anchor="end" font-size="9" fill="#94a3b8">100%</text><text x="38" y="60.0" text-anchor="end" font-size="9" fill="#94a3b8">50%</text><text x="38" y="106.0" text-anchor="end" font-size="9" fill="#94a3b8">0%</text>
+      <text x="42.0" y="126" text-anchor="middle" font-size="9" fill="#94a3b8">12-07</text><text x="246.4" y="126" text-anchor="middle" font-size="9" fill="#94a3b8">12-18</text><text x="448.0" y="126" text-anchor="middle" font-size="9" fill="#94a3b8">12-25</text>
+    </svg>
+    <script id="alt-hist-data" type="application/json">[{"date": "2026-12-07", "hit": false}, {"date": "2026-12-07", "hit": false}, {"date": "2026-12-08", "hit": false}, {"date": "2026-12-08", "hit": true}, {"date": "2026-12-09", "hit": true}, {"date": "2026-12-09", "hit": true}, {"date": "2026-12-10", "hit": true}, {"date": "2026-12-10", "hit": true}, {"date": "2026-12-10", "hit": false}, {"date": "2026-12-10", "hit": true}, {"date": "2026-12-10", "hit": true}, {"date": "2026-12-10", "hit": true}, {"date": "2026-12-10", "hit": false}, {"date": "2026-12-10", "hit": true}, {"date": "2026-12-10", "hit": true}, {"date": "2026-12-10", "hit": true}, {"date": "2026-12-11", "hit": false}, {"date": "2026-12-11", "hit": true}, {"date": "2026-12-11", "hit": true}, {"date": "2026-12-12", "hit": false}, {"date": "2026-12-12", "hit": true}, {"date": "2026-12-12", "hit": true}, {"date": "2026-12-12", "hit": true}, {"date": "2026-12-12", "hit": true}, {"date": "2026-12-12", "hit": true}, {"date": "2026-12-12", "hit": true}, {"date": "2026-12-12", "hit": true}, {"date": "2026-12-12", "hit": false}, {"date": "2026-12-12", "hit": true}, {"date": "2026-12-12", "hit": true}, {"date": "2026-12-13", "hit": true}, {"date": "2026-12-13", "hit": true}, {"date": "2026-12-13", "hit": false}, {"date": "2026-12-13", "hit": true}, {"date": "2026-12-13", "hit": true}, {"date": "2026-12-13", "hit": true}, {"date": "2026-12-13", "hit": true}, {"date": "2026-12-13", "hit": false}, {"date": "2026-12-13", "hit": true}, {"date": "2026-12-13", "hit": true}, {"date": "2026-12-14", "hit": true}, {"date": "2026-12-14", "hit": true}, {"date": "2026-12-14", "hit": true}, {"date": "2026-12-14", "hit": false}, {"date": "2026-12-14", "hit": true}, {"date": "2026-12-14", "hit": false}, {"date": "2026-12-14", "hit": false}, {"date": "2026-12-14", "hit": true}, {"date": "2026-12-14", "hit": true}, {"date": "2026-12-15", "hit": true}, {"date": "2026-12-15", "hit": false}, {"date": "2026-12-15", "hit": true}, {"date": "2026-12-15", "hit": true}, {"date": "2026-12-15", "hit": true}, {"date": "2026-12-15", "hit": true}, {"date": "2026-12-15", "hit": true}, {"date": "2026-12-16", "hit": true}, {"date": "2026-12-16", "hit": false}, {"date": "2026-12-16", "hit": true}, {"date": "2026-12-16", "hit": true}, {"date": "2026-12-16", "hit": true}, {"date": "2026-12-16", "hit": true}, {"date": "2026-12-16", "hit": true}, {"date": "2026-12-17", "hit": true}, {"date": "2026-12-17", "hit": true}, {"date": "2026-12-17", "hit": true}, {"date": "2026-12-17", "hit": true}, {"date": "2026-12-17", "hit": true}, {"date": "2026-12-17", "hit": true}, {"date": "2026-12-17", "hit": false}, {"date": "2026-12-17", "hit": true}, {"date": "2026-12-17", "hit": true}, {"date": "2026-12-18", "hit": true}, {"date": "2026-12-18", "hit": true}, {"date": "2026-12-18", "hit": true}, {"date": "2026-12-18", "hit": false}, {"date": "2026-12-18", "hit": true}, {"date": "2026-12-18", "hit": true}, {"date": "2026-12-18", "hit": true}, {"date": "2026-12-18", "hit": true}, {"date": "2026-12-18", "hit": true}, {"date": "2026-12-18", "hit": true}, {"date": "2026-12-18", "hit": true}, {"date": "2026-12-18", "hit": false}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-20", "hit": true}, {"date": "2026-12-20", "hit": true}, {"date": "2026-12-20", "hit": true}, {"date": "2026-12-20", "hit": true}, {"date": "2026-12-20", "hit": false}, {"date": "2026-12-20", "hit": true}, {"date": "2026-12-20", "hit": false}, {"date": "2026-12-20", "hit": false}, {"date": "2026-12-20", "hit": false}, {"date": "2026-12-20", "hit": true}, {"date": "2026-12-20", "hit": true}, {"date": "2026-12-20", "hit": true}, {"date": "2026-12-20", "hit": true}, {"date": "2026-12-20", "hit": true}, {"date": "2026-12-20", "hit": true}, {"date": "2026-12-21", "hit": true}, {"date": "2026-12-21", "hit": true}, {"date": "2026-12-21", "hit": true}, {"date": "2026-12-21", "hit": true}, {"date": "2026-12-21", "hit": true}, {"date": "2026-12-21", "hit": true}, {"date": "2026-12-21", "hit": false}, {"date": "2026-12-21", "hit": true}, {"date": "2026-12-21", "hit": true}, {"date": "2026-12-21", "hit": false}, {"date": "2026-12-22", "hit": false}, {"date": "2026-12-22", "hit": false}, {"date": "2026-12-22", "hit": true}, {"date": "2026-12-22", "hit": true}, {"date": "2026-12-22", "hit": false}, {"date": "2026-12-22", "hit": true}, {"date": "2026-12-22", "hit": true}, {"date": "2026-12-22", "hit": true}, {"date": "2026-12-22", "hit": true}, {"date": "2026-12-22", "hit": true}, {"date": "2026-12-23", "hit": true}, {"date": "2026-12-23", "hit": true}, {"date": "2026-12-23", "hit": false}, {"date": "2026-12-23", "hit": true}, {"date": "2026-12-23", "hit": true}, {"date": "2026-12-23", "hit": true}, {"date": "2026-12-23", "hit": false}, {"date": "2026-12-23", "hit": true}, {"date": "2026-12-24", "hit": true}, {"date": "2026-12-24", "hit": false}, {"date": "2026-12-25", "hit": true}, {"date": "2026-12-25", "hit": true}, {"date": "2026-12-25", "hit": true}, {"date": "2026-12-25", "hit": true}, {"date": "2026-12-25", "hit": true}]</script>
+  </details>
+  
 </div>
 </div>
     
-    <div class="period-view" data-period-group="alt" data-period="before" style="display:none;"><div class="card alt-perf-card" id="alt-perf-card-before" data-alt-live="0"
+    <div class="period-view" data-period-group="alt" data-period="before" style="display:none;"><div class="card alt-perf-card" id="alt-perf-card-before" data-alt-sfx="-before" data-alt-live="0"
      data-hist-n="4" data-hist-wins="1" data-hist-sum-price="1.47" data-hist-pnl="-39.02">
   <div class="stats-grid" style="margin-bottom:12px;">
     <div class="stat-box"><div class="stat-label">Graded</div><div class="stat-value blue" data-ap="n">4</div></div>
@@ -5550,10 +5616,23 @@
   </table>
   
   
+  <details id="sect-alt-hr-chart-before" style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">
+    <summary style="font-size:0.72rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--teal);cursor:pointer;list-style:none;padding:4px 0;">
+      ▶ Win Rate Trend (<span id="alt-chart-count-before">4</span> graded alt lines)
+    </summary>
+    <svg id="svg-alt-hr-before" viewBox="0 0 460 130" style="width:100%;display:block;overflow:visible;margin-top:10px;" xmlns="http://www.w3.org/2000/svg">
+      <line x1="42" y1="56.0" x2="448" y2="56.0" stroke="#2d3148" stroke-width="1" stroke-dasharray="3,3"/>
+      <polyline points="312.7,102.0 448.0,79.0" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      <text x="38" y="14.0" text-anchor="end" font-size="9" fill="#94a3b8">100%</text><text x="38" y="60.0" text-anchor="end" font-size="9" fill="#94a3b8">50%</text><text x="38" y="106.0" text-anchor="end" font-size="9" fill="#94a3b8">0%</text>
+      <text x="42.0" y="126" text-anchor="middle" font-size="9" fill="#94a3b8">12-07</text><text x="312.7" y="126" text-anchor="middle" font-size="9" fill="#94a3b8">12-08</text><text x="448.0" y="126" text-anchor="middle" font-size="9" fill="#94a3b8">12-08</text>
+    </svg>
+    <script id="alt-hist-data-before" type="application/json">[{"date": "2026-12-07", "hit": false}, {"date": "2026-12-07", "hit": false}, {"date": "2026-12-08", "hit": false}, {"date": "2026-12-08", "hit": true}]</script>
+  </details>
+  
 </div>
 </div>
     
-    <div class="period-view" data-period-group="alt" data-period="since" style="display:none;"><div class="card alt-perf-card" id="alt-perf-card-since" data-alt-live="1"
+    <div class="period-view" data-period-group="alt" data-period="since" style="display:none;"><div class="card alt-perf-card" id="alt-perf-card-since" data-alt-sfx="-since" data-alt-live="1"
      data-hist-n="142" data-hist-wins="115" data-hist-sum-price="114.64" data-hist-pnl="13.39">
   <div class="stats-grid" style="margin-bottom:12px;">
     <div class="stat-box"><div class="stat-label">Graded</div><div class="stat-value blue" data-ap="n">142</div></div>
@@ -5658,6 +5737,19 @@
     </tbody>
   </table>
   
+  
+  <details id="sect-alt-hr-chart-since" style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">
+    <summary style="font-size:0.72rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--teal);cursor:pointer;list-style:none;padding:4px 0;">
+      ▶ Win Rate Trend (<span id="alt-chart-count-since">142</span> graded alt lines)
+    </summary>
+    <svg id="svg-alt-hr-since" viewBox="0 0 460 130" style="width:100%;display:block;overflow:visible;margin-top:10px;" xmlns="http://www.w3.org/2000/svg">
+      <line x1="42" y1="56.0" x2="448" y2="56.0" stroke="#2d3148" stroke-width="1" stroke-dasharray="3,3"/>
+      <polyline points="47.8,10.0 50.6,10.0 53.5,28.4 56.4,25.4 59.3,23.2 62.2,21.5 65.0,30.4 67.9,28.4 70.8,26.7 73.7,25.4 76.6,31.3 79.4,29.7 82.3,28.4 85.2,33.0 88.1,31.6 91.0,30.4 93.8,29.4 96.7,28.4 99.6,28.4 102.5,28.4 105.3,28.4 108.2,33.0 111.1,28.4 114.0,28.4 116.9,28.4 119.7,28.4 122.6,28.4 125.5,28.4 128.4,28.4 131.3,28.4 134.1,23.8 137.0,28.4 139.9,28.4 142.8,23.8 145.7,23.8 148.5,23.8 151.4,23.8 154.3,28.4 157.2,28.4 160.1,33.0 162.9,37.6 165.8,33.0 168.7,33.0 171.6,33.0 174.5,37.6 177.3,37.6 180.2,33.0 183.1,33.0 186.0,33.0 188.9,33.0 191.7,33.0 194.6,33.0 197.5,33.0 200.4,33.0 203.2,33.0 206.1,33.0 209.0,33.0 211.9,28.4 214.8,28.4 217.6,23.8 220.5,19.2 223.4,19.2 226.3,19.2 229.2,23.8 232.0,19.2 234.9,19.2 237.8,19.2 240.7,19.2 243.6,19.2 246.4,23.8 249.3,23.8 252.2,19.2 255.1,19.2 258.0,19.2 260.8,19.2 263.7,19.2 266.6,19.2 269.5,23.8 272.4,23.8 275.2,23.8 278.1,23.8 281.0,23.8 283.9,23.8 286.8,19.2 289.6,19.2 292.5,19.2 295.4,19.2 298.3,19.2 301.1,19.2 304.0,14.6 306.9,14.6 309.8,14.6 312.7,14.6 315.5,14.6 318.4,19.2 321.3,19.2 324.2,23.8 327.1,23.8 329.9,28.4 332.8,28.4 335.7,28.4 338.6,28.4 341.5,28.4 344.3,28.4 347.2,28.4 350.1,28.4 353.0,28.4 355.9,28.4 358.7,28.4 361.6,28.4 364.5,28.4 367.4,33.0 370.3,33.0 373.1,33.0 376.0,33.0 378.9,37.6 381.8,37.6 384.7,33.0 387.5,28.4 390.4,33.0 393.3,33.0 396.2,33.0 399.0,33.0 401.9,33.0 404.8,33.0 407.7,33.0 410.6,33.0 413.4,37.6 416.3,37.6 419.2,37.6 422.1,37.6 425.0,37.6 427.8,37.6 430.7,37.6 433.6,37.6 436.5,33.0 439.4,28.4 442.2,28.4 445.1,28.4 448.0,23.8" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      <text x="38" y="14.0" text-anchor="end" font-size="9" fill="#94a3b8">100%</text><text x="38" y="60.0" text-anchor="end" font-size="9" fill="#94a3b8">50%</text><text x="38" y="106.0" text-anchor="end" font-size="9" fill="#94a3b8">0%</text>
+      <text x="42.0" y="126" text-anchor="middle" font-size="9" fill="#94a3b8">12-09</text><text x="246.4" y="126" text-anchor="middle" font-size="9" fill="#94a3b8">12-18</text><text x="448.0" y="126" text-anchor="middle" font-size="9" fill="#94a3b8">12-25</text>
+    </svg>
+    <script id="alt-hist-data-since" type="application/json">[{"date": "2026-12-09", "hit": true}, {"date": "2026-12-09", "hit": true}, {"date": "2026-12-10", "hit": true}, {"date": "2026-12-10", "hit": true}, {"date": "2026-12-10", "hit": false}, {"date": "2026-12-10", "hit": true}, {"date": "2026-12-10", "hit": true}, {"date": "2026-12-10", "hit": true}, {"date": "2026-12-10", "hit": false}, {"date": "2026-12-10", "hit": true}, {"date": "2026-12-10", "hit": true}, {"date": "2026-12-10", "hit": true}, {"date": "2026-12-11", "hit": false}, {"date": "2026-12-11", "hit": true}, {"date": "2026-12-11", "hit": true}, {"date": "2026-12-12", "hit": false}, {"date": "2026-12-12", "hit": true}, {"date": "2026-12-12", "hit": true}, {"date": "2026-12-12", "hit": true}, {"date": "2026-12-12", "hit": true}, {"date": "2026-12-12", "hit": true}, {"date": "2026-12-12", "hit": true}, {"date": "2026-12-12", "hit": true}, {"date": "2026-12-12", "hit": false}, {"date": "2026-12-12", "hit": true}, {"date": "2026-12-12", "hit": true}, {"date": "2026-12-13", "hit": true}, {"date": "2026-12-13", "hit": true}, {"date": "2026-12-13", "hit": false}, {"date": "2026-12-13", "hit": true}, {"date": "2026-12-13", "hit": true}, {"date": "2026-12-13", "hit": true}, {"date": "2026-12-13", "hit": true}, {"date": "2026-12-13", "hit": false}, {"date": "2026-12-13", "hit": true}, {"date": "2026-12-13", "hit": true}, {"date": "2026-12-14", "hit": true}, {"date": "2026-12-14", "hit": true}, {"date": "2026-12-14", "hit": true}, {"date": "2026-12-14", "hit": false}, {"date": "2026-12-14", "hit": true}, {"date": "2026-12-14", "hit": false}, {"date": "2026-12-14", "hit": false}, {"date": "2026-12-14", "hit": true}, {"date": "2026-12-14", "hit": true}, {"date": "2026-12-15", "hit": true}, {"date": "2026-12-15", "hit": false}, {"date": "2026-12-15", "hit": true}, {"date": "2026-12-15", "hit": true}, {"date": "2026-12-15", "hit": true}, {"date": "2026-12-15", "hit": true}, {"date": "2026-12-15", "hit": true}, {"date": "2026-12-16", "hit": true}, {"date": "2026-12-16", "hit": false}, {"date": "2026-12-16", "hit": true}, {"date": "2026-12-16", "hit": true}, {"date": "2026-12-16", "hit": true}, {"date": "2026-12-16", "hit": true}, {"date": "2026-12-16", "hit": true}, {"date": "2026-12-17", "hit": true}, {"date": "2026-12-17", "hit": true}, {"date": "2026-12-17", "hit": true}, {"date": "2026-12-17", "hit": true}, {"date": "2026-12-17", "hit": true}, {"date": "2026-12-17", "hit": true}, {"date": "2026-12-17", "hit": false}, {"date": "2026-12-17", "hit": true}, {"date": "2026-12-17", "hit": true}, {"date": "2026-12-18", "hit": true}, {"date": "2026-12-18", "hit": true}, {"date": "2026-12-18", "hit": true}, {"date": "2026-12-18", "hit": false}, {"date": "2026-12-18", "hit": true}, {"date": "2026-12-18", "hit": true}, {"date": "2026-12-18", "hit": true}, {"date": "2026-12-18", "hit": true}, {"date": "2026-12-18", "hit": true}, {"date": "2026-12-18", "hit": true}, {"date": "2026-12-18", "hit": true}, {"date": "2026-12-18", "hit": false}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-19", "hit": true}, {"date": "2026-12-20", "hit": true}, {"date": "2026-12-20", "hit": true}, {"date": "2026-12-20", "hit": true}, {"date": "2026-12-20", "hit": true}, {"date": "2026-12-20", "hit": false}, {"date": "2026-12-20", "hit": true}, {"date": "2026-12-20", "hit": false}, {"date": "2026-12-20", "hit": false}, {"date": "2026-12-20", "hit": false}, {"date": "2026-12-20", "hit": true}, {"date": "2026-12-20", "hit": true}, {"date": "2026-12-20", "hit": true}, {"date": "2026-12-20", "hit": true}, {"date": "2026-12-20", "hit": true}, {"date": "2026-12-20", "hit": true}, {"date": "2026-12-21", "hit": true}, {"date": "2026-12-21", "hit": true}, {"date": "2026-12-21", "hit": true}, {"date": "2026-12-21", "hit": true}, {"date": "2026-12-21", "hit": true}, {"date": "2026-12-21", "hit": true}, {"date": "2026-12-21", "hit": false}, {"date": "2026-12-21", "hit": true}, {"date": "2026-12-21", "hit": true}, {"date": "2026-12-21", "hit": false}, {"date": "2026-12-22", "hit": false}, {"date": "2026-12-22", "hit": false}, {"date": "2026-12-22", "hit": true}, {"date": "2026-12-22", "hit": true}, {"date": "2026-12-22", "hit": false}, {"date": "2026-12-22", "hit": true}, {"date": "2026-12-22", "hit": true}, {"date": "2026-12-22", "hit": true}, {"date": "2026-12-22", "hit": true}, {"date": "2026-12-22", "hit": true}, {"date": "2026-12-23", "hit": true}, {"date": "2026-12-23", "hit": true}, {"date": "2026-12-23", "hit": false}, {"date": "2026-12-23", "hit": true}, {"date": "2026-12-23", "hit": true}, {"date": "2026-12-23", "hit": true}, {"date": "2026-12-23", "hit": false}, {"date": "2026-12-23", "hit": true}, {"date": "2026-12-24", "hit": true}, {"date": "2026-12-24", "hit": false}, {"date": "2026-12-25", "hit": true}, {"date": "2026-12-25", "hit": true}, {"date": "2026-12-25", "hit": true}, {"date": "2026-12-25", "hit": true}, {"date": "2026-12-25", "hit": true}]</script>
+  </details>
   
 </div>
 </div>
@@ -6738,7 +6830,7 @@
         
         <div style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;">
           <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:3px;">Last Run</div>
-          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 26, 2026 at 08:30 AM PST</div>
+          <div style="font-size:0.82rem;font-weight:600;color:var(--text);">December 26, 2026 at 02:59 PM PST</div>
         </div>
         
       </div>
@@ -10840,6 +10932,9 @@ function toggleCtx(el) {
     });
     var badge = document.getElementById("alt-perf-live-badge");
     if (badge && any) badge.style.display = "inline-block";
+    document.querySelectorAll('.alt-perf-card[data-alt-live="1"]').forEach(function (c) {
+      try { updateAltHitRateChart(c.getAttribute("data-alt-sfx") || "", true); } catch (e) {}
+    });
   }
 
   // ── Analytics period switch (Dec 10 2026) ────────────────────────────────
@@ -10860,6 +10955,12 @@ function toggleCtx(el) {
     if (!document.querySelector("[data-pa-card]")) {
       try { updatePropHitRateChart(""); } catch (e) {}
     }
+    document.querySelectorAll(".alt-perf-card[data-alt-sfx]").forEach(function (c) {
+      try {
+        updateAltHitRateChart(c.getAttribute("data-alt-sfx") || "",
+                              c.getAttribute("data-alt-live") !== "0");
+      } catch (e) {}
+    });
   }
   // Deferred: the chart canvas constants (_SVG_W ...) are assigned further
   // down this script, so run only after the whole script has executed.
@@ -10892,19 +10993,22 @@ function toggleCtx(el) {
     });
   })();
 
+  // Alt lines Win Rate Trend (Dec 26 2026): today's finished alt cards are
+  // added on top of the baked-in history, like the props chart.
+  function updateAltHitRateChart(sfx, includeToday) {
+    sfx = sfx || "";
+    if (includeToday === undefined) includeToday = true;
+    var today = [];
+    if (includeToday) document.querySelectorAll(".alt-card[data-live-result]").forEach(function (c) {
+      var r = c.getAttribute("data-live-result");
+      if (r === "WON" || r === "LOST") today.push({ date: TODAY_DATE, hit: r === "WON" });
+    });
+    drawHitRateChart("svg-alt-hr" + sfx, "alt-hist-data" + sfx, "alt-chart-count" + sfx, today);
+  }
+
   function updatePropHitRateChart(sfx, includeToday) {
     sfx = sfx || "";
     if (includeToday === undefined) includeToday = true;
-    var svg = document.getElementById("svg-prop-hr" + sfx);
-    if (!svg) return;
-
-    // Load historical baseline baked in at render time
-    var histEl = document.getElementById("prop-hist-data" + sfx);
-    var histRecords = [];
-    if (histEl) {
-      try { histRecords = JSON.parse(histEl.textContent || "[]"); } catch(e) {}
-    }
-
     // Build today's settled props from live prop cards
     var todayRecords = [];
     if (includeToday) document.querySelectorAll(".prop-card[data-prop-result]").forEach(function(card) {
@@ -10914,6 +11018,19 @@ function toggleCtx(el) {
         hit:  card.getAttribute("data-prop-result") === "HIT",
       });
     });
+    drawHitRateChart("svg-prop-hr" + sfx, "prop-hist-data" + sfx, "prop-chart-count" + sfx, todayRecords);
+  }
+
+  function drawHitRateChart(svgId, histId, cntId, todayRecords) {
+    var svg = document.getElementById(svgId);
+    if (!svg) return;
+
+    // Load historical baseline baked in at render time
+    var histEl = document.getElementById(histId);
+    var histRecords = [];
+    if (histEl) {
+      try { histRecords = JSON.parse(histEl.textContent || "[]"); } catch(e) {}
+    }
 
     var allRecords = histRecords.concat(todayRecords);
     if (allRecords.length < 3) return;
@@ -10967,7 +11084,7 @@ function toggleCtx(el) {
     }));
 
     // Update count in the summary label
-    var cntEl = document.getElementById("prop-chart-count" + sfx);
+    var cntEl = document.getElementById(cntId);
     if (cntEl) cntEl.textContent = n;
   }
 
