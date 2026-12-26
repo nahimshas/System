@@ -1,19 +1,145 @@
 {
-  "date": "2026-12-24",
-  "generated_at": "2026-12-25T14:19:36Z",
+  "date": "2026-12-25",
+  "generated_at": "2026-12-26T06:54:42Z",
   "singles": [
     {
-      "game": "Houston Texans @ Philadelphia Eagles",
+      "game": "Philadelphia 76ers @ Los Angeles Lakers",
+      "sport": "NBA",
+      "bet_type": "Moneyline",
+      "pick": "Los Angeles Lakers",
+      "result": "LOST",
+      "score": "Philadelphia 76ers 126, Los Angeles Lakers 104",
+      "clv": 0.0313,
+      "clv_pct": 3.1,
+      "market_prob_at_close": 0.545
+    },
+    {
+      "game": "Miami Heat @ Boston Celtics",
+      "sport": "NBA",
+      "bet_type": "Moneyline",
+      "pick": "Boston Celtics",
+      "result": "WON",
+      "score": "Miami Heat 85, Boston Celtics 131",
+      "clv": 0.0,
+      "clv_pct": 0.0,
+      "market_prob_at_close": 0.675
+    },
+    {
+      "game": "Los Angeles Rams @ Seattle Seahawks",
       "sport": "NFL",
       "bet_type": "Spread",
-      "pick": "Houston Texans -6.5",
-      "result": "LOST",
-      "score": "Houston Texans 17, Philadelphia Eagles 13",
-      "clv": -0.02,
-      "clv_pct": -2.0,
-      "market_prob_at_close": 0.485
+      "pick": "Seattle Seahawks -3.5",
+      "result": "WON",
+      "score": "Los Angeles Rams 13, Seattle Seahawks 20",
+      "clv": 0.01,
+      "clv_pct": 1.0,
+      "market_prob_at_close": 0.515
+    },
+    {
+      "game": "San Antonio Spurs @ New York Knicks",
+      "sport": "NBA",
+      "bet_type": "Moneyline",
+      "pick": "San Antonio Spurs",
+      "result": "WON",
+      "score": "San Antonio Spurs 93, New York Knicks 91",
+      "clv": 0.004,
+      "clv_pct": 0.4,
+      "market_prob_at_close": 0.63062
+    },
+    {
+      "game": "Denver Nuggets @ Golden State Warriors",
+      "sport": "NBA",
+      "bet_type": "Moneyline",
+      "pick": "Denver Nuggets",
+      "result": "WON",
+      "score": "Denver Nuggets 116, Golden State Warriors 108",
+      "clv": -0.0513,
+      "clv_pct": -5.1,
+      "market_prob_at_close": 0.58375
     }
   ],
-  "parlays": [],
-  "watchlist": []
+  "parlays": [
+    {
+      "label": "Los Angeles Lakers (ML) + Boston Celtics (ML)",
+      "result": "LOST",
+      "void_legs": 0,
+      "legs": [
+        {
+          "game": "Philadelphia 76ers @ Los Angeles Lakers",
+          "sport": "NBA",
+          "bet_type": "Moneyline",
+          "pick": "Los Angeles Lakers",
+          "result": "LOST",
+          "score": "Philadelphia 76ers 126, Los Angeles Lakers 104",
+          "clv": 0.0313,
+          "clv_pct": 3.1,
+          "market_prob_at_close": 0.545
+        },
+        {
+          "game": "Miami Heat @ Boston Celtics",
+          "sport": "NBA",
+          "bet_type": "Moneyline",
+          "pick": "Boston Celtics",
+          "result": "WON",
+          "score": "Miami Heat 85, Boston Celtics 131",
+          "clv": 0.0,
+          "clv_pct": 0.0,
+          "market_prob_at_close": 0.675
+        }
+      ]
+    },
+    {
+      "label": "Los Angeles Lakers -1.5 + Seattle Seahawks -3.5",
+      "result": "LOST",
+      "void_legs": 0,
+      "legs": [
+        {
+          "game": "Philadelphia 76ers @ Los Angeles Lakers",
+          "sport": "NBA",
+          "bet_type": "Spread",
+          "pick": "Los Angeles Lakers -1.5",
+          "result": "LOST",
+          "score": "Philadelphia 76ers 126, Los Angeles Lakers 104",
+          "clv": 0.0368,
+          "clv_pct": 3.7,
+          "market_prob_at_close": 0.525
+        },
+        {
+          "game": "Los Angeles Rams @ Seattle Seahawks",
+          "sport": "NFL",
+          "bet_type": "Spread",
+          "pick": "Seattle Seahawks -3.5",
+          "result": "WON",
+          "score": "Los Angeles Rams 13, Seattle Seahawks 20",
+          "clv": 0.01,
+          "clv_pct": 1.0,
+          "market_prob_at_close": 0.515
+        }
+      ]
+    }
+  ],
+  "watchlist": [
+    {
+      "game": "Buffalo Bills @ Denver Broncos",
+      "sport": "NFL",
+      "bet_type": "Spread",
+      "pick": "Buffalo Bills -3.5",
+      "result": "WON",
+      "score": "Buffalo Bills 24, Denver Broncos 20",
+      "clv": -0.005,
+      "clv_pct": -0.5,
+      "market_prob_at_close": 0.45
+    },
+    {
+      "game": "Green Bay Packers @ Chicago Bears",
+      "sport": "NFL",
+      "bet_type": "Moneyline",
+      "pick": "Green Bay Packers",
+      "result": "LOST",
+      "score": "Green Bay Packers 19, Chicago Bears 21",
+      "clv": 0.0017,
+      "clv_pct": 0.2,
+      "market_prob_at_close": 0.385
+    }
+  ]
 }
