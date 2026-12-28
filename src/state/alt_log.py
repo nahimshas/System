@@ -243,6 +243,7 @@ def graded_shown(before_date: str = None) -> List[Dict[str, Any]]:
 
 def performance(rows: List[Dict[str, Any]], start: str = None, end: str = None,
                 sports: List[str] = None, markets: List[str] = None) -> Dict[str, Any]:
+    all_rows = rows
     """One period's stats: start <= date < end. `sports`/`markets` seed
     zero rows so every period lists the same leagues and markets."""
     sel = [r for r in rows
@@ -259,4 +260,11 @@ def performance(rows: List[Dict[str, Any]], start: str = None, end: str = None,
         "all": _group(sel),
         "by_sport": {s: _group([r for r in sel if r["sport"] == s]) for s in sp_list},
         "by_market": {m: _group([r for r in sel if r["market"] == m]) for m in mk_list},
+        # Dec 27 2026 (user): Spread and Total inside each league. Every
+        # league x market seen in ANY period is listed, so periods line up.
+        "by_sport_market": {
+            sp: {m: _group([r for r in sel if r["sport"] == sp and r["market"] == m])
+                 for m in mk_list
+                 if any(r["sport"] == sp and r["market"] == m for r in (all_rows or sel))}
+            for sp in sp_list},
     }

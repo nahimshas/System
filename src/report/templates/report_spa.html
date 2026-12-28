@@ -228,7 +228,18 @@
     Win rate minus the mean price paid; positive means the lines beat what the market charged.
     $25 each is a flat $25 buy at the price shown on the card, before fees.
   </div>
-  {% for title, groups, attr in (("League", v.by_sport, "sport"), ("Market", v.by_market, "market")) %}
+  {#- Dec 27 2026 (user): the Market table shows Spread and Total inside each
+      league, then all leagues together. A row's data-ap-sm is "SPORT|MARKET". -#}
+  {%- set _rows = namespace(list=[]) -%}
+  {%- for sp, mk in (v.by_sport_market or {}).items() -%}{%- if mk -%}
+    {%- set _rows.list = _rows.list + [("hdr", sp, none, none)] -%}
+    {%- for m, g in mk.items() -%}{%- set _rows.list = _rows.list + [("row", m, g, sp ~ "|" ~ m)] -%}{%- endfor -%}
+  {%- endif -%}{%- endfor -%}
+  {%- if v.by_market and _rows.list -%}
+    {%- set _rows.list = _rows.list + [("hdr", "All leagues", none, none)] -%}
+  {%- endif -%}
+  {%- for m, g in (v.by_market or {}).items() -%}{%- set _rows.list = _rows.list + [("row", m, g, none)] -%}{%- endfor -%}
+  {% for title, groups, attr in (("League", v.by_sport, "sport"), ("Market", _rows.list, "market")) %}
   {% if groups %}
   <table style="width:100%;border-collapse:collapse;font-size:0.78rem;margin-bottom:10px;">
     <thead><tr style="color:var(--muted);text-transform:uppercase;font-size:0.68rem;letter-spacing:0.05em;">
@@ -240,8 +251,13 @@
       <th style="text-align:right;padding:4px 6px;">$25 Each</th>
     </tr></thead>
     <tbody>
-      {% for key, g in groups.items() %}
-      <tr style="border-top:1px solid var(--border);" data-ap-{{ attr }}="{{ key }}"
+      {% for item in (groups.items() if attr == "sport" else groups) %}
+      {%- if attr == "sport" -%}{%- set key, g, sm = item[0], item[1], none -%}
+      {%- else -%}{%- set kind, key, g, sm = item -%}{%- endif -%}
+      {% if attr != "sport" and kind == "hdr" %}
+      <tr data-ap-hdr="{{ key }}"><td colspan="6" style="padding:10px 0 3px;font-weight:700;color:var(--blue);font-size:0.7rem;text-transform:uppercase;letter-spacing:0.04em;">{{ key }}</td></tr>
+      {% else %}
+      <tr style="border-top:1px solid var(--border);" {% if sm %}data-ap-sm="{{ sm }}"{% else %}data-ap-{{ attr }}="{{ key }}"{% endif %}
           data-hist-n="{{ g.n }}" data-hist-wins="{{ g.wins }}" data-hist-sum-price="{{ g.sum_price }}" data-hist-pnl="{{ g.pnl_sum }}">
         <td style="padding:5px 0;font-weight:600;">{{ key }}</td>
         <td style="text-align:right;padding:5px 6px;color:var(--muted);">{{ g.n }}</td>
@@ -250,6 +266,7 @@
         <td style="text-align:right;padding:5px 6px;color:var(--muted);">{{ _pct(g.mean_price) }}</td>
         <td style="text-align:right;padding:5px 6px;font-weight:600;color:{% if g.pnl > 0 %}var(--green){% elif g.pnl < 0 %}var(--red){% else %}var(--muted){% endif %};">{{ _usd(g.pnl) }}</td>
       </tr>
+      {% endif %}
       {% endfor %}
     </tbody>
   </table>

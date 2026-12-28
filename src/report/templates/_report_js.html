@@ -2908,9 +2908,12 @@
             edge > 0 ? "var(--green)" : edge < -2 ? "var(--red)" : "var(--yellow)");
         set("pnl", fmtUsd(s.pl), s.pl > 0 ? "var(--green)" : s.pl < 0 ? "var(--red)" : "var(--muted)");
       }
-      [["sport", "data-ap-sport"], ["market", "data-ap-market"]].forEach(function (pair) {
+      [["sport", "data-ap-sport"], ["market", "data-ap-market"], ["sm", "data-ap-sm"]].forEach(function (pair) {
         var groups = {};
-        today.forEach(function (t) { (groups[t[pair[0]]] = groups[t[pair[0]]] || []).push(t); });
+        today.forEach(function (t) {
+          var k = pair[0] === "sm" ? t.sport + "|" + t.market : t[pair[0]];
+          (groups[k] = groups[k] || []).push(t);
+        });
         Object.keys(groups).forEach(function (key) {
           var row = card.querySelector('tr[' + pair[1] + '="' + key + '"]');
           if (!row) {
@@ -2920,6 +2923,9 @@
             var tb = tables[pair[0] === "sport" ? 0 : 1];
             tb = tb && tb.querySelector("tbody");
             if (!tb) return;
+            // A league x market new today goes above "All leagues"
+            // (Dec 27 2026), labelled with its league.
+            var before = pair[0] === "sm" ? tb.querySelector('tr[data-ap-hdr="All leagues"]') : null;
             row = document.createElement("tr");
             row.style.borderTop = "1px solid var(--border)";
             row.setAttribute(pair[1], key);
@@ -2929,8 +2935,8 @@
               '<td style="text-align:right;padding:5px 6px;font-weight:600;"></td>' +
               '<td style="text-align:right;padding:5px 6px;color:var(--muted);"></td>' +
               '<td style="text-align:right;padding:5px 6px;font-weight:600;"></td>';
-            row.cells[0].textContent = key;
-            tb.appendChild(row);
+            row.cells[0].textContent = pair[0] === "sm" ? key.replace("|", " ") : key;
+            if (before) tb.insertBefore(row, before); else tb.appendChild(row);
           }
           var g = add(row, groups[key]);
           var c = row.cells;

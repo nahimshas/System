@@ -94,3 +94,26 @@ def test_alt_chart_markup_and_live_hook():
     # the live alt updater redraws the chart after today's results land
     body = js[js.index("function updateAltPerf"):js.index("function initChartScrubs")]
     assert "updateAltHitRateChart(" in body
+
+
+def test_alt_market_split_by_league_lines_up_across_periods():
+    """Dec 27 2026 (user): Spread and Total shown inside each league. A
+    league x market seen in any period is listed in every period (zeros)."""
+    from src.state.alt_log import performance
+    rows = [
+        {"date": "2026-12-05", "sport": "NFL", "market": "Total", "price": 0.8, "won": True},
+        {"date": "2026-12-20", "sport": "NFL", "market": "Spread", "price": 0.8, "won": False},
+        {"date": "2026-12-20", "sport": "NBA", "market": "Total", "price": 0.8, "won": True},
+    ]
+    since = performance(rows, start="2026-12-09", sports=["NBA", "NFL"], markets=["Spread", "Total"])
+    sm = since["by_sport_market"]
+    assert set(sm["NFL"]) == {"Spread", "Total"} and sm["NFL"]["Total"]["n"] == 0
+    assert set(sm["NBA"]) == {"Total"}          # NBA never had an alt spread
+    assert sm["NFL"]["Spread"]["losses"] == 1
+
+
+def test_alt_market_rows_carry_league_keys_for_the_live_updater():
+    src = open("src/report/templates/report_spa.html", encoding="utf-8").read()
+    js = open("src/report/templates/_report_js.html", encoding="utf-8").read()
+    assert 'data-ap-sm="{{ sm }}"' in src and '"All leagues"' in src
+    assert '["sm", "data-ap-sm"]' in js
