@@ -57,6 +57,13 @@ ALT_DISPLAY_MARKETS = frozenset({
     # review measures them on the cards, not to signal confidence.
     ("NFL", "Spread"), ("NFL", "Total"), ("CFB", "Spread"),
     ("MLB", "Spread"), ("MLB", "Total"),
+    # Added Dec 28 2026 at the user's request, same terms: the Dec 6 test gave
+    # NBA spreads zero information beyond the price. Logged-only Dec 7-27 they
+    # would have gone 52-14 (78.8% at 79.0c, ~break-even) on their own. They
+    # share NBA's 5 slots and one-per-game rule with NBA totals, so some total
+    # cards give way: the Dec 7-27 replay had 61-10 shown (27-5 spreads,
+    # 34-5 totals) vs 46-9 totals-only, in hindsight.
+    ("NBA", "Spread"),
 })
 
 ALT_MIN_EDGE = 0.03          # vs the ASK, in probability points
