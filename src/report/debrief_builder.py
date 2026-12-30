@@ -126,15 +126,19 @@ def _fetch_events(sports, date_str):
         path = paths.get(sport)
         if not path:
             continue
-        # Soccer is UTC-dated on ESPN — evening Pacific games roll to the next date.
-        ds = (f"{d.strftime('%Y%m%d')}-{(d + timedelta(days=1)).strftime('%Y%m%d')}"
-              if sport in ("MLS", "WC") else d.strftime("%Y%m%d"))
+        # Soccer is UTC-dated on ESPN — evening Pacific games roll to the next
+        # date. ⚠️ ESPN rejects a date RANGE with HTTP 400 (Dec 30 2026), so
+        # the two days are fetched one at a time.
+        days = [d, d + timedelta(days=1)] if path.startswith("soccer/") else [d]
         try:
-            r = requests.get(f"{ESPN_BASE}/{path}/scoreboard",
-                             params={"dates": ds}, timeout=15)
-            r.raise_for_status()
+            events = []
+            for _day in days:
+                r = requests.get(f"{ESPN_BASE}/{path}/scoreboard",
+                                 params={"dates": _day.strftime("%Y%m%d")}, timeout=15)
+                r.raise_for_status()
+                events.extend(r.json().get("events", []))
             rows = []
-            for ev in r.json().get("events", []):
+            for ev in events:
                 comps = ev.get("competitions", [])
                 heads = comps[0].get("headlines", []) if comps else []
                 text = ""

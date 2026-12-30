@@ -65,16 +65,17 @@ def _fetch_events(sport: str, game_date: date) -> list:
     if not path:
         return []
     # Soccer is ESPN-dated by UTC, so an evening-Pacific match rolls into the
-    # next date — query a 2-day window so those games settle (see outcome_checker).
-    if sport in ("MLS", "WC", "LIGAMX"):
-        date_str = f"{game_date.strftime('%Y%m%d')}-{(game_date + timedelta(days=1)).strftime('%Y%m%d')}"
-    else:
-        date_str = game_date.strftime("%Y%m%d")
+    # next date — query both days so those games settle (see outcome_checker).
+    # ⚠️ ESPN answers a date RANGE ("A-B") with HTTP 400 (verified Dec 30
+    # 2026, every league), so the two days are fetched one at a time.
+    days = [game_date, game_date + timedelta(days=1)] if path.startswith("soccer/") else [game_date]
     url = f"{ESPN_BASE}/{path}/scoreboard"
+    data = {"events": []}
     try:
-        r = requests.get(url, params={"dates": date_str}, timeout=20)
-        r.raise_for_status()
-        data = r.json()
+        for _day in days:
+            r = requests.get(url, params={"dates": _day.strftime("%Y%m%d")}, timeout=20)
+            r.raise_for_status()
+            data["events"].extend(r.json().get("events", []))
     except Exception as e:
         logger.error(f"ESPN fetch failed ({sport}, {game_date}): {e}")
         return []

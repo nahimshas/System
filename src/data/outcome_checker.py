@@ -531,6 +531,17 @@ def _norm_country(s: str) -> str:
     return _COUNTRY_ALIASES.get(low, low)
 
 
+def _fold_team(s: str) -> str:
+    """Name key for grading: lowercase, no accents, no periods or apostrophes,
+    single spaces. Dec 30 2026: "St Louis Blues" (our pick) never matched
+    ESPN's "St. Louis Blues", nor "San Jose State" "San José State", so those
+    picks sat UNKNOWN in the shadow log from Oct 6 (money history settles by
+    another path and was unaffected)."""
+    low = _norm_country(s)
+    low = re.sub(r"[.'\u2019]", "", low)
+    return re.sub(r"\s+", " ", low).strip()
+
+
 def _team_name_tokens(s: str) -> list:
     """Tokenise a team name for fallback matching — drops league suffixes and
     generic city prefixes that don't disambiguate teams."""
@@ -682,9 +693,9 @@ def _determine_outcome(
     if bt in ("moneyline", "h2h"):
         home_won = home_score > away_score
         # pick should be the team name (or contain it)
-        pick_lower = pick.lower()
-        home_lower = home_team.lower()
-        away_lower = away_team.lower()
+        pick_lower = _fold_team(pick)
+        home_lower = _fold_team(home_team)
+        away_lower = _fold_team(away_team)
 
         if home_score == away_score:
             # ⚠️ A TIED MONEYLINE IS NOT A PUSH ON KALSHI.
@@ -742,9 +753,9 @@ def _determine_outcome(
         # Determine which team the spread applies to.
         # De-accent pick_team so accented names like "Curaçao" match the normed
         # home/away strings (e.g. "curacao") that _determine_mls_outcome passes in.
-        pick_team = _norm_country(re.sub(r"[+-][\d.]+\s*$", "", pick).strip())
-        home_lower = home_team.lower()
-        away_lower = away_team.lower()
+        pick_team = _fold_team(re.sub(r"[+-][\d.]+\s*$", "", pick).strip())
+        home_lower = _fold_team(home_team)
+        away_lower = _fold_team(away_team)
 
         if home_lower and (home_lower in pick_team or pick_team in home_lower):
             adjusted = home_score + spread - away_score

@@ -122,18 +122,23 @@ def _goal_multiplier(goal_diff: int) -> float:
 def _scan_completed_matches(since: date, upto: date) -> List[Dict]:
     """Fetch completed Liga MX matches in [since, upto], chunked by ~30 days.
     Returns chronologically-sorted {eid, date, home, away, hs, as_}."""
+    # ⚠️ ESPN answers a date RANGE ("?dates=A-B") with HTTP 400 for every
+    # league now (verified Dec 30 2026; soccer since at least Sep 19). This
+    # scan sent 30-day ranges, so from mid-September every request failed
+    # quietly and the Liga MX ratings froze on Sep 15 while picks kept being
+    # made from them. One request per day instead.
     matches: List[Dict] = []
     seen_eids = set()
     chunk_start = since
     while chunk_start <= upto:
-        chunk_end = min(chunk_start + timedelta(days=29), upto)
-        ds = f"{chunk_start.strftime('%Y%m%d')}-{chunk_end.strftime('%Y%m%d')}"
+        chunk_end = chunk_start
+        ds = chunk_start.strftime('%Y%m%d')
         try:
             r = requests.get(ESPN_LIGAMX_SCOREBOARD, params={"dates": ds}, timeout=_REQUEST_TIMEOUT)
             r.raise_for_status()
             data = r.json()
         except Exception as e:
-            logger.debug(f"Liga MX: ESPN fetch failed for {ds}: {e}")
+            logger.warning(f"Liga MX: ESPN fetch failed for {ds}: {e}")
             chunk_start = chunk_end + timedelta(days=1)
             continue
 
@@ -212,8 +217,15 @@ def _refresh_elo(today_date: date) -> Dict:
         logger.info(f"Liga MX Elo bootstrap: {n} matches replayed, {len(elo)} teams rated")
         state["bootstrapped"] = True
     else:
-        # Incremental: only scan the recent window for newly-completed games.
-        since = today_date - timedelta(days=21)
+        # Incremental: rescan from the last successful scan (minus 3 days for
+        # late results), never less than the last 21 days. A fixed 21-day
+        # window could never recover a gap longer than that (Sep 15-Dec 30).
+        try:
+            last = date.fromisoformat(state.get("last_scan") or "2026-09-10")
+        except ValueError:
+            last = today_date - timedelta(days=21)
+        since = max(min(last - timedelta(days=3), today_date - timedelta(days=21)),
+                    today_date - timedelta(days=LIGAMX_BOOTSTRAP_DAYS))
         matches = _scan_completed_matches(since, today_date)
         n = _apply_elo(elo, processed, matches)
         if n:
@@ -229,6 +241,7 @@ def _refresh_elo(today_date: date) -> Dict:
 
     state["elo"] = elo
     state["processed"] = sorted(processed)
+    state["last_scan"] = today_date.isoformat()
     _save_state(state)
     return {"elo": elo, "last_played": last_played}
 

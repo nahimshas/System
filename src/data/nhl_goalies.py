@@ -51,6 +51,105 @@ def _season_ids(d: _date) -> Tuple[str, str]:
     return f"{y}{y + 1}", f"{y - 1}{y}"
 
 
+# ⚠️ Dec 30 2026: the stats REST summary started answering every season query
+# with 400 "Unsupported request (SEASON)" on Dec 17, and because this module is
+# fail-open the NHL model quietly priced every game for two weeks as if both
+# goalies were league average. The web API's per-team club stats carry the
+# same shotsAgainst / saves / gamesStarted, so they are the fallback: one call
+# per team, rows aggregated by playerId (a traded goalie appears twice).
+CLUB_STATS_URL = "https://api-web.nhle.com/v1/club-stats/{team}/{season}/2"
+STANDINGS_URL = "https://api-web.nhle.com/v1/standings/now"
+
+
+def _get_web(url: str):
+    """GET with backoff: the web API answers bursts with 429. None on 404."""
+    import time as _t
+    last = None
+    for attempt in range(4):
+        try:
+            r = requests.get(url, timeout=15)
+            if r.status_code == 404:
+                return None
+            if r.status_code == 429:
+                _t.sleep(2.0 * (attempt + 1))
+                continue
+            r.raise_for_status()
+            return r.json()
+        except Exception as e:
+            last = e
+            _t.sleep(1.0 + attempt)
+    raise RuntimeError(f"{url}: {last or '429 Too Many Requests'}")
+
+
+def _team_abbrevs() -> list:
+    out = []
+    for t in (_get_web(STANDINGS_URL) or {}).get("standings", []) or []:
+        a = (t.get("teamAbbrev") or {}).get("default")
+        if a and a not in out:
+            out.append(a)
+    return out
+
+
+def _club_summary(season_id: str) -> Tuple[list, int]:
+    """Same row shape as the stats REST summary, built from club stats.
+    Returns (rows, number of teams that failed)."""
+    from concurrent.futures import ThreadPoolExecutor
+    teams = _team_abbrevs()
+
+    def one(team):
+        try:
+            j = _get_web(CLUB_STATS_URL.format(team=team, season=season_id))
+        except Exception:
+            return None
+        return (j or {}).get("goalies", []) or []   # 404: team did not exist then
+
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        results = list(ex.map(one, teams))
+    failed = sum(1 for x in results if x is None)
+    if failed:
+        logger.warning(f"NHL club stats {season_id}: {failed}/{len(teams)} teams unavailable")
+    by_id: Dict[Any, Dict[str, Any]] = {}
+    for goalies in results:
+        for g in goalies or []:
+            pid = g.get("playerId")
+            name = " ".join(x for x in ((g.get("firstName") or {}).get("default"),
+                                        (g.get("lastName") or {}).get("default")) if x)
+            row = by_id.setdefault(pid, {"playerId": pid, "goalieFullName": name,
+                                         "shotsAgainst": 0, "saves": 0, "gamesStarted": 0})
+            for k in ("shotsAgainst", "saves", "gamesStarted"):
+                row[k] += int(g.get(k) or 0)
+    return list(by_id.values()), failed
+
+
+# A finished season never changes, so its club-stats table is fetched once and
+# kept (committed with the rest of state/ by the morning run).
+_PRIOR_PATH = "state/nhl_goalie_prior_seasons.json"
+
+
+def _stored_prior(season_id: str) -> list:
+    try:
+        import json as _json
+        with open(_PRIOR_PATH, encoding="utf-8") as fh:
+            return (_json.load(fh) or {}).get(season_id) or []
+    except Exception:
+        return []
+
+
+def _store_prior(season_id: str, rows: list) -> None:
+    try:
+        import json as _json
+        try:
+            with open(_PRIOR_PATH, encoding="utf-8") as fh:
+                data = _json.load(fh) or {}
+        except Exception:
+            data = {}
+        data[season_id] = rows
+        with open(_PRIOR_PATH, "w", encoding="utf-8") as fh:
+            _json.dump(data, fh, indent=1, sort_keys=True)
+    except Exception as e:
+        logger.debug(f"NHL goalie prior not stored: {e}")
+
+
 def _summary(season_id: str) -> list:
     if season_id in _summary_cache:
         return _summary_cache[season_id]
@@ -63,7 +162,21 @@ def _summary(season_id: str) -> list:
         r.raise_for_status()
         rows = r.json().get("data", []) or []
     except Exception as e:
-        logger.warning(f"NHL goalie summary {season_id} unavailable: {e}")
+        logger.info(f"NHL goalie summary {season_id} unavailable ({e}); using club stats")
+    if not rows:
+        try:
+            cur_id, _ = _season_ids(_date.today())
+            finished = season_id < cur_id
+            rows = _stored_prior(season_id) if finished else []
+            if not rows:
+                rows, failed = _club_summary(season_id)
+                if finished and rows and not failed:
+                    _store_prior(season_id, rows)
+        except Exception as e:
+            logger.warning(f"NHL goalie stats {season_id} unavailable from both sources: {e}")
+            rows = []
+        if not rows:
+            logger.warning(f"NHL goalie stats {season_id}: no rows — goalie adjustment is OFF")
     _summary_cache[season_id] = rows
     return rows
 
