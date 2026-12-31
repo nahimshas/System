@@ -847,7 +847,7 @@ def run(leagues: list[str], send_email: bool = True, reevaluate: bool = False,
                     if _gn:
                         _r.game_note = _gn
         except Exception as _gn_e:
-            log.warning(f"{entry.label} game-note stamp failed: {_gn_e}")
+            logger.warning(f"{entry.label} game-note stamp failed: {_gn_e}")
 
         # Decision-log capture — archive EVERY evaluated candidate (both sides of
         # every market, made or rejected) + the model inputs behind it, so CLV and
