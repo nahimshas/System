@@ -425,6 +425,7 @@
     <div style="flex:1;min-width:0;">
       <div class="card-pick">{{ bet.pick }}<span class="pick-live-pill live-pill" style="display:none;margin-left:6px;font-size:0.68rem;">● LIVE</span></div>
       <div class="card-game short-game">{{ bet.game }}{% if bet.bet_type == "Moneyline" %} · ML{% elif bet.bet_type == "Draw" %} · Draw{% elif bet.bet_type == "Total" %} · Total{% elif bet.bet_type == "Spread" %} · Spread{% endif %}</div>
+      {% if bet.game_note %}<div class="game-note-chip">🏆 {{ bet.game_note }}</div>{% endif %}
       {% if bet.game_time %}<div class="card-time">{{ bet.game_time }}</div>{% endif %}
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">
