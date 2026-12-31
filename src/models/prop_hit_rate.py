@@ -486,6 +486,33 @@ def _stamp_and_log(sport: str, games: List[Dict[str, Any]], game_date: Optional[
     logger.info(f"{sport} prop candidate log: {n} candidate(s) recorded with matchup features")
 
 
+
+def _game_key(p) -> frozenset:
+    """Both teams of the prop's game — the same key for a Ravens prop and a
+    Bengals prop in Ravens-Bengals. Keyed by `team` alone until Dec 31 2026,
+    which split one game's five props into a "4 of" note on the Ravens and
+    none on the lone Bengal."""
+    get = p.get if isinstance(p, dict) else (lambda k, d=None: getattr(p, k, d))
+    return frozenset(t for t in (get("team", ""), get("opponent", "")) if t)
+
+
+def same_game_notes(picks, sport: str) -> None:
+    """Stamp (or clear) the same-game concentration note on every pick.
+    Works on PropPick objects and on the saved dicts, so the page can
+    recompute it on the props it actually SHOWS (a re-run merge can change
+    the set after the selector ran)."""
+    from collections import Counter
+    keys = [_game_key(p) for p in picks]
+    per_game = Counter(k for k in keys if k)
+    for p, k in zip(picks, keys):
+        n = per_game.get(k, 0) if k else 0
+        note = (f"{n} of today's {len(picks)} {sport} props are from this game "
+                f"— correlated, not independent picks.") if n >= 3 else ""
+        if isinstance(p, dict):
+            p["note"] = note
+        else:
+            p.note = note
+
 def select_props(sport: str, games: List[Dict[str, Any]],
                  max_picks: int, min_edge: float = 0.0,
                  game_date: Optional[str] = None) -> List[PropPick]:
@@ -806,13 +833,7 @@ def select_props(sport: str, games: List[Dict[str, Any]],
     # rather than capped: the alternative is dropping a genuinely top-ranked
     # pick because of where it happens to sit, and props carry no money. But
     # the card must SAY so, or the tile reads as diversified when it is not.
-    from collections import Counter as _Counter
-    _per_game = _Counter(p.team for p in picks if p.team)
-    for _p in picks:
-        _n_same = _per_game.get(_p.team, 0)
-        if _n_same >= 3:
-            _p.note = (f"{_n_same} of today's {len(picks)} {sport} props are from "
-                       f"this game — correlated, not independent picks.")
+    same_game_notes(picks, sport)
 
     # ⚠️ Name matching is reported every run: an unmatched player looks
     # exactly like a player with no market, which is how six accented names

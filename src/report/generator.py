@@ -681,7 +681,14 @@ def build_report(
             # unsorted, so the moment every prop of a sport locked at tip-off
             # the card re-shuffled (Dec 2 2026: Towns/Wiggins, ranked #1/#2,
             # dropped to 3rd/4th). The page must never reorder the selector.
-            return sorted(locked, key=_prop_rank, reverse=True)[:MAX_PROPS_PER_SPORT]
+            _shown = sorted(locked, key=_prop_rank, reverse=True)[:MAX_PROPS_PER_SPORT]
+            try:
+                from src.models.prop_hit_rate import same_game_notes
+                _shown = [dict(p) for p in _shown]
+                same_game_notes(_shown, sport)
+            except Exception:
+                pass
+            return _shown
         # ⚠️ ONE ordering for props: prop_hit_rate.rank_key ("add one miss"
         # probability, then growth). This used to sort HIGH/MEDIUM then edge —
         # a projection-model leftover that silently reordered the card the
@@ -694,7 +701,14 @@ def build_report(
              and f"{p.get('player')}|{p.get('prop_type')}" not in _locked_prop_keys],
             key=_prop_rank, reverse=True,
         )[:remaining]
-        return sorted(locked + fresh, key=_prop_rank, reverse=True)
+        _shown = sorted(locked + fresh, key=_prop_rank, reverse=True)
+        try:
+            from src.models.prop_hit_rate import same_game_notes
+            _shown = [dict(p) for p in _shown]
+            same_game_notes(_shown, sport)
+        except Exception:
+            pass
+        return _shown
 
     # ⚠️ DERIVED from the registry, not a hand-written list of sports with
     # props. A literal tuple here is the exact shape that has broken five
