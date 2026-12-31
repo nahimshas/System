@@ -830,6 +830,25 @@ def run(leagues: list[str], send_email: bool = True, reevaluate: bool = False,
         ctx         = module.fetch_context(today_str, games)
         display_raw = module.analyze_games(games, ctx)
 
+        # Game-note chip ("Music City Bowl · knockout") for EVERY sport, display
+        # only. Analyzers that call _stamp_recs_calibration already set it;
+        # CFB and MLB F5 do not, so their cards showed no chip while the alt
+        # card for the same game did (Dec 30 2026). Fill gaps here, once, for
+        # all sports — never a per-analyzer fix.
+        try:
+            from src.data.game_note import label as _gn_label
+            _gn_by_game = {
+                f"{_g.get('away_team','')} @ {_g.get('home_team','')}": _gn_label(_g)
+                for _g in games
+            }
+            for _r in display_raw or []:
+                if not getattr(_r, "game_note", ""):
+                    _gn = _gn_by_game.get(getattr(_r, "game", ""), "")
+                    if _gn:
+                        _r.game_note = _gn
+        except Exception as _gn_e:
+            log.warning(f"{entry.label} game-note stamp failed: {_gn_e}")
+
         # Decision-log capture — archive EVERY evaluated candidate (both sides of
         # every market, made or rejected) + the model inputs behind it, so CLV and
         # outcomes can later be measured for rejected picks too. Analyzers stamp
