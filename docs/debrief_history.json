@@ -1,503 +1,6 @@
 {
   "entries": [
     {
-      "date": "2026-11-02",
-      "generated_at": "2026-11-03T14:40:54Z",
-      "generated_by": "workflow",
-      "headline": "5-2 on budget (+$3.74), avg CLV +0.24%",
-      "budget_record": "5-2",
-      "watchlist_record": "11-5",
-      "budget_pnl": 3.74,
-      "avg_budget_clv": 0.24,
-      "snapshot_timeout": false,
-      "picks": [
-        {
-          "game": "Vegas Golden Knights @ Boston Bruins",
-          "sport": "NHL",
-          "pick": "Boston Bruins",
-          "bet_type": "Moneyline",
-          "confidence": "HIGH",
-          "result": "WON",
-          "score": "Vegas Golden Knights 2, Boston Bruins 3",
-          "pnl": "+$0.97",
-          "clv_pct": 0.0,
-          "why_picked": "Primary signal: Rating Edge. (Home ice advantage: Boston Bruins (+2%))",
-          "what_happened": "Pastrnak scores lone shootout goal to give Bruins 3-2 win over Golden Knights.",
-          "signals": [
-            "Rating Edge"
-          ],
-          "signal_verdict": "CORRECT \u2014 won; line movement flat (+0.0%, noise range)",
-          "key_insight": "",
-          "in_budget": true
-        },
-        {
-          "game": "Colorado Avalanche @ Chicago Blackhawks",
-          "sport": "NHL",
-          "pick": "Colorado Avalanche",
-          "bet_type": "Moneyline",
-          "confidence": "HIGH",
-          "result": "WON",
-          "score": "Colorado Avalanche 5, Chicago Blackhawks 2",
-          "pnl": "+$0.63",
-          "clv_pct": 1.0,
-          "why_picked": "Primary signal: Rating Edge. (Home ice advantage: Chicago Blackhawks (+2%))",
-          "what_happened": "Kadri and Schwartz lead the Avalanche past the Blackhawks 5-2 for their 3rd straight win.",
-          "signals": [
-            "Rating Edge",
-            "Injury Impact"
-          ],
-          "signal_verdict": "CORRECT \u2014 won and beat the close (+1.0%)",
-          "key_insight": "",
-          "in_budget": true
-        },
-        {
-          "game": "New Orleans Pelicans @ Memphis Grizzlies",
-          "sport": "NBA",
-          "pick": "Memphis Grizzlies",
-          "bet_type": "Moneyline",
-          "confidence": "HIGH",
-          "result": "LOST",
-          "score": "New Orleans Pelicans 135, Memphis Grizzlies 134",
-          "pnl": "-$1.33",
-          "clv_pct": 0.7,
-          "why_picked": "Primary signal: Rating Edge. (Home court advantage: Memphis Grizzlies (+2%))",
-          "what_happened": "Williamson's 25 points, free throws by Fears, give Pelicans 135-134 win over Grizzlies in overtime.",
-          "signals": [
-            "Rating Edge",
-            "Injury Impact"
-          ],
-          "signal_verdict": "INCORRECT \u2014 lost; line movement flat (+0.7%)",
-          "key_insight": "",
-          "in_budget": true
-        },
-        {
-          "game": "Detroit Red Wings @ Florida Panthers",
-          "sport": "NHL",
-          "pick": "Detroit Red Wings +1.5",
-          "bet_type": "Spread",
-          "confidence": "MEDIUM",
-          "result": "WON",
-          "score": "Detroit Red Wings 5, Florida Panthers 3",
-          "pnl": "+$0.38",
-          "clv_pct": 0.0,
-          "why_picked": "Primary signal: Model Projection. (Home ice advantage: Florida Panthers (+2%))",
-          "what_happened": "Faulk, Brandsegg-Nyg\u00e5rd score early in 3rd, lift Red Wings past Panthers 5-3.",
-          "signals": [
-            "Model Projection"
-          ],
-          "signal_verdict": "CORRECT \u2014 won; line movement flat (+0.0%, noise range)",
-          "key_insight": "",
-          "in_budget": true
-        },
-        {
-          "game": "Milwaukee Bucks @ Minnesota Timberwolves",
-          "sport": "NBA",
-          "pick": "Minnesota Timberwolves",
-          "bet_type": "Moneyline",
-          "confidence": "MEDIUM",
-          "result": "WON",
-          "score": "Milwaukee Bucks 100, Minnesota Timberwolves 112",
-          "pnl": "+$0.17",
-          "clv_pct": -0.5,
-          "why_picked": "Primary signal: Rating Edge. (Home court advantage: Minnesota Timberwolves (+2%))",
-          "what_happened": "Ball scores season-high 34 points as Timberwolves top Bucks 112-100.",
-          "signals": [
-            "Rating Edge",
-            "Injury Impact"
-          ],
-          "signal_verdict": "CORRECT \u2014 won; line movement flat (-0.5%, noise range)",
-          "key_insight": "",
-          "in_budget": true
-        },
-        {
-          "game": "Colorado Avalanche @ Chicago Blackhawks / Vegas Golden Knights @ Boston Bruins",
-          "pick": "Colorado Avalanche (ML) + Boston Bruins +1.5",
-          "sport": "PARLAY",
-          "bet_type": "Parlay",
-          "result": "WON",
-          "pnl": "+$7.67",
-          "legs": [
-            {
-              "pick": "Colorado Avalanche",
-              "sport": "NHL",
-              "result": "WON"
-            },
-            {
-              "pick": "Boston Bruins +1.5",
-              "sport": "NHL",
-              "result": "WON"
-            }
-          ],
-          "signals": [
-            "Model Projection"
-          ],
-          "signal_verdict": "CORRECT \u2014 all legs hit",
-          "key_insight": "",
-          "in_budget": true
-        },
-        {
-          "game": "New Orleans Pelicans @ Memphis Grizzlies / Vegas Golden Knights @ Boston Bruins",
-          "pick": "Memphis Grizzlies (ML) + Boston Bruins (ML)",
-          "sport": "PARLAY",
-          "bet_type": "Parlay",
-          "result": "LOST",
-          "pnl": "-$4.75",
-          "legs": [
-            {
-              "pick": "Memphis Grizzlies",
-              "sport": "NBA",
-              "result": "LOST"
-            },
-            {
-              "pick": "Boston Bruins",
-              "sport": "NHL",
-              "result": "WON"
-            }
-          ],
-          "signals": [
-            "Model Projection"
-          ],
-          "signal_verdict": "INCORRECT \u2014 a leg missed",
-          "key_insight": "",
-          "in_budget": true
-        },
-        {
-          "game": "New Orleans Pelicans @ Memphis Grizzlies",
-          "sport": "NBA",
-          "pick": "Memphis Grizzlies -5.5",
-          "bet_type": "Spread",
-          "confidence": "HIGH",
-          "result": "LOST",
-          "score": "New Orleans Pelicans 135, Memphis Grizzlies 134",
-          "pnl": "",
-          "clv_pct": 2.3,
-          "why_picked": "Primary signal: Rating Edge. (Home court advantage: Memphis Grizzlies (+2%))",
-          "what_happened": "Williamson's 25 points, free throws by Fears, give Pelicans 135-134 win over Grizzlies in overtime.",
-          "signals": [
-            "Rating Edge",
-            "Injury Impact"
-          ],
-          "signal_verdict": "CORRECT \u2014 beat the close (+2.3%), lost on variance",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Chicago Bulls @ Philadelphia 76ers",
-          "sport": "NBA",
-          "pick": "Philadelphia 76ers -10.5",
-          "bet_type": "Spread",
-          "confidence": "HIGH",
-          "result": "WON",
-          "score": "Chicago Bulls 107, Philadelphia 76ers 126",
-          "pnl": "",
-          "clv_pct": -0.1,
-          "why_picked": "Primary signal: Rating Edge. (Home court advantage: Philadelphia 76ers (+2%))",
-          "what_happened": "Maxey, James lead Philadelphia 76ers to 7-1 start with 126-107 victory over Chicago Bulls.",
-          "signals": [
-            "Rating Edge",
-            "Injury Impact"
-          ],
-          "signal_verdict": "CORRECT \u2014 won; line movement flat (-0.1%, noise range)",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Milwaukee Bucks @ Minnesota Timberwolves",
-          "sport": "NBA",
-          "pick": "Minnesota Timberwolves -11.5",
-          "bet_type": "Spread",
-          "confidence": "MEDIUM",
-          "result": "WON",
-          "score": "Milwaukee Bucks 100, Minnesota Timberwolves 112",
-          "pnl": "",
-          "clv_pct": -1.5,
-          "why_picked": "Primary signal: Rating Edge. (Home court advantage: Minnesota Timberwolves (+2%))",
-          "what_happened": "Ball scores season-high 34 points as Timberwolves top Bucks 112-100.",
-          "signals": [
-            "Rating Edge",
-            "Injury Impact"
-          ],
-          "signal_verdict": "MIXED \u2014 won, but the market moved -1.5% against this pick",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Sacramento Kings @ Dallas Mavericks",
-          "sport": "NBA",
-          "pick": "Dallas Mavericks -10.5",
-          "bet_type": "Spread",
-          "confidence": "MEDIUM",
-          "result": "LOST",
-          "score": "Sacramento Kings 115, Dallas Mavericks 100",
-          "pnl": "",
-          "clv_pct": -10.8,
-          "why_picked": "Primary signal: Rating Edge. (Home court advantage: Dallas Mavericks (+2%))",
-          "what_happened": "Kings beat the Mavericks 115-100 for their first victory of the season.",
-          "signals": [
-            "Rating Edge",
-            "Injury Impact"
-          ],
-          "signal_verdict": "INCORRECT \u2014 lost AND the market moved -10.8% against us",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Boston Celtics @ Houston Rockets",
-          "sport": "NBA",
-          "pick": "Boston Celtics +5.5",
-          "bet_type": "Spread",
-          "confidence": "MEDIUM",
-          "result": "LOST",
-          "score": "Boston Celtics 93, Houston Rockets 109",
-          "pnl": "",
-          "clv_pct": 3.5,
-          "why_picked": "Primary signal: Rest Advantage. (Home court advantage: Houston Rockets (+2%))",
-          "what_happened": "Alperen Sengun leads Rockets past Celtics 109-93 as Houston moves into first in West.",
-          "signals": [
-            "Rest Advantage",
-            "Injury Impact"
-          ],
-          "signal_verdict": "CORRECT \u2014 beat the close (+3.5%), lost on variance",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Portland Trail Blazers @ Denver Nuggets",
-          "sport": "NBA",
-          "pick": "Portland Trail Blazers +4.5",
-          "bet_type": "Spread",
-          "confidence": "MEDIUM",
-          "result": "WON",
-          "score": "Portland Trail Blazers 118, Denver Nuggets 110",
-          "pnl": "",
-          "clv_pct": 1.3,
-          "why_picked": "Primary signal: Rating Edge. (Home court advantage: Denver Nuggets (+2%))",
-          "what_happened": "Deni Avdija scores 28 points in the Trail Blazers' 118-110 win over the Nuggets.",
-          "signals": [
-            "Rating Edge",
-            "Injury Impact"
-          ],
-          "signal_verdict": "CORRECT \u2014 won and beat the close (+1.3%)",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Toronto Raptors @ LA Clippers",
-          "sport": "NBA",
-          "pick": "Toronto Raptors -5.5",
-          "bet_type": "Spread",
-          "confidence": "MEDIUM",
-          "result": "WON",
-          "score": "Toronto Raptors 125, LA Clippers 118",
-          "pnl": "",
-          "clv_pct": 4.6,
-          "why_picked": "Primary signal: Rating Edge. (Home court advantage: LA Clippers (+2%))",
-          "what_happened": "Scottie Barnes rallies Raptors to 125-118 win, handing Clippers their 6th straight defeat.",
-          "signals": [
-            "Rating Edge",
-            "Rest Advantage",
-            "Injury Impact"
-          ],
-          "signal_verdict": "CORRECT \u2014 won and beat the close (+4.6%)",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Washington Wizards @ Orlando Magic",
-          "sport": "NBA",
-          "pick": "Washington Wizards +3.5",
-          "bet_type": "Spread",
-          "confidence": "MEDIUM",
-          "result": "WON",
-          "score": "Washington Wizards 103, Orlando Magic 94",
-          "pnl": "",
-          "clv_pct": 0.7,
-          "why_picked": "Primary signal: Rest Advantage. (Home court advantage: Orlando Magic (+2%))",
-          "what_happened": "Anthony Davis, AJ Dybantsa lead Wizards to 103-94 win over Magic.",
-          "signals": [
-            "Rest Advantage",
-            "Injury Impact"
-          ],
-          "signal_verdict": "CORRECT \u2014 won; line movement flat (+0.7%, noise range)",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Detroit Pistons @ Charlotte Hornets",
-          "sport": "NBA",
-          "pick": "Detroit Pistons",
-          "bet_type": "Moneyline",
-          "confidence": "MEDIUM",
-          "result": "WON",
-          "score": "Detroit Pistons 124, Charlotte Hornets 91",
-          "pnl": "",
-          "clv_pct": 1.9,
-          "why_picked": "Primary signal: Rating Edge. (Home court advantage: Charlotte Hornets (+2%))",
-          "what_happened": "Cade Cunningham scores 33 points to help the Pistons rout the Hornets 124-91.",
-          "signals": [
-            "Rating Edge",
-            "Injury Impact"
-          ],
-          "signal_verdict": "CORRECT \u2014 won and beat the close (+1.9%)",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Phoenix Suns @ Golden State Warriors",
-          "sport": "NBA",
-          "pick": "Golden State Warriors",
-          "bet_type": "Moneyline",
-          "confidence": "MEDIUM",
-          "result": "WON",
-          "score": "Phoenix Suns 113, Golden State Warriors 116",
-          "pnl": "",
-          "clv_pct": 0.0,
-          "why_picked": "Primary signal: Rating Edge. (Home court advantage: Golden State Warriors (+2%))",
-          "what_happened": "Stephen Curry scores 34 points as Warriors hold off Suns 116-113 in testy game with three technicals.",
-          "signals": [
-            "Rating Edge",
-            "Rest Advantage",
-            "Injury Impact"
-          ],
-          "signal_verdict": "CORRECT \u2014 won; line movement flat (+0.0%, noise range)",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Miami Heat @ Los Angeles Lakers",
-          "sport": "NBA",
-          "pick": "Los Angeles Lakers",
-          "bet_type": "Moneyline",
-          "confidence": "MEDIUM",
-          "result": "WON",
-          "score": "Miami Heat 117, Los Angeles Lakers 138",
-          "pnl": "",
-          "clv_pct": 2.0,
-          "why_picked": "Primary signal: Rating Edge. (Home court advantage: Los Angeles Lakers (+2%))",
-          "what_happened": "Luka Doncic scores 42 points in another brilliant game, leading the Lakers past the Heat 138-117.",
-          "signals": [
-            "Rating Edge",
-            "Rest Advantage",
-            "Injury Impact"
-          ],
-          "signal_verdict": "CORRECT \u2014 won and beat the close (+2.0%)",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Oklahoma City Thunder @ Cleveland Cavaliers",
-          "sport": "NBA",
-          "pick": "Cleveland Cavaliers",
-          "bet_type": "Moneyline",
-          "confidence": "MEDIUM",
-          "result": "LOST",
-          "score": "Oklahoma City Thunder 117, Cleveland Cavaliers 112",
-          "pnl": "",
-          "clv_pct": 1.0,
-          "why_picked": "Primary signal: Injury Impact. (Home court advantage: Cleveland Cavaliers (+2%))",
-          "what_happened": "Shai Gilgeous-Alexander scores 43 points, hits go-ahead 3-pointer in Thunder's 117-112 win over Cavs.",
-          "signals": [
-            "Injury Impact"
-          ],
-          "signal_verdict": "CORRECT \u2014 beat the close (+1.0%), lost on variance",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Atlanta Hawks @ Indiana Pacers",
-          "sport": "NBA",
-          "pick": "Atlanta Hawks -5.5",
-          "bet_type": "Spread",
-          "confidence": "MEDIUM",
-          "result": "LOST",
-          "score": "Atlanta Hawks 108, Indiana Pacers 104",
-          "pnl": "",
-          "clv_pct": 16.4,
-          "why_picked": "Primary signal: Rating Edge. (Home court advantage: Indiana Pacers (+2%))",
-          "what_happened": "Down to 6 players, Jay Huff and Pacers put scare in Hawks before losing 108-104.",
-          "signals": [
-            "Rating Edge",
-            "Rest Advantage",
-            "Injury Impact"
-          ],
-          "signal_verdict": "CORRECT \u2014 beat the close (+16.4%), lost on variance",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Calgary Flames @ San Jose Sharks",
-          "sport": "NHL",
-          "pick": "Calgary Flames +1.5",
-          "bet_type": "Spread",
-          "confidence": "MEDIUM",
-          "result": "WON",
-          "score": "Calgary Flames 2, San Jose Sharks 1",
-          "pnl": "",
-          "clv_pct": 0.5,
-          "why_picked": "Primary signal: Injury Impact. (Home ice advantage: San Jose Sharks (+2%))",
-          "what_happened": "4th-line wingers Klapka and Stromgren score to back Wolf in Flames' 2-1 win over Sharks.",
-          "signals": [
-            "Injury Impact"
-          ],
-          "signal_verdict": "CORRECT \u2014 won; line movement flat (+0.5%, noise range)",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Brooklyn Nets @ New York Knicks",
-          "sport": "NBA",
-          "pick": "Brooklyn Nets +14.5",
-          "bet_type": "Spread",
-          "confidence": "MEDIUM",
-          "result": "WON",
-          "score": "Brooklyn Nets 90, New York Knicks 103",
-          "pnl": "",
-          "clv_pct": 2.2,
-          "why_picked": "Primary signal: Rating Edge. (Home court advantage: New York Knicks (+2%))",
-          "what_happened": "Knicks break away in fourth quarter and beat the Nets for the 15th straight time, 103-90.",
-          "signals": [
-            "Rating Edge",
-            "Rest Advantage",
-            "Injury Impact"
-          ],
-          "signal_verdict": "CORRECT \u2014 won and beat the close (+2.2%)",
-          "key_insight": "",
-          "in_budget": false
-        },
-        {
-          "game": "Chicago Bears @ Seattle Seahawks",
-          "sport": "NFL",
-          "pick": "Chicago Bears",
-          "bet_type": "Moneyline",
-          "confidence": "MEDIUM",
-          "result": "WON",
-          "score": "Chicago Bears 34, Seattle Seahawks 17",
-          "pnl": "",
-          "clv_pct": -0.1,
-          "why_picked": "Primary signal: Rating Edge. (Home field advantage: Seattle Seahawks (+2%))",
-          "what_happened": "Caleb Williams and Jeffery Simmons lead the Bears past the Seahawks 34-17.",
-          "signals": [
-            "Rating Edge",
-            "Injury Impact"
-          ],
-          "signal_verdict": "CORRECT \u2014 won; line movement flat (-0.1%, noise range)",
-          "key_insight": "",
-          "in_budget": false
-        }
-      ],
-      "patterns": [
-        "HIGH confidence: 2-1 today",
-        "MEDIUM confidence: 2-0 today",
-        "NHL Moneyline: 2-0",
-        "NBA Moneyline: 1-1",
-        "NHL Spread: 1-0"
-      ],
-      "model_observations": [
-        "Rating Edge picks: 3-1 with avg CLV +0.3%",
-        "Injury Impact picks: 2-1 with avg CLV +0.4%"
-      ]
-    },
-    {
       "date": "2026-11-03",
       "generated_at": "2026-11-04T14:53:19Z",
       "generated_by": "workflow",
@@ -30531,6 +30034,585 @@
       "model_observations": [
         "Rating Edge picks: 3-0 with avg CLV +1.2%",
         "Injury Impact picks: 3-0 with avg CLV +1.2%"
+      ]
+    },
+    {
+      "date": "2027-01-01",
+      "generated_at": "2027-01-02T06:53:43Z",
+      "generated_by": "workflow",
+      "headline": "6-0 on budget (+$10.29), avg CLV -0.10%",
+      "budget_record": "6-0",
+      "watchlist_record": "1-3",
+      "budget_pnl": 10.29,
+      "avg_budget_clv": -0.1,
+      "snapshot_timeout": false,
+      "picks": [
+        {
+          "game": "Boston Celtics @ Utah Jazz",
+          "sport": "NBA",
+          "pick": "Boston Celtics -8.5",
+          "bet_type": "Spread",
+          "confidence": "HIGH",
+          "result": "WON",
+          "score": "Boston Celtics 121, Utah Jazz 107",
+          "pnl": "+$2.82",
+          "clv_pct": 0.7,
+          "why_picked": "Primary signal: Rating Edge. (Home court advantage: Utah Jazz (+2%))",
+          "what_happened": "Paul George scores 33 points as Celtics top Jazz 121-107 without Tatum for 14th straight win.",
+          "signals": [
+            "Rating Edge",
+            "Injury Impact"
+          ],
+          "signal_verdict": "CORRECT \u2014 won; line movement flat (+0.7%, noise range)",
+          "key_insight": "",
+          "in_budget": true
+        },
+        {
+          "game": "San Antonio Spurs @ Washington Wizards",
+          "sport": "NBA",
+          "pick": "San Antonio Spurs -12.5",
+          "bet_type": "Spread",
+          "confidence": "HIGH",
+          "result": "WON",
+          "score": "San Antonio Spurs 120, Washington Wizards 101",
+          "pnl": "+$1.94",
+          "clv_pct": -1.5,
+          "why_picked": "Primary signal: Rating Edge. (Home court advantage: Washington Wizards (+2%))",
+          "what_happened": "Dylan Harper just misses a triple-double as the Spurs rout the Wizards 120-101.",
+          "signals": [
+            "Rating Edge",
+            "Rest Advantage",
+            "Injury Impact"
+          ],
+          "signal_verdict": "MIXED \u2014 won, but the market moved -1.5% against this pick",
+          "key_insight": "",
+          "in_budget": true
+        },
+        {
+          "game": "Minnesota Wild @ Pittsburgh Penguins",
+          "sport": "NHL",
+          "pick": "Minnesota Wild",
+          "bet_type": "Moneyline",
+          "confidence": "HIGH",
+          "result": "WON",
+          "score": "Minnesota Wild 5, Pittsburgh Penguins 2",
+          "pnl": "+$0.61",
+          "clv_pct": 2.0,
+          "why_picked": "Primary signal: Rating Edge. (Home ice advantage: Pittsburgh Penguins (+2%))",
+          "what_happened": "Quinn Hughes scores twice and adds an assist to power the Wild past the Penguins 5-2.",
+          "signals": [
+            "Rating Edge",
+            "Rest Advantage",
+            "Injury Impact",
+            "Goalie Edge"
+          ],
+          "signal_verdict": "CORRECT \u2014 won and beat the close (+2.0%)",
+          "key_insight": "",
+          "in_budget": true
+        },
+        {
+          "game": "Florida Panthers @ Nashville Predators",
+          "sport": "NHL",
+          "pick": "Nashville Predators +1.5",
+          "bet_type": "Spread",
+          "confidence": "MEDIUM",
+          "result": "WON",
+          "score": "Florida Panthers 3, Nashville Predators 4",
+          "pnl": "+$0.63",
+          "clv_pct": -1.6,
+          "why_picked": "Primary signal: Goalie Edge. (Home ice advantage: Nashville Predators (+2%))",
+          "what_happened": "Stamkos gets shootout winner as Predators defeat Panthers 4-3.",
+          "signals": [
+            "Goalie Edge"
+          ],
+          "signal_verdict": "MIXED \u2014 won, but the market moved -1.6% against this pick",
+          "key_insight": "",
+          "in_budget": true
+        },
+        {
+          "game": "Boston Celtics @ Utah Jazz / Minnesota Wild @ Pittsburgh Penguins",
+          "pick": "Boston Celtics (ML) + Minnesota Wild (ML)",
+          "sport": "PARLAY",
+          "bet_type": "Parlay",
+          "result": "WON",
+          "pnl": "+$1.38",
+          "legs": [
+            {
+              "pick": "Boston Celtics",
+              "sport": "NBA",
+              "result": "WON"
+            },
+            {
+              "pick": "Minnesota Wild",
+              "sport": "NHL",
+              "result": "WON"
+            }
+          ],
+          "signals": [
+            "Model Projection"
+          ],
+          "signal_verdict": "CORRECT \u2014 all legs hit",
+          "key_insight": "",
+          "in_budget": true
+        },
+        {
+          "game": "Boston Celtics @ Utah Jazz / San Antonio Spurs @ Washington Wizards",
+          "pick": "Boston Celtics -8.5 + San Antonio Spurs -12.5",
+          "sport": "PARLAY",
+          "bet_type": "Parlay",
+          "result": "WON",
+          "pnl": "+$2.91",
+          "legs": [
+            {
+              "pick": "Boston Celtics -8.5",
+              "sport": "NBA",
+              "result": "WON"
+            },
+            {
+              "pick": "San Antonio Spurs -12.5",
+              "sport": "NBA",
+              "result": "WON"
+            }
+          ],
+          "signals": [
+            "Model Projection"
+          ],
+          "signal_verdict": "CORRECT \u2014 all legs hit",
+          "key_insight": "",
+          "in_budget": true
+        },
+        {
+          "game": "LA Clippers @ Toronto Raptors",
+          "sport": "NBA",
+          "pick": "LA Clippers +9.5",
+          "bet_type": "Spread",
+          "confidence": "MEDIUM",
+          "result": "LOST",
+          "score": "LA Clippers 95, Toronto Raptors 130",
+          "pnl": "",
+          "clv_pct": 2.6,
+          "why_picked": "Primary signal: Rating Edge. (Home court advantage: Toronto Raptors (+2%))",
+          "what_happened": "Murray-Boyles scores career-high 28, Raptors beat Clippers 130-95 for first 3-game winning streak.",
+          "signals": [
+            "Rating Edge",
+            "Rest Advantage",
+            "Injury Impact"
+          ],
+          "signal_verdict": "CORRECT \u2014 beat the close (+2.6%), lost on variance",
+          "key_insight": "",
+          "in_budget": false
+        },
+        {
+          "game": "Orlando Magic @ Detroit Pistons",
+          "sport": "NBA",
+          "pick": "Orlando Magic +7.5",
+          "bet_type": "Spread",
+          "confidence": "MEDIUM",
+          "result": "LOST",
+          "score": "Orlando Magic 104, Detroit Pistons 119",
+          "pnl": "",
+          "clv_pct": 1.4,
+          "why_picked": "Primary signal: Rest Advantage. (Home court advantage: Detroit Pistons (+2%))",
+          "what_happened": "Daniss Jenkins leads balanced scoring for Pistons in 119-104 win over Magic.",
+          "signals": [
+            "Rest Advantage",
+            "Injury Impact"
+          ],
+          "signal_verdict": "CORRECT \u2014 beat the close (+1.4%), lost on variance",
+          "key_insight": "",
+          "in_budget": false
+        },
+        {
+          "game": "Dallas Mavericks @ Houston Rockets",
+          "sport": "NBA",
+          "pick": "Dallas Mavericks +13.5",
+          "bet_type": "Spread",
+          "confidence": "MEDIUM",
+          "result": "WON",
+          "score": "Dallas Mavericks 114, Houston Rockets 104",
+          "pnl": "",
+          "clv_pct": -2.6,
+          "why_picked": "Primary signal: Injury Impact. (Home court advantage: Houston Rockets (+2%))",
+          "what_happened": "Mavericks reserves notch a 114-104 win over the Rockets despite missing all 5 usual starters.",
+          "signals": [
+            "Injury Impact"
+          ],
+          "signal_verdict": "MIXED \u2014 won, but the market moved -2.6% against this pick",
+          "key_insight": "",
+          "in_budget": false
+        },
+        {
+          "game": "Philadelphia Flyers @ San Jose Sharks",
+          "sport": "NHL",
+          "pick": "San Jose Sharks",
+          "bet_type": "Moneyline",
+          "confidence": "MEDIUM",
+          "result": "LOST",
+          "score": "Philadelphia Flyers 2, San Jose Sharks 1",
+          "pnl": "",
+          "clv_pct": 0.0,
+          "why_picked": "Primary signal: Model Projection. (Home ice advantage: San Jose Sharks (+2%))",
+          "what_happened": "Macklin Celebrini\u2019s point streak ends as Flyers top Sharks 2-1 to stop 3-game slide.",
+          "signals": [
+            "Model Projection"
+          ],
+          "signal_verdict": "INCORRECT \u2014 lost; line movement flat (+0.0%)",
+          "key_insight": "",
+          "in_budget": false
+        },
+        {
+          "game": "BYU Cougars @ Georgia Bulldogs",
+          "sport": "CFB",
+          "pick": "BYU Cougars +17.5",
+          "bet_type": "Spread",
+          "confidence": "MEDIUM",
+          "result": "PENDING",
+          "score": "Score not available",
+          "pnl": "",
+          "why_picked": "Primary signal: Home Advantage. (Power ratings +30.5 vs +19.6 (points vs average) \u2192 projected margin +10.9 for Georgia Bulldogs)",
+          "what_happened": "",
+          "signals": [
+            "Home Advantage"
+          ],
+          "signal_verdict": "",
+          "key_insight": "",
+          "in_budget": false
+        },
+        {
+          "game": "Iowa Hawkeyes @ Notre Dame Fighting Irish",
+          "sport": "CFB",
+          "pick": "Iowa Hawkeyes +10.5",
+          "bet_type": "Spread",
+          "confidence": "MEDIUM",
+          "result": "PENDING",
+          "score": "Score not available",
+          "pnl": "",
+          "why_picked": "Primary signal: Home Advantage. (Power ratings +27.3 vs +20.9 (points vs average) \u2192 projected margin +6.4 for Notre Dame Fighting Irish)",
+          "what_happened": "",
+          "signals": [
+            "Home Advantage"
+          ],
+          "signal_verdict": "",
+          "key_insight": "",
+          "in_budget": false
+        },
+        {
+          "game": "Texas Longhorns @ Wake Forest Demon Deacons",
+          "sport": "CFB",
+          "pick": "Wake Forest Demon Deacons +3.5",
+          "bet_type": "Spread",
+          "confidence": "MEDIUM",
+          "result": "PENDING",
+          "score": "Score not available",
+          "pnl": "",
+          "why_picked": "Primary signal: Home Advantage. (Power ratings +22.8 vs +23.3 (points vs average) \u2192 projected margin -0.5 for Texas Longhorns)",
+          "what_happened": "",
+          "signals": [
+            "Home Advantage"
+          ],
+          "signal_verdict": "",
+          "key_insight": "",
+          "in_budget": false
+        }
+      ],
+      "props": [
+        {
+          "player": "Duncan Robinson",
+          "sport": "NBA",
+          "label": "Yes 10+ points",
+          "team": "Detroit Pistons",
+          "opponent": "Orlando Magic",
+          "price": 0.72,
+          "record": "24/26",
+          "result": "WON",
+          "actual": 10.0,
+          "clv_pct": 1.4,
+          "stake_line": "$25 bet: +$9.04",
+          "matchup_flag": "tough",
+          "story": "Cold shooting night: 4-of-13 from the field. Landed exactly on the line."
+        },
+        {
+          "player": "Paul Reed",
+          "sport": "NBA",
+          "label": "Yes 4+ rebounds",
+          "team": "Detroit Pistons",
+          "opponent": "Orlando Magic",
+          "price": 0.77,
+          "record": "26/27",
+          "result": "LOST",
+          "actual": 1.0,
+          "clv_pct": 1.7,
+          "stake_line": "$25 bet: -$25.00",
+          "matchup_flag": "tough",
+          "story": "Played only 6 min (usually 24); he was on the injury report (head). Finished with 1; the bet needed 4+."
+        },
+        {
+          "player": "VJ Edgecombe",
+          "sport": "NBA",
+          "label": "Yes 1+ steals",
+          "team": "Philadelphia 76ers",
+          "opponent": "Milwaukee Bucks",
+          "price": 0.81,
+          "record": "31/33",
+          "result": "DNP",
+          "actual": null,
+          "clv_pct": -23.5,
+          "stake_line": "",
+          "matchup_flag": "tough",
+          "story": "Did not play \u2014 listed day-to-day (back). The bet is void, not a loss."
+        },
+        {
+          "player": "Darius Garland",
+          "sport": "NBA",
+          "label": "Yes 1+ threes",
+          "team": "Los Angeles Clippers",
+          "opponent": "Toronto Raptors",
+          "price": 0.85,
+          "record": "28/29",
+          "result": "DNP",
+          "actual": null,
+          "clv_pct": -24.5,
+          "stake_line": "",
+          "matchup_flag": "tough",
+          "story": "Did not play \u2014 listed out (ankle). The bet is void, not a loss."
+        },
+        {
+          "player": "Alperen Sengun",
+          "sport": "NBA",
+          "label": "Yes 6+ rebounds",
+          "team": "Houston Rockets",
+          "opponent": "Dallas Mavericks",
+          "price": 0.84,
+          "record": "28/30",
+          "result": "WON",
+          "actual": 7.0,
+          "clv_pct": 0.7,
+          "stake_line": "$25 bet: +$4.36",
+          "matchup_flag": "tough"
+        },
+        {
+          "player": "Jonathan Marchessault",
+          "sport": "NHL",
+          "label": "No 2+ points",
+          "team": "Nashville Predators",
+          "opponent": "Florida Panthers",
+          "price": 0.85,
+          "record": "31/33",
+          "result": "WON",
+          "actual": 0.0,
+          "clv_pct": -0.6,
+          "stake_line": "$25 bet: +$4.08",
+          "matchup_flag": "neutral",
+          "story": "5 shots on goal, 5 min on the power play."
+        },
+        {
+          "player": "Eetu Luostarinen",
+          "sport": "NHL",
+          "label": "No 1+ assists",
+          "team": "Florida Panthers",
+          "opponent": "Nashville Predators",
+          "price": 0.83,
+          "record": "36/40",
+          "result": "WON",
+          "actual": 0.0,
+          "clv_pct": -0.6,
+          "stake_line": "$25 bet: +$4.63",
+          "matchup_flag": "neutral",
+          "story": "0 shots on goal."
+        },
+        {
+          "player": "Tyler Bertuzzi",
+          "sport": "NHL",
+          "label": "No 2+ points",
+          "team": "Chicago Blackhawks",
+          "opponent": "Boston Bruins",
+          "price": 0.84,
+          "record": "31/34",
+          "result": "WON",
+          "actual": 0.0,
+          "clv_pct": -1.4,
+          "stake_line": "$25 bet: +$4.36",
+          "matchup_flag": "neutral",
+          "story": "0 shots on goal."
+        },
+        {
+          "player": "Jesper Bratt",
+          "sport": "NHL",
+          "label": "No 1+ goals",
+          "team": "New Jersey Devils",
+          "opponent": "Anaheim Ducks",
+          "price": 0.82,
+          "record": "32/36",
+          "result": "WON",
+          "actual": 0.0,
+          "clv_pct": 0.0,
+          "stake_line": "$25 bet: +$5.08",
+          "matchup_flag": "favourable",
+          "story": "0 shots on goal."
+        },
+        {
+          "player": "Porter Martone",
+          "sport": "NHL",
+          "label": "No 1+ goals",
+          "team": "Philadelphia Flyers",
+          "opponent": "San Jose Sharks",
+          "price": 0.84,
+          "record": "34/38",
+          "result": "WON",
+          "actual": 0.0,
+          "clv_pct": -0.8,
+          "stake_line": "$25 bet: +$4.36",
+          "matchup_flag": "tough",
+          "story": "4 shots on goal."
+        }
+      ],
+      "props_record": "7-1",
+      "avg_props_clv": -4.76,
+      "alt_lines": [
+        {
+          "sport": "CFB",
+          "game": "BYU Cougars @ Georgia Bulldogs",
+          "label": "BYU Cougars +33.5",
+          "market": "Spread",
+          "price": 0.85,
+          "model_prob": 0.925,
+          "rank": 1,
+          "result": "WON",
+          "stake_line": "$25 bet: +$4.08",
+          "score": "BYU Cougars 15, Georgia Bulldogs 31",
+          "what_happened": "Stockton throws 2 touchdown passes as top seed Georgia rolls past BYU 31-15 in Peach quarterfinal."
+        },
+        {
+          "sport": "CFB",
+          "game": "Iowa Hawkeyes @ Notre Dame Fighting Irish",
+          "label": "Iowa Hawkeyes +24.5",
+          "market": "Spread",
+          "price": 0.82,
+          "model_prob": 0.895,
+          "rank": 2,
+          "result": "WON",
+          "stake_line": "$25 bet: +$5.08",
+          "score": "Iowa Hawkeyes 21, Notre Dame Fighting Irish 34",
+          "what_happened": "Final: Iowa Hawkeyes 21, Notre Dame Fighting Irish 34."
+        },
+        {
+          "sport": "CFB",
+          "game": "Texas Longhorns @ Wake Forest Demon Deacons",
+          "label": "Wake Forest Demon Deacons +17.5",
+          "market": "Spread",
+          "price": 0.84,
+          "model_prob": 0.8887,
+          "rank": 3,
+          "result": "PENDING",
+          "stake_line": "",
+          "score": "",
+          "what_happened": ""
+        },
+        {
+          "sport": "NBA",
+          "game": "Boston Celtics @ Utah Jazz",
+          "label": "Boston Celtics +4.5",
+          "market": "Spread",
+          "price": 0.85,
+          "model_prob": 0.9263,
+          "rank": 1,
+          "result": "WON",
+          "stake_line": "$25 bet: +$4.08",
+          "score": "Boston Celtics 121, Utah Jazz 107",
+          "what_happened": "Paul George scores 33 points as Celtics top Jazz 121-107 without Tatum for 14th straight win."
+        },
+        {
+          "sport": "NBA",
+          "game": "Philadelphia 76ers @ Milwaukee Bucks",
+          "label": "Under 247.5",
+          "market": "Total",
+          "price": 0.84,
+          "model_prob": 0.9121,
+          "rank": 2,
+          "result": "WON",
+          "stake_line": "$25 bet: +$4.36",
+          "score": "Philadelphia 76ers 113, Milwaukee Bucks 101",
+          "what_happened": "Brown scores 30 and James gets another triple-double as the 76ers beat the Bucks 113-101."
+        },
+        {
+          "sport": "NBA",
+          "game": "San Antonio Spurs @ Washington Wizards",
+          "label": "San Antonio Spurs -2.5",
+          "market": "Spread",
+          "price": 0.84,
+          "model_prob": 0.8803,
+          "rank": 3,
+          "result": "WON",
+          "stake_line": "$25 bet: +$4.36",
+          "score": "San Antonio Spurs 120, Washington Wizards 101",
+          "what_happened": "Dylan Harper just misses a triple-double as the Spurs rout the Wizards 120-101."
+        },
+        {
+          "sport": "NBA",
+          "game": "Dallas Mavericks @ Houston Rockets",
+          "label": "Over 207.5",
+          "market": "Total",
+          "price": 0.77,
+          "model_prob": 0.8028,
+          "rank": 4,
+          "result": "WON",
+          "stake_line": "$25 bet: +$6.74",
+          "score": "Dallas Mavericks 114, Houston Rockets 104",
+          "what_happened": "Mavericks reserves notch a 114-104 win over the Rockets despite missing all 5 usual starters."
+        },
+        {
+          "sport": "NHL",
+          "game": "Minnesota Wild @ Pittsburgh Penguins",
+          "label": "Minnesota Wild +1.5",
+          "market": "Spread",
+          "price": 0.84,
+          "model_prob": 0.8751,
+          "rank": 1,
+          "result": "WON",
+          "stake_line": "$25 bet: +$4.36",
+          "score": "Minnesota Wild 5, Pittsburgh Penguins 2",
+          "what_happened": "Quinn Hughes scores twice and adds an assist to power the Wild past the Penguins 5-2."
+        },
+        {
+          "sport": "NHL",
+          "game": "Florida Panthers @ Nashville Predators",
+          "label": "Nashville Predators +2.5",
+          "market": "Spread",
+          "price": 0.78,
+          "model_prob": 0.8158,
+          "rank": 2,
+          "result": "WON",
+          "stake_line": "$25 bet: +$6.44",
+          "score": "Florida Panthers 3, Nashville Predators 4",
+          "what_happened": "Stamkos gets shootout winner as Predators defeat Panthers 4-3."
+        },
+        {
+          "sport": "NHL",
+          "game": "New Jersey Devils @ Anaheim Ducks",
+          "label": "Under 7.5",
+          "market": "Total",
+          "price": 0.67,
+          "model_prob": 0.7022,
+          "rank": 3,
+          "result": "WON",
+          "stake_line": "$25 bet: +$11.36",
+          "score": "New Jersey Devils 1, Anaheim Ducks 3",
+          "what_happened": "Ducks rally with 3 straight goals in 3-1 win over Devils."
+        }
+      ],
+      "alt_lines_record": "9-0",
+      "patterns": [
+        "HIGH confidence: 3-0 today",
+        "MEDIUM confidence: 1-0 today",
+        "NBA Spread: 2-0",
+        "NHL Moneyline: 1-0",
+        "NHL Spread: 1-0"
+      ],
+      "model_observations": [
+        "Rating Edge picks: 3-0 with avg CLV +0.4%",
+        "Injury Impact picks: 3-0 with avg CLV +0.4%",
+        "Rest Advantage picks: 2-0 with avg CLV +0.2%",
+        "Goalie Edge picks: 2-0 with avg CLV +0.2%"
       ]
     }
   ]
